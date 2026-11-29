@@ -687,7 +687,7 @@ ${inv?`<table class="mat" style="margin-right:auto;margin-left:0;min-width:42%">
   <div><b>חתימת המפעל</b><span class="sig-slot"></span>_______________________</div>
   <div><b>${noPrice?'שם המקבל וחתימה':'אישור הלקוח'}</b>_______________________</div>
 </div>
-<div class="foot">הופק ממערכת TextileOps · ${esc(co.name||'')}</div>
+<div class="foot">${esc(co.name||'')}</div>
 </body></html>`);
 }
 // בניית ה-HTML מופרדת מההדפסה כדי שאפשר יהיה לרנדר ולבדוק אותה בלי לפתוח גיליון הדפסה
@@ -851,7 +851,7 @@ ${dnote?`<div class="note"><b>הערות:</b> ${esc(dnote)}</div>`:''}
   <div><b>שם וחתימת המקבל</b>____________________</div>
   <div><b>תאריך קבלה</b>____________________</div>
 </div>
-<div class="foot">הופק ממערכת TextileOps · ${esc(heDate(new Date().toISOString().slice(0,10)))}</div>
+<div class="foot">${co.name?esc(co.name)+' · ':''}הופק ${esc(heDate(new Date().toISOString().slice(0,10)))}</div>
 </body></html>`;
 }
 // ☑️ תיבת בחירה על כרטיס ברקוד — מאפשרת להדפיס/לייצא ברקוד בודד בלבד (למשל

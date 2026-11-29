@@ -406,7 +406,7 @@ table.sum{width:auto;min-width:42%;margin:16px 0 0 auto}
 </div>
 ${pics.length?`<div style="page-break-before:always"><div class="box" style="margin-bottom:10px"><h2>צילומי השיקים</h2>חשבונית עסקה מס' ${+d.no} · ${esc(d.custName||S.customerNames?.[d.cust]||d.cust||'')}</div>
 ${pics.map(x=>`<div style="page-break-inside:avoid;margin-bottom:12px"><div style="font-weight:700;margin-bottom:4px">שיק ${esc(x.c.chk)} · ${esc(x.c.bank||'')} · פירעון ${hd(x.c.due)} · ${dnMoney(x.c.amount)}</div>${x.im.map(u=>`<img src="${u}" style="display:block;max-width:100%;max-height:115mm;margin-bottom:6px;border:1px solid #ccc;border-radius:4px"/>`).join('')}</div>`).join('')}</div>`:''}
-<div class="foot">הופק ממערכת TextileOps · ${esc(co.name||'')}</div>
+<div class="foot">${esc(co.name||'')}</div>
 </body></html>`);
 }
 // ─── 📅 טבלת שיקים לפי תאריך פירעון (09/10/2026) ─────────────────────
