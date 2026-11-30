@@ -532,7 +532,7 @@ function shipPickChanged(){
   const pw=document.getElementById('pack-rows');
   if(pw)pw.innerHTML=shipPackRowsHtml([]);
   const ow=document.getElementById('outer-rows');
-  if(ow)ow.innerHTML=shipOuterRowHtml('sack','');
+  if(ow)ow.innerHTML=shipOuterRowHtml((outerKinds()[0]||['sack'])[0],'');
   const nt=document.getElementById('ship-note');
   if(nt)nt.value='';
   const og=document.getElementById('ship-orig');

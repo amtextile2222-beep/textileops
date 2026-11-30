@@ -242,10 +242,11 @@ function shipPackTotal(){
 // ─── 🛍 אריזה חיצונית (23/10/2026) — שקים/קרטונים גדולים שהחבילות יוצאות בהם ───
 // sh.outer=[{k:'sack'|'carton',n}] — תצוגה בלבד (סיכום, תעודה, PDF); לא נוגע בכמויות/התחשבנות.
 // תעודה ישנה בלי השדה = אין אריזה חיצונית.
-const OUTER_KINDS=[['sack','שק','שקים'],['carton','קרטון','קרטונים']];
+// 🧩 (30/11/2026) הסוגים = סוגי ההובלה (30-transport, trKinds) בלי קולבים. לתצוגת תעודה — גם סוגים שהוסרו (trKindsAll)
+const outerKinds=all=>(all?trKindsAll():trKinds()).filter(x=>x.k!=='hang').map(x=>[x.k,x.s,x.p||x.s]);
 function outerTxt(a){
   const m={};(Array.isArray(a)?a:[]).forEach(x=>{const n=+x.n||0;if(n>0)m[x.k]=(m[x.k]||0)+n;});
-  return OUTER_KINDS.filter(k=>m[k[0]]).map(k=>m[k[0]]===1?k[1]+' אחד':m[k[0]]+' '+k[2]).join(' + ');
+  return outerKinds(1).filter(k=>m[k[0]]).map(k=>m[k[0]]===1?k[1]+' אחד':m[k[0]]+' '+k[2]).join(' + ');
 }
 // "ב-3 שקים" אבל "בשק אחד" — מקף רק לפני מספר
 function outerIn(t){return /^\d/.test(t)?'ב-'+t:'ב'+t;}
@@ -253,20 +254,20 @@ function shipOuterRowHtml(k,n){
   const inp='font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)';
   return `<div class="outer-row" style="display:flex;align-items:center;gap:5px;margin-bottom:5px">
     <input class="outer-n" type="number" inputmode="numeric" min="0" value="${n||''}" placeholder="כמה" oninput="shipPackTotal()" style="flex:1;min-width:0;${inp}"/>
-    <select class="outer-k" onchange="shipPackTotal()" style="flex:1;min-width:0;${inp}">${OUTER_KINDS.map(o=>`<option value="${o[0]}"${o[0]===k?' selected':''}>${o[2]}</option>`).join('')}</select>
+    <select class="outer-k" onchange="shipPackTotal()" style="flex:1;min-width:0;${inp}">${(()=>{const l=outerKinds();if(k&&!l.some(o=>o[0]===k)){const x=outerKinds(1).find(o=>o[0]===k);if(x)l.push(x);}return l;})().map(o=>`<option value="${esc(o[0])}"${o[0]===k?' selected':''}>${esc(o[2])}</option>`).join('')}</select>
     <button class="btn" style="font-size:11px;padding:4px 7px" onclick="delOuterRow(this)">🗑</button>
   </div>`;
 }
 function shipOuterHtml(outer){
-  const list=(Array.isArray(outer)&&outer.length)?outer:[{k:'sack',n:''}];
-  return `<div style="font-size:12px;font-weight:700;margin:10px 0 5px;padding-top:8px;border-top:1px dashed var(--brd)">🛍 אריזה חיצונית — שקים / קרטונים גדולים</div>
+  const list=(Array.isArray(outer)&&outer.length)?outer:[{k:(outerKinds()[0]||['sack'])[0],n:''}];
+  return `<div style="font-size:12px;font-weight:700;margin:10px 0 5px;padding-top:8px;border-top:1px dashed var(--brd)">🛍 אריזה חיצונית — ${esc(outerKinds().map(o=>o[2]).join(' / ')||'שקים / קרטונים')}</div>
     <div id="outer-rows">${list.map(x=>shipOuterRowHtml(x.k,x.n)).join('')}</div>
     <button class="btn" style="width:100%;font-size:12px;padding:5px;margin-top:4px" onclick="addOuterRow()">➕ עוד סוג</button>`;
 }
 function addOuterRow(){
   const w=document.getElementById('outer-rows');if(!w)return;
   const used=[...w.querySelectorAll('.outer-k')].map(s=>s.value);
-  w.insertAdjacentHTML('beforeend',shipOuterRowHtml((OUTER_KINDS.find(k=>!used.includes(k[0]))||OUTER_KINDS[0])[0],''));
+  const ok=outerKinds();w.insertAdjacentHTML('beforeend',shipOuterRowHtml((ok.find(k=>!used.includes(k[0]))||ok[0]||['sack'])[0],''));
   w.lastElementChild?.querySelector('.outer-n')?.focus();
 }
 function delOuterRow(el){
@@ -278,7 +279,7 @@ function delOuterRow(el){
 }
 function _shipOuterCollect(){
   return [...document.querySelectorAll('.outer-row')].map(r=>({
-    k:r.querySelector('.outer-k')?.value||'sack',
+    k:r.querySelector('.outer-k')?.value||(outerKinds()[0]||['sack'])[0],
     n:Math.max(0,parseInt(r.querySelector('.outer-n')?.value)||0)
   })).filter(x=>x.n>0);
 }

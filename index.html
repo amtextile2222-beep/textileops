@@ -5635,7 +5635,7 @@ function listenFb(){
       if(d.id==='packPrices'){S.settings.packPrices={...(S.settings.packPrices||{}),...data};saveLS();}
       if(d.id==='breakDefault'&&data.start&&data.end){S.settings.breakDefault={start:data.start,end:data.end};saveLS();}
       if(d.id==='rateW'){S.rateW=data;}
-      if(d.id==='carriers'){S.carriers=Array.isArray(data.list)?data.list:[];} // 🚛 שמות המובילים (16/11/2026)
+      if(d.id==='carriers'){S.carriers=Array.isArray(data.list)?data.list:[];S.trKinds=Array.isArray(data.kinds)?data.kinds:null;} // 🚛 שמות המובילים (16/11/2026)
       if(d.id==='packStock'){S.packStock=data;try{pstkBadge();if(document.getElementById('pstk-wrap'))renderPackStock();}catch(e){}}
       // 🕳 יומן הביטולים משותף לכל המכשירים — מי שמחק תעודה בנייד, והמנהל
       // שמסתכל במסך הגדול, חייבים לראות את אותו חור עם אותו הסבר.
@@ -14333,10 +14333,11 @@ function shipPackTotal(){
 // ─── 🛍 אריזה חיצונית (23/10/2026) — שקים/קרטונים גדולים שהחבילות יוצאות בהם ───
 // sh.outer=[{k:'sack'|'carton',n}] — תצוגה בלבד (סיכום, תעודה, PDF); לא נוגע בכמויות/התחשבנות.
 // תעודה ישנה בלי השדה = אין אריזה חיצונית.
-const OUTER_KINDS=[['sack','שק','שקים'],['carton','קרטון','קרטונים']];
+// 🧩 (30/11/2026) הסוגים = סוגי ההובלה (30-transport, trKinds) בלי קולבים. לתצוגת תעודה — גם סוגים שהוסרו (trKindsAll)
+const outerKinds=all=>(all?trKindsAll():trKinds()).filter(x=>x.k!=='hang').map(x=>[x.k,x.s,x.p||x.s]);
 function outerTxt(a){
   const m={};(Array.isArray(a)?a:[]).forEach(x=>{const n=+x.n||0;if(n>0)m[x.k]=(m[x.k]||0)+n;});
-  return OUTER_KINDS.filter(k=>m[k[0]]).map(k=>m[k[0]]===1?k[1]+' אחד':m[k[0]]+' '+k[2]).join(' + ');
+  return outerKinds(1).filter(k=>m[k[0]]).map(k=>m[k[0]]===1?k[1]+' אחד':m[k[0]]+' '+k[2]).join(' + ');
 }
 // "ב-3 שקים" אבל "בשק אחד" — מקף רק לפני מספר
 function outerIn(t){return /^\d/.test(t)?'ב-'+t:'ב'+t;}
@@ -14344,20 +14345,20 @@ function shipOuterRowHtml(k,n){
   const inp='font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)';
   return `<div class="outer-row" style="display:flex;align-items:center;gap:5px;margin-bottom:5px">
     <input class="outer-n" type="number" inputmode="numeric" min="0" value="${n||''}" placeholder="כמה" oninput="shipPackTotal()" style="flex:1;min-width:0;${inp}"/>
-    <select class="outer-k" onchange="shipPackTotal()" style="flex:1;min-width:0;${inp}">${OUTER_KINDS.map(o=>`<option value="${o[0]}"${o[0]===k?' selected':''}>${o[2]}</option>`).join('')}</select>
+    <select class="outer-k" onchange="shipPackTotal()" style="flex:1;min-width:0;${inp}">${(()=>{const l=outerKinds();if(k&&!l.some(o=>o[0]===k)){const x=outerKinds(1).find(o=>o[0]===k);if(x)l.push(x);}return l;})().map(o=>`<option value="${esc(o[0])}"${o[0]===k?' selected':''}>${esc(o[2])}</option>`).join('')}</select>
     <button class="btn" style="font-size:11px;padding:4px 7px" onclick="delOuterRow(this)">🗑</button>
   </div>`;
 }
 function shipOuterHtml(outer){
-  const list=(Array.isArray(outer)&&outer.length)?outer:[{k:'sack',n:''}];
-  return `<div style="font-size:12px;font-weight:700;margin:10px 0 5px;padding-top:8px;border-top:1px dashed var(--brd)">🛍 אריזה חיצונית — שקים / קרטונים גדולים</div>
+  const list=(Array.isArray(outer)&&outer.length)?outer:[{k:(outerKinds()[0]||['sack'])[0],n:''}];
+  return `<div style="font-size:12px;font-weight:700;margin:10px 0 5px;padding-top:8px;border-top:1px dashed var(--brd)">🛍 אריזה חיצונית — ${esc(outerKinds().map(o=>o[2]).join(' / ')||'שקים / קרטונים')}</div>
     <div id="outer-rows">${list.map(x=>shipOuterRowHtml(x.k,x.n)).join('')}</div>
     <button class="btn" style="width:100%;font-size:12px;padding:5px;margin-top:4px" onclick="addOuterRow()">➕ עוד סוג</button>`;
 }
 function addOuterRow(){
   const w=document.getElementById('outer-rows');if(!w)return;
   const used=[...w.querySelectorAll('.outer-k')].map(s=>s.value);
-  w.insertAdjacentHTML('beforeend',shipOuterRowHtml((OUTER_KINDS.find(k=>!used.includes(k[0]))||OUTER_KINDS[0])[0],''));
+  const ok=outerKinds();w.insertAdjacentHTML('beforeend',shipOuterRowHtml((ok.find(k=>!used.includes(k[0]))||ok[0]||['sack'])[0],''));
   w.lastElementChild?.querySelector('.outer-n')?.focus();
 }
 function delOuterRow(el){
@@ -14369,7 +14370,7 @@ function delOuterRow(el){
 }
 function _shipOuterCollect(){
   return [...document.querySelectorAll('.outer-row')].map(r=>({
-    k:r.querySelector('.outer-k')?.value||'sack',
+    k:r.querySelector('.outer-k')?.value||(outerKinds()[0]||['sack'])[0],
     n:Math.max(0,parseInt(r.querySelector('.outer-n')?.value)||0)
   })).filter(x=>x.n>0);
 }
@@ -15369,7 +15370,7 @@ function shipPickChanged(){
   const pw=document.getElementById('pack-rows');
   if(pw)pw.innerHTML=shipPackRowsHtml([]);
   const ow=document.getElementById('outer-rows');
-  if(ow)ow.innerHTML=shipOuterRowHtml('sack','');
+  if(ow)ow.innerHTML=shipOuterRowHtml((outerKinds()[0]||['sack'])[0],'');
   const nt=document.getElementById('ship-note');
   if(nt)nt.value='';
   const og=document.getElementById('ship-orig');
@@ -23399,9 +23400,18 @@ async function sendAIMsg(){
 // נכנס: יומן קליטה — אוסף intake/{id} = {id,date,cust,car,hang,sack,carton,roll,note,by,byName,at}
 //   (Rules: אחראי/מנהל קוראים ורושמים, מחיקה — מנהל). נטען לפי דרישה לטווח התאריכים — לא מאזין קבוע.
 // שמות המובילים: appSettings/carriers.list=[{id,name}] (כולם קוראים — לבחירה בחלון המשלוח; מנהל כותב).
-// המחירון: adminSettings/transport.p={מוביל:{hang,sack,carton,roll}} — מנהל בלבד, כמו שאר העלויות.
+// המחירון: adminSettings/transport.p={מוביל:{מפתח סוג:מחיר}} — מנהל בלבד, כמו שאר העלויות. הסוגים — trKinds().
 // אותו מחיר ליחידה ביציאה ובכניסה.
-const TR_KINDS=[['hang','קולבים'],['sack','שקים'],['carton','קרטונים'],['roll','גלילים']];
+// 🧩 סוגי ההובלה ניתנים לעריכה (30/11/2026, בקשת המשתמש) — appSettings/carriers.kinds=[{k,s,p,off?}]
+// (k=מפתח קבוע בנתונים, s=יחיד, p=רבים). ברירת מחדל = הארבעה המקוריים. הסרה = off:true ולא מחיקה —
+// תעודות/קליטות ישנות עם הסוג ממשיכות להציג את שמו, אבל הוא יוצא מהטבלאות, מהקליטה ומהחיוב.
+// 'hang' נספר מחומר האריזה (קולב/קליפס) בתעודה; כל השאר — מ"אריזה חיצונית" בתעודה (outer) ומהקליטה.
+const TR_DEF=[{k:'hang',s:'קולב תלייה',p:'קולבים'},{k:'sack',s:'שק',p:'שקים'},{k:'carton',s:'קרטון',p:'קרטונים'},{k:'roll',s:'גליל',p:'גלילים'}];
+function trKindsAll(){const l=Array.isArray(S.trKinds)&&S.trKinds.length?S.trKinds.filter(x=>x&&x.k&&x.s):[];
+  return [...l,...TR_DEF.filter(d=>!l.some(x=>x.k===d.k))];} // סוג ברירת מחדל שלא נשמר ⇒ פעיל
+const trKinds=()=>trKindsAll().filter(x=>!x.off);
+const trK=()=>trKinds().map(x=>[x.k,x.p||x.s,x.s]); // [מפתח, רבים, יחיד] — הצורה הישנה של הרשימה הקבועה
+const trKName=(k,pl)=>{const x=trKindsAll().find(y=>y.k===k);return x?(pl?x.p||x.s:x.s):k;};
 let _trPrices={}; // מ-adminSettings/transport (מנהל)
 // 📍 תוספת לכל הגעה ללקוח (16/11/2026) — למשל חמודי: +₪60 בכל פעם שהוא מגיע לרעומה. adminSettings/transport.trip=[{car,cust,a}].
 // "הגעה" = יום: כל התעודות של אותו לקוח עם אותו מוביל באותו יום + קליטה ממנו באותו יום (מסר ואסף) = הגעה אחת
@@ -23417,8 +23427,8 @@ const trCarriers=()=>(Array.isArray(S.carriers)?S.carriers:[]).filter(c=>c&&c.id
 function trCarName(id){if(!id)return 'לא נבחר מוביל';const c=trCarriers().find(x=>x.id===id);return c?c.name:'מוביל שנמחק';}
 // כמויות ההובלה של תעודה אחת
 function trShipQty(s){
-  const q={hang:0,sack:0,carton:0,roll:0};
-  (s?.mats||[]).forEach(m=>{if(m.k==='hanger'||m.k==='clip')q.hang+=+m.n||0;});
+  const q=_trZero();
+  if('hang' in q)(s?.mats||[]).forEach(m=>{if(m.k==='hanger'||m.k==='clip')q.hang+=+m.n||0;});
   (s?.outer||[]).forEach(o=>{if(q[o.k]!=null)q[o.k]+=+o.n||0;});
   return q;
 }
@@ -23434,10 +23444,10 @@ function trShipDay(p,s){
   const x=new Date(depT),ld=x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate());
   return ld<d?d:ld;
 }
-const _trSum=(a,b)=>{TR_KINDS.forEach(([k])=>a[k]=(a[k]||0)+(+b[k]||0));return a;};
-const _trZero=()=>({hang:0,sack:0,carton:0,roll:0});
-function _trCost(car,q){const p=_trPrices[car]||{};return TR_KINDS.reduce((t,[k])=>t+(+q[k]||0)*(+p[k]||0),0);}
-const _trQtyTxt=(q,kinds)=>(kinds||TR_KINDS.map(x=>x[0])).filter(k=>+q[k]>0).map(k=>q[k]+' '+TR_KINDS.find(x=>x[0]===k)[1]).join(' · ');
+const _trSum=(a,b)=>{trK().forEach(([k])=>a[k]=(a[k]||0)+(+b[k]||0));return a;};
+const _trZero=()=>Object.fromEntries(trK().map(([k])=>[k,0]));
+function _trCost(car,q){const p=_trPrices[car]||{};return trK().reduce((t,[k])=>t+(+q[k]||0)*(+p[k]||0),0);}
+const _trQtyTxt=(q,kinds)=>(kinds||trK().map(x=>x[0])).filter(k=>+q[k]>0).map(k=>q[k]+' '+trKName(k,1)).join(' · ');
 const _trDM=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'';
 
 // 🚛🚛 (16/11/2026) לרוב ההובלה עוברת דרך שני מובילים — אחד אוסף מהמפעל ומוסר לשני, השני מוביל ללקוח
@@ -23525,9 +23535,9 @@ async function renderTransport(force){
   let tot=0;const tripRows=[];
   const sumRows=keys.map(c=>{const x=by[c],all=_trSum(_trSum(_trZero(),x.out),x.in),vs=c?visits(c):[],cost=c?_trCost(c,all)+vs.reduce((s,v)=>s+v.n*v.a,0):0;
     if(c&&mg)vs.forEach(v=>v.days.forEach(k=>tripRows.push({c,cust:v.cust,a:v.a,day:k,off:v.skip.includes(k)})));tot+=cost;
-    const noPrice=mg&&c&&TR_KINDS.some(([k])=>all[k]>0&&!(+(_trPrices[c]||{})[k]));
+    const noPrice=mg&&c&&trK().some(([k])=>all[k]>0&&!(+(_trPrices[c]||{})[k]));
     return `<tr><td ${td}><b>${esc(trCarName(c))}</b></td>
-      <td ${td}>${_trQtyTxt(x.out,['hang','sack','carton'])||'—'}<div style="font-size:11px;color:var(--txt3)">${x.nOut} תעודות</div></td>
+      <td ${td}>${_trQtyTxt(x.out)||'—'}<div style="font-size:11px;color:var(--txt3)">${x.nOut} תעודות</div></td>
       <td ${td}>${_trQtyTxt(x.in)||'—'}<div style="font-size:11px;color:var(--txt3)">${x.nIn} קליטות</div></td>
       ${mg?`<td ${td}>${c?'<b>'+dnMoney(cost)+'</b>'+vs.map(v=>`<div style="font-size:11px;color:var(--txt3)">כולל ${v.n} הגעות ל${esc(S.customerNames?.[v.cust]||v.cust)} × ${dnMoney(v.a)}${v.skip.length?` <span style="color:var(--amber-txt)">(${v.skip.length} ימים בלי הגעה)</span>`:''}</div>`).join('')+(noPrice?'<div style="font-size:11px;color:var(--amber-txt)">⚠ חסר מחיר</div>':''):'<span style="font-size:11px;color:var(--txt3)">בחרו מוביל בתעודות</span>'}</td>`:''}</tr>`;}).join('');
   const sum=keys.length?`<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr><th ${th}>מוביל</th><th ${th}>יצא ללקוחות</th><th ${th}>נכנס למפעל</th>${mg?`<th ${th}>לתשלום</th>`:''}</tr>${sumRows}
@@ -23535,7 +23545,7 @@ async function renderTransport(force){
     :'<div style="color:var(--txt3);font-size:13px;margin-bottom:12px">אין הובלות בטווח הזה.</div>';
   // פירוט
   const carSel=(cur,on,none)=>`<select onchange="${on}" style="font-size:12px;padding:3px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);max-width:130px;display:block;margin:1px 0">${_trOpts(cur,none)}</select>`;
-  const outHtml=outs.map(r=>{const p=r.p,s=r.s,qt=_trQtyTxt(r.q,['hang','sack','carton']);
+  const outHtml=outs.map(r=>{const p=r.p,s=r.s,qt=_trQtyTxt(r.q);
     return `<tr><td ${td}>${_trDM(r.day)}${r.day!==String(s.date||'').slice(0,10)?`<div style="font-size:10px;color:var(--txt3)">תעודה ${_trDM(s.date)}</div>`:''}</td><td ${td}>${s.no?String(s.no).padStart(4,'0'):'—'}${s.smp?' <span style="font-size:11px;color:var(--blue-txt)">דגם</span>':''}</td>
       <td ${td}>${esc(custName(p.cust))}<div style="font-size:11px;color:var(--txt3)">${esc(p.name||p.prod||'')} · ${+s.total||0} יח'</div></td>
       <td ${td}>${qt||'<span style="color:var(--amber-txt);font-size:12px">⚠ לא נרשמו קולבים/שקים</span>'}</td>
@@ -23601,7 +23611,7 @@ function trIntakeDlg(id){
       <label style="font-size:12px;font-weight:600">לקוח<select id="tri-c" style="${fs}"><option value="">—</option>${custs.map(c=>`<option value="${esc(c)}"${x&&x.cust===c?' selected':''}>${esc(custName(c))}</option>`).join('')}</select></label>
       <label style="font-size:12px;font-weight:600">🚛 מוביל<select id="tri-car" style="${fs}">${_trOpts(lc.car||'','— לא נבחר —')}</select></label>
       <label style="font-size:12px;font-weight:600">🚛 מוביל שני<select id="tri-car2" style="${fs}">${_trOpts(lc.car2||'','— בלי —')}</select></label>
-      ${[['sack','שקים'],['carton','קרטונים'],['roll','גלילים'],['hang','קולבי תלייה']].map(([k,l])=>`<label style="font-size:12px;font-weight:600">${l}<input id="tri-${k}" type="number" inputmode="numeric" min="0" value="${x&&+x[k]?+x[k]:''}" placeholder="0" style="${fs}"></label>`).join('')}
+      ${trK().map(([k,l])=>`<label style="font-size:12px;font-weight:600">${l}<input id="tri-${k}" type="number" inputmode="numeric" min="0" value="${x&&+x[k]?+x[k]:''}" placeholder="0" style="${fs}"></label>`).join('')}
       <label style="font-size:12px;font-weight:600;grid-column:1/-1">📝 הערה<input id="tri-n" type="text" maxlength="140" value="${esc(x?.note||'')}" placeholder="למשל: בד להזמנה 00085" style="${fs}"></label>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" style="flex:1;font-size:14px" onclick="trIntakeSave('${x?escj(x.id):''}')">שמור</button>
@@ -23612,9 +23622,9 @@ async function trIntakeSave(id){
   const v=k=>Math.max(0,parseInt(document.getElementById('tri-'+k)?.value)||0);
   const date=document.getElementById('tri-d')?.value||'',cust=document.getElementById('tri-c')?.value||'';let car=document.getElementById('tri-car')?.value||'',car2=document.getElementById('tri-car2')?.value||'';
   if(!car&&car2){car=car2;car2='';}if(car2===car)car2=''; // fbSet = merge ⇒ car2 נשמר כ-'' ולא נמחק
-  const q={sack:v('sack'),carton:v('carton'),roll:v('roll'),hang:v('hang')},note=(document.getElementById('tri-n')?.value||'').trim().slice(0,140);
+  const q=Object.fromEntries(trK().map(([k])=>[k,v(k)])),note=(document.getElementById('tri-n')?.value||'').trim().slice(0,140);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>todayStr()){alert('תאריך לא תקין');return;}
-  if(!(q.sack+q.carton+q.roll+q.hang)){alert('רשמו כמה שקים / קרטונים / גלילים / קולבים נכנסו');return;}
+  if(!Object.values(q).some(n=>n>0)){alert('רשמו כמה '+trK().map(x=>x[1]).join(' / ')+' נכנסו');return;}
   const old=id?_trIntake.find(r=>r.id===id):null;
   const rec={...(old||{}),id:id||('in_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),date,cust,car,car2,...q,note,
     ...(old?{editAt:Date.now(),editBy:S.user?.name||S.user?.user||''}:{at:Date.now(),by:S.user?.id||'',byName:S.user?.name||S.user?.user||''})};
@@ -23640,7 +23650,11 @@ function trCarriersDlg(){
   w.innerHTML=`<div style="background:var(--card);border-radius:14px;padding:18px;max-width:640px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">
     <div style="font-size:16px;font-weight:800;margin-bottom:2px">⚙ מובילים ומחירים</div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:10px">מחיר ליחידה (₪) — אותו מחיר ביציאה ובכניסה. המחירים גלויים למנהל בלבד; שמות המובילים — לכל מי שרושם משלוח.</div>
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse" id="trc-t"><tr style="font-size:12px;color:var(--txt3)"><th style="text-align:right;padding:4px">שם המוביל</th>${TR_KINDS.map(([,l])=>`<th style="text-align:right;padding:4px">${l==='קולבים'?'קולב תלייה':l.replace(/ים$/,'')}</th>`).join('')}<th></th></tr>
+    <details style="margin-bottom:10px"><summary style="font-size:14px;font-weight:700;cursor:pointer">🧩 סוגי הובלה (${trKinds().length})</summary>
+      <div style="font-size:12px;color:var(--txt3);margin:4px 0 6px">שם ביחיד וברבים. סוג חדש מופיע בטבלת המחירים, בקליטת סחורה ובאריזה החיצונית בחלון המשלוח — <b>אחרי שמירה</b>. הסרה לא מוחקת נתונים ישנים, רק מוציאה את הסוג מהחשבון.${trKinds().some(x=>x.k==='hang')?' קולבים נספרים מחומר האריזה בתעודה.':''}</div>
+      <div id="trc-kinds">${trKinds().map(x=>_trcKindRow(x)).join('')}</div>
+      <button class="btn" style="width:100%;font-size:13px;margin-top:4px" onclick="document.getElementById('trc-kinds').insertAdjacentHTML('beforeend',_trcKindRow({}))">➕ סוג חדש</button></details>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse" id="trc-t"><tr style="font-size:12px;color:var(--txt3)"><th style="text-align:right;padding:4px">שם המוביל</th>${trK().map(([,,s])=>`<th style="text-align:right;padding:4px">${esc(s)}</th>`).join('')}<th></th></tr>
       ${trCarriers().map(c=>_trcRow(c,_trPrices[c.id]||{})).join('')}</table></div>
     <button class="btn" style="width:100%;font-size:13px;margin-top:6px" onclick="document.getElementById('trc-t').insertAdjacentHTML('beforeend',_trcRow({id:'',name:''},{}))">➕ מוביל חדש</button>
     <div style="font-size:14px;font-weight:700;margin-top:16px">📍 תוספת לכל הגעה ללקוח</div>
@@ -23655,8 +23669,14 @@ function _trcRow(c,p){
   const fs='width:100%;min-width:60px;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)';
   return `<tr class="trc-r" data-id="${esc(c.id)}"><td style="padding:3px"><input class="trc-n" value="${esc(c.name)}" placeholder="שם" style="${fs};min-width:110px">
     <input class="trc-ph" value="${esc(c.phone||'')}" type="tel" inputmode="tel" dir="ltr" placeholder="📱 טלפון (לוואטסאפ)" style="${fs};min-width:110px;margin-top:3px;font-size:12px"></td>
-    ${TR_KINDS.map(([k])=>`<td style="padding:3px"><input class="trc-p" data-k="${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${+p[k]||''}" placeholder="0" style="${fs}"></td>`).join('')}
+    ${trK().map(([k])=>`<td style="padding:3px"><input class="trc-p" data-k="${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${+p[k]||''}" placeholder="0" style="${fs}"></td>`).join('')}
     <td style="padding:3px"><button class="btn" style="font-size:12px;padding:4px 8px" title="הסר" onclick="this.closest('tr').remove()">🗑</button></td></tr>`;
+}
+function _trcKindRow(x){
+  const fs='flex:1;min-width:0;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)';
+  return `<div class="trc-kind" data-k="${esc(x.k||'')}" style="display:flex;gap:6px;align-items:center;margin-bottom:5px">
+    <input class="trk-s" value="${esc(x.s||'')}" placeholder="יחיד — למשל: ארגז" style="${fs}"><input class="trk-p" value="${esc(x.p||'')}" placeholder="רבים — ארגזים" style="${fs}">
+    <button class="btn" style="font-size:12px;padding:4px 8px" title="הסר" onclick="this.closest('.trc-kind').remove()">🗑</button></div>`;
 }
 function _trcTripRow(x){
   const fs='font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)';
@@ -23673,13 +23693,20 @@ async function trCarriersSave(){
     if(list.some(c=>c.name===name)){alert('המוביל "'+name+'" מופיע פעמיים');return;}
     const phone=(r.querySelector('.trc-ph')?.value||'').replace(/[^\d+]/g,'').slice(0,16);
     list.push({id,name,...(phone?{phone}:{})});p[id]={};r.querySelectorAll('.trc-p').forEach(i=>{p[id][i.dataset.k]=Math.max(0,+i.value||0);});}
+  // 🧩 סוגי ההובלה — מה שלא ברשימה מסומן off (לא נמחק: נתונים ישנים ממשיכים להציג את שמו)
+  const kinds=[],seen=new Set();
+  for(const r of document.querySelectorAll('#trc-kinds .trc-kind')){const s=r.querySelector('.trk-s').value.trim().slice(0,30),pl=r.querySelector('.trk-p').value.trim().slice(0,30)||s;
+    if(!s)continue;if(seen.has(s)){alert('סוג ההובלה "'+s+'" מופיע פעמיים');return;}seen.add(s);
+    kinds.push({k:r.dataset.k||('k_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),s,p:pl});}
+  if(!kinds.length){alert('צריך לפחות סוג הובלה אחד');return;}
+  trKindsAll().forEach(x=>{if(!kinds.some(y=>y.k===x.k))kinds.push({k:x.k,s:x.s,p:x.p||x.s,off:true});});
   const ids=new Set(list.map(c=>c.id)),trip=[];
   for(const r of document.querySelectorAll('#trc-trips .trc-trip')){const car=r.querySelector('.trt-car').value,cust=r.querySelector('.trt-cust').value,a=Math.max(0,+r.querySelector('.trt-a').value||0);
     if(!car&&!cust&&!a)continue;if(!car||!cust||!a){alert('בתוספת להגעה — בחרו מוביל, לקוח וסכום');return;}
     if(!ids.has(car))continue; // המוביל הוסר
     if(trip.some(x=>x.car===car&&x.cust===cust)){alert('אותה תוספת (מוביל + לקוח) מופיעה פעמיים');return;}trip.push({car,cust,a});}
-  try{await fbSet('appSettings','carriers',{list});await fbSet('adminSettings','transport',{p,trip});}catch(e){alert('השמירה נכשלה: '+(e?.code||e?.message||e));return;}
-  S.carriers=list;_trPrices={..._trPrices,...p};_trTrips=trip;saveLS();
+  try{await fbSet('appSettings','carriers',{list,kinds});await fbSet('adminSettings','transport',{p,trip});}catch(e){alert('השמירה נכשלה: '+(e?.code||e?.message||e));return;}
+  S.carriers=list;S.trKinds=kinds;_trPrices={..._trPrices,...p};_trTrips=trip;saveLS();
   document.getElementById('trc-wrap')?.remove();showToast('🚛 נשמרו '+list.length+' מובילים');
   if(document.getElementById('tr-wrap'))openTransport();
 }
@@ -23723,23 +23750,23 @@ async function trPrint(withPrice,mode){
       ins.forEach(r=>{if(String(r.cust)===String(x.cust))d.add(String(r.date||'').slice(0,10));});
       const days=[...d].filter(k=>!_trNoTrip.includes(_trNoKey(c,x.cust,k))).sort();
       return{cust:x.cust,a:+x.a,n:days.length,days};}).filter(v=>v.n);
-    const p=_trPrices[c]||{},lbl={hang:'קולב תלייה',sack:'שק',carton:'קרטון',roll:'גליל'};
+    const p=_trPrices[c]||{},kO=trK().filter(([k])=>qo[k]>0),kI=trK().filter(([k])=>qi[k]>0);
     let tot=0;
-    const priceRows=TR_KINDS.filter(([k])=>qa[k]>0).map(([k])=>{const s=qa[k]*(+p[k]||0);tot+=s;
-      return `<tr><td>${lbl[k]}</td><td class="c">${qo[k]||'—'}</td><td class="c">${qi[k]||'—'}</td><td class="c"><b>${qa[k]}</b></td>${withPrice?`<td class="c">${+p[k]?dnMoney(+p[k]):'<span class="miss">⚠ חסר</span>'}</td><td class="n">${dnMoney(s)}</td>`:''}</tr>`;}).join('')
+    const priceRows=trK().filter(([k])=>qa[k]>0).map(([k])=>{const s=qa[k]*(+p[k]||0);tot+=s;
+      return `<tr><td>${esc(trKName(k))}</td><td class="c">${qo[k]||'—'}</td><td class="c">${qi[k]||'—'}</td><td class="c"><b>${qa[k]}</b></td>${withPrice?`<td class="c">${+p[k]?dnMoney(+p[k]):'<span class="miss">⚠ חסר</span>'}</td><td class="n">${dnMoney(s)}</td>`:''}</tr>`;}).join('')
       +vs.map(v=>{const s=v.n*v.a;tot+=s;return `<tr><td>📍 הגעות ל${esc(cn(v.cust))}<div class="pm">${v.days.map(dm).join(', ')}</div></td><td class="c" colspan="2"></td><td class="c"><b>${v.n}</b></td>${withPrice?`<td class="c">${dnMoney(v.a)}</td><td class="n">${dnMoney(s)}</td>`:''}</tr>`;}).join('');
     return `<section>
     <div class="top"><div><div class="co">${esc(co.name||'')}</div><div class="co-d">${co.phone?'טלפון: '+esc(co.phone):''}</div></div>
       <div class="doc"><h1>דוח הובלות — ${esc(trCarName(c))}</h1><div class="dt">תקופה: ${esc(period)}</div><div class="dt">הופק: ${hd(todayStr())}</div></div></div>
     <h2>📤 יצא ללקוחות</h2>
-    ${grp.length?`<table><thead><tr><th class="c">תאריך יציאה</th><th>לקוח</th><th class="c">קולבים</th><th class="c">שקים</th><th class="c">קרטונים</th><th class="c">אריזה</th><th>מובילים</th></tr></thead><tbody>
+    ${grp.length?`<table><thead><tr><th class="c">תאריך יציאה</th><th>לקוח</th>${kO.map(([,l])=>`<th class="c">${esc(l)}</th>`).join('')}<th class="c">אריזה</th><th>מובילים</th></tr></thead><tbody>
       ${grp.map(g=>`<tr><td class="c">${dm(g.day)}</td><td>${esc(cn(g.cust))}</td>
-        <td class="c">${n(g.q.hang)}</td><td class="c">${n(g.q.sack)}</td><td class="c">${n(g.q.carton)}</td><td class="c">${modeTxt(g)}</td><td>${[...g.others].map(k=>esc(trCarName(k))).join(' ⇐ ')}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="2">סה"כ</td><td class="c">${qo.hang}</td><td class="c">${qo.sack}</td><td class="c">${qo.carton}</td><td colspan="2"></td></tr></tfoot></table>`:'<div class="none">אין</div>'}
+        ${kO.map(([k])=>`<td class="c">${n(g.q[k])}</td>`).join('')}<td class="c">${modeTxt(g)}</td><td>${[...g.others].map(k=>esc(trCarName(k))).join(' ⇐ ')}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="2">סה"כ</td>${kO.map(([k])=>`<td class="c">${qo[k]}</td>`).join('')}<td colspan="2"></td></tr></tfoot></table>`:'<div class="none">אין</div>'}
     <h2>📥 נכנס למפעל (${ins.length})</h2>
-    ${ins.length?`<table><thead><tr><th class="c">תאריך</th><th>לקוח</th><th class="c">שקים</th><th class="c">קרטונים</th><th class="c">גלילים</th><th class="c">קולבים</th><th>מוביל נוסף</th><th>הערה</th></tr></thead><tbody>
-      ${ins.map(x=>`<tr><td class="c">${dm(x.date)}</td><td>${esc(cn(x.cust))}</td><td class="c">${n(x.sack)}</td><td class="c">${n(x.carton)}</td><td class="c">${n(x.roll)}</td><td class="c">${n(x.hang)}</td><td>${esc(other(x))}</td><td>${esc(x.note||'')}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="2">סה"כ</td><td class="c">${qi.sack}</td><td class="c">${qi.carton}</td><td class="c">${qi.roll}</td><td class="c">${qi.hang}</td><td colspan="2"></td></tr></tfoot></table>`:'<div class="none">אין</div>'}
+    ${ins.length?`<table><thead><tr><th class="c">תאריך</th><th>לקוח</th>${kI.map(([,l])=>`<th class="c">${esc(l)}</th>`).join('')}<th>מוביל נוסף</th><th>הערה</th></tr></thead><tbody>
+      ${ins.map(x=>`<tr><td class="c">${dm(x.date)}</td><td>${esc(cn(x.cust))}</td>${kI.map(([k])=>`<td class="c">${n(x[k])}</td>`).join('')}<td>${esc(other(x))}</td><td>${esc(x.note||'')}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="2">סה"כ</td>${kI.map(([k])=>`<td class="c">${qi[k]}</td>`).join('')}<td colspan="2"></td></tr></tfoot></table>`:'<div class="none">אין</div>'}
     <h2>סיכום</h2>
     <table class="sum"><thead><tr><th>פריט</th><th class="c">יצא</th><th class="c">נכנס</th><th class="c">סה"כ</th>${withPrice?'<th class="c">מחיר</th><th class="c">סכום</th>':''}</tr></thead><tbody>${priceRows}</tbody>
       ${withPrice?`<tfoot><tr><td colspan="5">לתשלום</td><td class="n">${dnMoney(tot)}</td></tr></tfoot>`:''}</table>
