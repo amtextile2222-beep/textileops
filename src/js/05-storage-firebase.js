@@ -202,6 +202,23 @@ function _idbRecover(retry){
   try{showToast('🔄 '+(LANGS[currentLang].idb_reload||'החיבור לזיכרון המכשיר התנתק — מרענן…'),'var(--amber-txt)',6000);}catch(e){}
   setTimeout(async()=>{try{await Promise.race([_idbHold,new Promise(r=>setTimeout(r,6000))]);}catch(e){}location.reload();},1500);
 }
+// 🧟 Firestore מת אחרי pagehide (30/11/2026): ב-SDK 10.12 עם מטמון מקומי, pagehide ⇒ shutdown() של המטמון
+// (ובספארי 14-16 גם restricted mode). אם הדף **לא נסגר בפועל** — חזרה מ-bfcache, הורדת קובץ (NIIMBOT/PDF)
+// באייפון — המופע נשאר מת: כתיבות ממתינות לנצח בלי שגיאה, המאזינים קפואים (נתונים ישנים).
+// אבחון: "🗑tabSessions/… · 123ש'" אצל המנהל 11:39 במסך הברקודים — המחיקה מ-pagehide היא הכתיבה הראשונה שנתקעה.
+// אין דרך להחיות את המופע ⇒ רענון. מה שנכתב אחרי ה-pagehide לא נשמר ממילא (לא הגיע למטמון).
+let _fsHidAt=0,_fsDeadOn=false;
+function _fsDead(){
+  if(_fsDeadOn)return;_fsDeadOn=true;
+  try{localStorage.setItem('txops_fs_dead',JSON.stringify({at:Date.now(),hid:_fsHidAt,pend:[..._pwSet].map(x=>x.lbl).slice(0,10)}));}catch(e){}
+  try{showToast('🔄 '+(LANGS[currentLang].idb_reload||'החיבור לזיכרון המכשיר התנתק — מרענן…'),'var(--amber-txt)',6000);}catch(e){}
+  _pwSet.clear(); // הכתיבות האלה לא יישלחו לעולם — שלא יעצרו את הרענון בשאלת "לעזוב את הדף?"
+  setTimeout(()=>location.reload(),1500);
+}
+window.addEventListener('pagehide',()=>{if(_dbPersist&&db)_fsHidAt=Date.now();});
+window.addEventListener('pageshow',()=>{if(_fsHidAt)_fsDead();});
+// הדף ממשיך לרוץ אחרי pagehide (הורדה) ⇒ אין pageshow; גלוי 3 שנ' אחרי pagehide = לא נסגר
+setInterval(()=>{if(_fsHidAt&&!document.hidden&&Date.now()-_fsHidAt>3000)_fsDead();},1000);
 function _syncState(){
   const slow=[..._pwSet].some(t=>Date.now()-t.ts>2000);
   if(_pwSet.size&&(slow||!_syncOnline))return 'pend';
