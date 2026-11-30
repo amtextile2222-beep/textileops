@@ -6171,6 +6171,8 @@ async function runDailyBackup(){
 async function _dlFile(blob,name){
   if(typeof _isIOS==='function'&&_isIOS()){
     const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    // שיתוף דורש לחיצה "טרייה" — הכנת ה-PDF לוקחת זמן ⇒ חלון אישור קודם (כמו _printPdfBlob)
+    if(!await showConfirm('📥 '+esc(name),'הקובץ מוכן. בחלון השיתוף בחר "שמור בקבצים" או "הדפסה".','📤 פתח','ביטול'))return;
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e?.name==='AbortError')return;}}
     const u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),120000);return;
   }
@@ -11610,6 +11612,7 @@ function _wbcSelectedIds(){
   return new Set(boxes.filter(cb=>cb.checked).map(cb=>cb.dataset.id));
 }
 function printWorkerBarcodes(mode){
+  if(mode==='labels'&&_isIOS()){workerBcDownloadPDF();return;} // 🍎
   const labels=mode==='labels';
   const selIds=_wbcSelectedIds();
   const workers=S.workers.filter(w=>w.role!=='manager'&&(!selIds||selIds.has(String(w.id))));
@@ -12220,6 +12223,7 @@ function _stnbcSelectedIds(){
   return new Set(boxes.filter(cb=>cb.checked).map(cb=>cb.dataset.id));
 }
 function printStationBarcodes(mode){
+  if(mode==='labels'&&_isIOS()){stationBcDownloadPDF();return;} // 🍎
   const labels=mode==='labels';
   const selIds=_stnbcSelectedIds();
   const sts=(S.workStations||[]).filter(s=>!selIds||selIds.has(String(s.id)));
@@ -18639,6 +18643,8 @@ async function _sigPrint(html){
   _printViaIframe(html);
 }
 function _printViaIframe(html){
+  // 🍎 (30/11/2026) באייפון print() מתוך iframe לא עושה כלום ⇒ PDF ⇒ חלון השיתוף ⇒ "הדפסה" (כמו תעודת משלוח)
+  if(typeof _isIOS==='function'&&_isIOS()){_printIOS(html);return;}
   const old=document.getElementById('print-iframe');if(old)old.remove();
   const f=document.createElement('iframe');
   f.id='print-iframe';
@@ -18654,6 +18660,12 @@ function _printViaIframe(html){
   // התמונות הן data-URL ומוכנות מיד; שהות קצרה לוודא רינדור לפני פתיחת גיליון ההדפסה + fallback אם onload לא נורה
   f.onload=()=>setTimeout(go,300);
   setTimeout(go,600);
+}
+async function _printIOS(html){
+  showToast('⏳ מכין PDF…','var(--txt3)',4000);
+  let blob;try{blob=await _dnPdfBlob(html);}catch(e){alert('הכנת ה-PDF נכשלה: '+(e?.message||e));return;}
+  const t=(String(html).match(/<title>([^<]*)<\/title>/i)||[])[1]||'print';
+  await _printPdfBlob(blob,t.replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,60)+'.pdf');
 }
 // 🔧 ברקוד תיקון בודד — כרטיס מהיר ליד ספירה/גזירה ויצא ללקוח (14/11/2026). אותו ברקוד כמו הכרטיס
 // שנוסף ל"צור" של המידות (repairCodeOf); מידה, צבע וכמות — נבחרים בסריקה (repairPick).
@@ -20586,6 +20598,7 @@ function _bcSelSet(){
   return sel;
 }
 function bcPrint(mode){
+  if(mode==='labels'&&_isIOS()){bcDownloadPDF();return;} // 🍎 PDF מדויק ⇒ שיתוף ⇒ הדפסה
   const labels=mode==='labels'; // מצב מדבקות: רשת 105×56 מ"מ קבועה (TW-2510), 10 בדף A4, בלי מרווח/כותרות
   const area=document.getElementById('bc-print-area');
   if(!area)return;

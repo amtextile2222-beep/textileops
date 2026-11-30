@@ -309,6 +309,8 @@ async function runDailyBackup(){
 async function _dlFile(blob,name){
   if(typeof _isIOS==='function'&&_isIOS()){
     const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    // שיתוף דורש לחיצה "טרייה" — הכנת ה-PDF לוקחת זמן ⇒ חלון אישור קודם (כמו _printPdfBlob)
+    if(!await showConfirm('📥 '+esc(name),'הקובץ מוכן. בחלון השיתוף בחר "שמור בקבצים" או "הדפסה".','📤 פתח','ביטול'))return;
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e?.name==='AbortError')return;}}
     const u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),120000);return;
   }

@@ -887,6 +887,7 @@ function _bcSelSet(){
   return sel;
 }
 function bcPrint(mode){
+  if(mode==='labels'&&_isIOS()){bcDownloadPDF();return;} // 🍎 PDF מדויק ⇒ שיתוף ⇒ הדפסה
   const labels=mode==='labels'; // מצב מדבקות: רשת 105×56 מ"מ קבועה (TW-2510), 10 בדף A4, בלי מרווח/כותרות
   const area=document.getElementById('bc-print-area');
   if(!area)return;

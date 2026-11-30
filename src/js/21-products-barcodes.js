@@ -466,6 +466,8 @@ async function _sigPrint(html){
   _printViaIframe(html);
 }
 function _printViaIframe(html){
+  // 🍎 (30/11/2026) באייפון print() מתוך iframe לא עושה כלום ⇒ PDF ⇒ חלון השיתוף ⇒ "הדפסה" (כמו תעודת משלוח)
+  if(typeof _isIOS==='function'&&_isIOS()){_printIOS(html);return;}
   const old=document.getElementById('print-iframe');if(old)old.remove();
   const f=document.createElement('iframe');
   f.id='print-iframe';
@@ -481,6 +483,12 @@ function _printViaIframe(html){
   // התמונות הן data-URL ומוכנות מיד; שהות קצרה לוודא רינדור לפני פתיחת גיליון ההדפסה + fallback אם onload לא נורה
   f.onload=()=>setTimeout(go,300);
   setTimeout(go,600);
+}
+async function _printIOS(html){
+  showToast('⏳ מכין PDF…','var(--txt3)',4000);
+  let blob;try{blob=await _dnPdfBlob(html);}catch(e){alert('הכנת ה-PDF נכשלה: '+(e?.message||e));return;}
+  const t=(String(html).match(/<title>([^<]*)<\/title>/i)||[])[1]||'print';
+  await _printPdfBlob(blob,t.replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,60)+'.pdf');
 }
 // 🔧 ברקוד תיקון בודד — כרטיס מהיר ליד ספירה/גזירה ויצא ללקוח (14/11/2026). אותו ברקוד כמו הכרטיס
 // שנוסף ל"צור" של המידות (repairCodeOf); מידה, צבע וכמות — נבחרים בסריקה (repairPick).

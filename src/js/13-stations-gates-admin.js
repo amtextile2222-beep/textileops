@@ -278,6 +278,7 @@ function _wbcSelectedIds(){
   return new Set(boxes.filter(cb=>cb.checked).map(cb=>cb.dataset.id));
 }
 function printWorkerBarcodes(mode){
+  if(mode==='labels'&&_isIOS()){workerBcDownloadPDF();return;} // 🍎
   const labels=mode==='labels';
   const selIds=_wbcSelectedIds();
   const workers=S.workers.filter(w=>w.role!=='manager'&&(!selIds||selIds.has(String(w.id))));
@@ -888,6 +889,7 @@ function _stnbcSelectedIds(){
   return new Set(boxes.filter(cb=>cb.checked).map(cb=>cb.dataset.id));
 }
 function printStationBarcodes(mode){
+  if(mode==='labels'&&_isIOS()){stationBcDownloadPDF();return;} // 🍎
   const labels=mode==='labels';
   const selIds=_stnbcSelectedIds();
   const sts=(S.workStations||[]).filter(s=>!selIds||selIds.has(String(s.id)));
