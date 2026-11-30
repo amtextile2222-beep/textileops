@@ -304,6 +304,17 @@ async function runDailyBackup(){
   a.click();
   URL.revokeObjectURL(a.href);
 }
+// 📥 הורדת קובץ (30/11/2026). באייפון <a download> שולח pagehide בלי לסגור את הדף ⇒ Firestore מכבה את עצמו
+// (ראה _fsDead) ⇒ כתיבות נתקעות. לכן באייפון: חלון השיתוף ("שמור בקבצים"/הדפסה), אחרת לשונית חדשה.
+async function _dlFile(blob,name){
+  if(typeof _isIOS==='function'&&_isIOS()){
+    const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e?.name==='AbortError')return;}}
+    const u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),120000);return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
 async function manualBackup(){
   if(!S.user||S.user.role!=='manager')return;
   const st=document.getElementById('backup-status');

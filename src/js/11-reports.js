@@ -1518,7 +1518,6 @@ async function exportCSV(){
   }
   const csv='﻿'+'sep=,\n'+rows.map(r=>r.join(',')).join('\n');
   const blob2=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob2);
-  a.download='TextileOps_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv';a.click();URL.revokeObjectURL(a.href);
+  _dlFile(blob2,'TextileOps_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv');
 }
 

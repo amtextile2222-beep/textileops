@@ -1087,7 +1087,7 @@ async function bcDownloadPDF(share){
     const y=TOP+row*CH;
     doc.addImage(_bcPdfCell(card).toDataURL('image/png'),'PNG',x,y,CW,CH,undefined,'FAST');
   });
-  if(!share){doc.save('מדבקות_'+cust+'_'+prod+'.pdf');return;}
+  if(!share){await _dlFile(doc.output('blob'),'מדבקות_'+cust+'_'+prod+'.pdf');return;}
   // 💬 שם קובץ באנגלית — וואטסאפ במחשב מציג שם עברי כג'יבריש (כמו בתעודת המשלוח, 13/10)
   const name='labels-'+cust+'-'+prod+(sfx?'-'+sfx:'')+'.pdf';
   const text='מדבקות ברקוד · לקוח '+cust+' · מוצר '+prod+(sfx?' · הזמנה #'+sfx:'')+' · '+(cards.length===1?'מדבקה אחת':cards.length+' מדבקות');
@@ -1105,8 +1105,7 @@ async function _waSharePdf(blob,name,text,phone){
     try{await navigator.share({files:[file],text});return;}
     catch(e){if(e?.name==='AbortError')return;} // נכשל ⇒ נופלים להורדה
   }
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  await _dlFile(blob,name);
   window.open('https://wa.me/'+(phone||'')+'?text='+encodeURIComponent(text),'_blank','noopener');
   showToast('📎 ה-PDF ירד — גרור אותו לשיחת הוואטסאפ','var(--green-txt)',8000);
 }

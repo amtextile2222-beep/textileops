@@ -160,8 +160,7 @@ async function exportAttCSV(){
   });
   const csv='﻿'+'sep=,\n'+rows.map(r=>r.join(',')).join('\n');
   const blob1=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob1);
-  a.download='נוכחות_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv';a.click();URL.revokeObjectURL(a.href);
+  _dlFile(blob1,'נוכחות_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv');
 }
 
 // ─── MSG TO MANAGER ──────────────────────────────────────────

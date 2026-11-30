@@ -6166,6 +6166,17 @@ async function runDailyBackup(){
   a.click();
   URL.revokeObjectURL(a.href);
 }
+// 📥 הורדת קובץ (30/11/2026). באייפון <a download> שולח pagehide בלי לסגור את הדף ⇒ Firestore מכבה את עצמו
+// (ראה _fsDead) ⇒ כתיבות נתקעות. לכן באייפון: חלון השיתוף ("שמור בקבצים"/הדפסה), אחרת לשונית חדשה.
+async function _dlFile(blob,name){
+  if(typeof _isIOS==='function'&&_isIOS()){
+    const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e?.name==='AbortError')return;}}
+    const u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),120000);return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
 async function manualBackup(){
   if(!S.user||S.user.role!=='manager')return;
   const st=document.getElementById('backup-status');
@@ -7000,8 +7011,7 @@ async function exportAttCSV(){
   });
   const csv='﻿'+'sep=,\n'+rows.map(r=>r.join(',')).join('\n');
   const blob1=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob1);
-  a.download='נוכחות_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv';a.click();URL.revokeObjectURL(a.href);
+  _dlFile(blob1,'נוכחות_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv');
 }
 
 // ─── MSG TO MANAGER ──────────────────────────────────────────
@@ -10747,8 +10757,7 @@ async function exportCSV(){
   }
   const csv='﻿'+'sep=,\n'+rows.map(r=>r.join(',')).join('\n');
   const blob2=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob2);
-  a.download='TextileOps_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv';a.click();URL.revokeObjectURL(a.href);
+  _dlFile(blob2,'TextileOps_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.csv');
 }
 
 // ─── ALERTS ─────────────────────────────────────────────────
@@ -11692,7 +11701,7 @@ async function workerBcDownloadPDF(){
     const x=col===0?CW:0; // RTL: הכרטיס הראשון בצד ימין
     doc.addImage(_bcPdfCell(card).toDataURL('image/png'),'PNG',x,TOP+row*CH,CW,CH,undefined,'FAST');
   });
-  doc.save('מדבקות_עובדים.pdf');
+  _dlFile(doc.output('blob'),'מדבקות_עובדים.pdf');
 }
 // ─── תחנות עבודה פיזיות (QR STN:{id}) — שיוך עובד↔תחנה למצלמות DVR ─────
 function stationById(id){return (S.workStations||[]).find(s=>s.id===id);}
@@ -12302,7 +12311,7 @@ async function stationBcDownloadPDF(){
     const x=col===0?CW:0; // RTL: הכרטיס הראשון בצד ימין
     doc.addImage(_bcPdfCell(card).toDataURL('image/png'),'PNG',x,TOP+row*CH,CW,CH,undefined,'FAST');
   });
-  doc.save('מדבקות_תחנות.pdf');
+  _dlFile(doc.output('blob'),'מדבקות_תחנות.pdf');
 }
 function tsParseBc(v){
   v=(v||'').replace(/\D/g,'');
@@ -20777,7 +20786,7 @@ async function bcDownloadPDF(share){
     const y=TOP+row*CH;
     doc.addImage(_bcPdfCell(card).toDataURL('image/png'),'PNG',x,y,CW,CH,undefined,'FAST');
   });
-  if(!share){doc.save('מדבקות_'+cust+'_'+prod+'.pdf');return;}
+  if(!share){await _dlFile(doc.output('blob'),'מדבקות_'+cust+'_'+prod+'.pdf');return;}
   // 💬 שם קובץ באנגלית — וואטסאפ במחשב מציג שם עברי כג'יבריש (כמו בתעודת המשלוח, 13/10)
   const name='labels-'+cust+'-'+prod+(sfx?'-'+sfx:'')+'.pdf';
   const text='מדבקות ברקוד · לקוח '+cust+' · מוצר '+prod+(sfx?' · הזמנה #'+sfx:'')+' · '+(cards.length===1?'מדבקה אחת':cards.length+' מדבקות');
@@ -20795,8 +20804,7 @@ async function _waSharePdf(blob,name,text,phone){
     try{await navigator.share({files:[file],text});return;}
     catch(e){if(e?.name==='AbortError')return;} // נכשל ⇒ נופלים להורדה
   }
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  await _dlFile(blob,name);
   window.open('https://wa.me/'+(phone||'')+'?text='+encodeURIComponent(text),'_blank','noopener');
   showToast('📎 ה-PDF ירד — גרור אותו לשיחת הוואטסאפ','var(--green-txt)',8000);
 }
@@ -20917,12 +20925,7 @@ function bcExportNiimbot(){
   }).join('\r\n');
   const csv=BOM+header+rows;
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;
-  a.download=`niimbot_${prod}_${new Date().toISOString().slice(0,10)}.csv`;
-  document.body.appendChild(a);a.click();document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  _dlFile(blob,`niimbot_${prod}_${new Date().toISOString().slice(0,10)}.csv`);
 }
 function renderProducts(){
   try{pstkBadge();}catch(e){}

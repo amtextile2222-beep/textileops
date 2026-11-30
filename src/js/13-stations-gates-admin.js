@@ -369,7 +369,7 @@ async function workerBcDownloadPDF(){
     const x=col===0?CW:0; // RTL: הכרטיס הראשון בצד ימין
     doc.addImage(_bcPdfCell(card).toDataURL('image/png'),'PNG',x,TOP+row*CH,CW,CH,undefined,'FAST');
   });
-  doc.save('מדבקות_עובדים.pdf');
+  _dlFile(doc.output('blob'),'מדבקות_עובדים.pdf');
 }
 // ─── תחנות עבודה פיזיות (QR STN:{id}) — שיוך עובד↔תחנה למצלמות DVR ─────
 function stationById(id){return (S.workStations||[]).find(s=>s.id===id);}
@@ -979,7 +979,7 @@ async function stationBcDownloadPDF(){
     const x=col===0?CW:0; // RTL: הכרטיס הראשון בצד ימין
     doc.addImage(_bcPdfCell(card).toDataURL('image/png'),'PNG',x,TOP+row*CH,CW,CH,undefined,'FAST');
   });
-  doc.save('מדבקות_תחנות.pdf');
+  _dlFile(doc.output('blob'),'מדבקות_תחנות.pdf');
 }
 function tsParseBc(v){
   v=(v||'').replace(/\D/g,'');
