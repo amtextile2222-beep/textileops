@@ -182,7 +182,8 @@ function _liveBanner(){
 // setDoc/updateDoc מחזירים promise שמתממש רק כשהשרת אישר ⇒ מונה מדויק לכתיבות דרך העוטפים.
 // ⏳ מוצג רק לכתיבה שממתינה מעל 2 שנ' (או כשאין קשר) — אחרת כל סריקה הייתה מהבהבת.
 const _pwSet=new Set();let _syncOnline=true,_syncTimer=null,_syncWatchOn=false;
-function _pw(p){const t={ts:Date.now()};_pwSet.add(t);_syncDot();return Promise.resolve(p).finally(()=>{_pwSet.delete(t);_syncDot();}).catch(e=>{if(_idbLost(e))_idbRecover();throw e;});}
+// 🔎 (30/11/2026) lbl = 'אוסף/מסמך' — לחיצה על העיגול הכתום מציגה מה ממתין ומתי נשלח (אבחון "כולם כתומים לכמה שניות")
+function _pw(p,lbl){const t={ts:Date.now(),lbl:lbl||''};_pwSet.add(t);_syncDot();return Promise.resolve(p).finally(()=>{_pwSet.delete(t);_syncDot();}).catch(e=>{if(_idbLost(e))_idbRecover();throw e;});}
 // 💾 ניתוק IndexedDB (21/11/2026): הדפדפן (בעיקר אייפון ברקע) סוגר את החיבור למטמון המקומי ⇒
 // "Failed to persist write: IndexedDbTransactionError … Connection to Indexed Database server lost".
 // מאותו רגע **כל** כתיבה מהמופע נכשלת עד רענון (ميرفت 21/11 14:40 — 3 חתימות יציאה נכשלו).
@@ -237,7 +238,10 @@ function _syncDotInfo(){
   const st=_syncState(),t=_syncT();
   if(st==='ok')showToast('🟢 '+t.ok);
   else if(st==='off')showToast('🟠 '+t.off,'var(--amber-txt)',6000);
-  else showToast('⏳ '+t.pend(_pwSet.size),'var(--amber-txt)',6000);
+  else{
+    const now=Date.now(),l=[..._pwSet].sort((a,b)=>a.ts-b.ts).slice(0,8).map(x=>(x.lbl||'?').replace(/^(\S+\/[^/]{0,18}).*$/,'$1')+' · '+Math.round((now-x.ts)/1000)+"ש'");
+    showToast('⏳ '+t.pend(_pwSet.size)+(l.length?'\n'+l.join('\n'):'')+(_syncOnline?'':'\n🟠 '+t.offShort),'var(--amber-txt)',12000);
+  }
 }
 function _syncWatchStart(){
   if(_syncWatchOn||!db)return;_syncWatchOn=true;
@@ -279,7 +283,7 @@ function _splitPricing(col,id,data){
   if(_canPricing()&&db&&Object.keys(pr).length){
     const{doc,setDoc}=window._fb;
     _pricingMap[String(id)]={...(_pricingMap[String(id)]||{}),...pr};
-    _pw(setDoc(doc(db,'productPricing',String(id)),pr,{merge:true})).catch(e=>console.warn('💲 שמירת תמחור נכשלה:',e.message));
+    _pw(setDoc(doc(db,'productPricing',String(id)),pr,{merge:true}),'productPricing/'+id).catch(e=>console.warn('💲 שמירת תמחור נכשלה:',e.message));
   }
   return out;
 }
@@ -328,8 +332,8 @@ async function _migratePricing(docs){
       const curSnap=await getDoc(doc(db,'productPricing',d.id));
       const cur=curSnap.exists()?curSnap.data():{};
       const merged={...pr,...cur};
-      await _pw(setDoc(doc(db,'productPricing',d.id),merged,{merge:true}));
-      await _pw(updateDoc(doc(db,'products',d.id),{...del,priced:+merged.unitPrice>0}));
+      await _pw(setDoc(doc(db,'productPricing',d.id),merged,{merge:true}),'productPricing/'+d.id);
+      await _pw(updateDoc(doc(db,'products',d.id),{...del,priced:+merged.unitPrice>0}),'products/'+d.id);
       n++;
     }
     console.log('💲 מיגרציית תמחור: '+n+' מוצרים הועברו');
@@ -671,12 +675,12 @@ function _startCashboxListener(){
 async function fbSet(col,id,data){
   if(!db)return;
   const{doc,setDoc}=window._fb;
-  await _pw(setDoc(doc(db,col,id),_splitPricing(col,id,data),{merge:true}));
+  await _pw(setDoc(doc(db,col,id),_splitPricing(col,id,data),{merge:true}),col+'/'+id);
 }
 async function fbDel(col,id){
   if(!db)return;
   const{doc,deleteDoc}=window._fb;
-  await _pw(deleteDoc(doc(db,col,id)));
+  await _pw(deleteDoc(doc(db,col,id)),'🗑'+col+'/'+id);
 }
 // ─── שומר נגד "משימות רפאים" ────────────────────────────────
 // fbSet הוא setDoc(merge) — הוא *יוצר* מסמך שלא קיים. חידוש/השהיה פועלים מעצם
@@ -686,7 +690,7 @@ async function fbDel(col,id){
 async function fbUpdateOnly(col,id,data){
   if(!db)return false;
   const{doc,updateDoc}=window._fb;
-  try{await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,data)));return true;}
+  try{await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,data)),col+'/'+id);return true;}
   catch(e){return false;} // not-found ⇒ המשימה כבר נסגרה/נמחקה במקום אחר
 }
 // משימה שכבר נסגרה (קיימת בהיסטוריה המקומית) לא תיכתב חזרה לפעילות

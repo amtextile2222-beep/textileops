@@ -38,6 +38,7 @@ async function fetchProdImgs(id,strict){
 }
 // שמירת כל התמונות של מוצר (מחליפה את הקיימות). החלקים הנוספים נכתבים לפני הראשי (שקובע כמה לקרוא),
 // ואחרי — מחיקת חלקים עודפים מהשמירה הקודמת. extra = שדות נוספים למסמך הראשי.
+function _imgsSame(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);}
 async function saveProdImgs(id,imgs,extra){
   id=String(id);
   let old=1;try{const d=await fbGet('productImages',id);old=+(d&&d.parts)||1;}catch(e){}
@@ -262,6 +263,7 @@ function pmSampleToggle(cb){
 async function saveProduct(){
   if(_prodImgsLoading==='fail'){alert('התמונות של המוצר לא נטענו — סגור ופתח שוב את החלון. השמירה עכשיו הייתה מוחקת אותן.');return;}
   if(_prodImgsLoading){showToast('⏳ התמונות עדיין נטענות — נסה שוב בעוד רגע','var(--amber-txt)');return;}
+  const _prevImgCount=_editProdId?(+((S.products||[]).find(x=>x.id===_editProdId)||{}).imgCount||0):0; // לפני Object.assign שדורס את imgCount
   const prod=(document.getElementById('pm-prod')?.value||'').trim().padStart(5,'0').slice(0,5);
   const cust=(document.getElementById('pm-cust')?.value||'').trim().padStart(2,'0').slice(0,2);
   const name=(document.getElementById('pm-name')?.value||'').trim();
@@ -361,8 +363,13 @@ async function saveProduct(){
       // ⚠️ fbSet הוא setDoc(merge:true) ולכן **אינו מוחק** שדה images קיים —
       // הניקוי של הרשומות הישנות נעשה במיגרציה, לא כאן.
       const imgs=Array.isArray(p.images)?p.images:[];
-      try{await saveProdImgs(p.id,imgs,{migratedAt:Date.now(),srcCust:p.cust,srcProd:p.prod});}
-      catch(e){alert('שמירת התמונות נכשלה: '+(e.message||e));}
+      // 🖼 (30/11/2026) רק כשהתמונות השתנו. עד היום כל שמירה — גם שינוי כמות — העלתה מחדש את כל התמונות
+      // (כמה MB) ⇒ בטלפון העיגול נשאר כתום עשרות שניות. הבסיס = מה שנקרא מהשרת בפתיחת החלון (_prodImgCache).
+      const _base=_prodImgCache[p.id];
+      const _same=_base?_imgsSame(imgs,_base):(!imgs.length&&!_prevImgCount);
+      if(!_same){try{await saveProdImgs(p.id,imgs,{migratedAt:Date.now(),srcCust:p.cust,srcProd:p.prod});}
+        catch(e){alert('שמירת התמונות נכשלה: '+(e.message||e));}}
+      else if(imgs.length){try{await fbSet('productImages',p.id,{srcCust:p.cust,srcProd:p.prod});}catch(e){}} // לקוח/מוצר שהשתנו — שדות קטנים בלבד
       _prodImgCache[p.id]=imgs;
       const out={...p,imgCount:imgs.length,docs:(p.docs||[]).map(d=>({name:d.name,data:d.data}))};
       delete out.images;

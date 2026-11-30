@@ -76,7 +76,7 @@ async function submitBc(){
   const taskDept=(document.getElementById('bc-dept').value||'').trim();
   const u=S.user;
   const wu=S.workers.find(x=>x.id===u.id);
-  if(!wu||wu.status!=='in'){alert('לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
+  if(!wu||wu.status!=='in'){alert(LANGS[currentLang].need_checkin||'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
   if(bcUseSteps&&!bcCheckedSteps.length){showToast(T.err_sel_step||'⚠ בחר לפחות שלב עבודה אחד','var(--red-txt)');return;}
   // 🔒 שער התחנה — חובת סריקת תחנה + שלב נעול למשפחת התחנה שלו. הסורק האישי מופעל
   // ע"י העובד עצמו ולכן זו חסימה מוחלטת (העקיפה שמורה למנהל/אחראי בסורקי המשימות).
@@ -146,7 +146,7 @@ async function submitBc(){
 async function bcStartSample(raw){
   const u=S.user;
   const wu=S.workers.find(x=>x.id===u.id);
-  if(!wu||wu.status!=='in'){alert('לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
+  if(!wu||wu.status!=='in'){alert(LANGS[currentLang].need_checkin||'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
   // 🔧 תיקון ⇒ חלון מידה/צבע/כמות; דגם ⇒ ישר. null/false = בוטל/כפילות
   const item=await openScanItem(u.id,raw,_bcBatch,(document.getElementById('bc-dept')?.value||'').trim());
   if(!item){document.getElementById('bc-inp').value='';parseBc('');return;}

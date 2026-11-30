@@ -532,8 +532,8 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
             <button class="btn primary nfc-only" onclick="nfcScanTo('bc')" style="display:none;font-size:14px;padding:12px;flex-shrink:0">📶 NFC</button>
           </div>
           <div style="text-align:center;font-size:12px;color:var(--txt3);margin-bottom:.75rem">— <span data-i18n="scan_manual">הזן ידנית</span> / סורק USB —</div>
-          <input class="bc-inp" id="bc-inp" maxlength="16" placeholder="הזן 13 או 16 ספרות..." oninput="parseBc(this.value)" onkeydown="if(event.key==='Enter')submitBc()"/>
-          <input id="bc-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
+          <input class="bc-inp" id="bc-inp" maxlength="16" placeholder="הזן 13 או 16 ספרות..." data-i18n-ph="bc_inp_ph" oninput="parseBc(this.value)" onkeydown="if(event.key==='Enter')submitBc()"/>
+          <input id="bc-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" data-i18n-ph="part_ph" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
           <div id="bc-prev" style="margin-top:.75rem;min-height:36px"></div>
           <div class="field" id="bc-tasktype-wrap" style="margin-top:.75rem;margin-bottom:0">
             <label style="font-size:12px;color:var(--txt2);margin-bottom:5px;display:block" data-i18n="lbl_task_type">סוג משימה</label>
@@ -1022,8 +1022,8 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
           </div>
           <button class="btn primary full" onclick="mgrStartCam()" id="mgr-cam-btn" style="font-size:13px;padding:10px;margin-bottom:8px">📷 סרוק עם מצלמה</button>
           <button class="btn full nfc-only" onclick="nfcScanTo('mgr')" style="display:none;font-size:13px;padding:10px;margin-bottom:8px">📶 קרא מדבקת NFC (עובד / תחנה / משימה)</button>
-          <input id="mgr-bc-inp" class="bc-inp" maxlength="16" placeholder="או הזן 13 או 16 ספרות ידנית..." oninput="parseMgrBc(this.value)"/>
-          <input id="mgr-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
+          <input id="mgr-bc-inp" class="bc-inp" maxlength="16" placeholder="או הזן 13 או 16 ספרות ידנית..." data-i18n-ph="ts_inp_ph" oninput="parseMgrBc(this.value)"/>
+          <input id="mgr-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" data-i18n-ph="part_ph" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
         </div><!-- /field barcode -->
         <div id="mgr-bc-prev" style="margin-bottom:.5rem;min-height:30px"></div>
         <div id="mgr-batch-queue" style="margin-bottom:.75rem"></div>
@@ -1083,7 +1083,7 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
         <button class="btn primary full" onclick="tsStartCam()" id="ts-cam-btn" style="font-size:13px;padding:10px;margin-bottom:8px">📷 <span data-i18n="scan_cam_all">סרוק עובד / תחנה / משימה</span></button>
         <button class="btn full nfc-only" onclick="nfcScanTo('ts')" style="display:none;font-size:13px;padding:10px;margin-bottom:8px">📶 קרא מדבקת NFC (עובד / תחנה / משימה)</button>
         <input id="ts-bc-inp" class="bc-inp" maxlength="16" placeholder="או הזן 13 או 16 ספרות ידנית..." data-i18n-ph="ts_inp_ph" oninput="tsParseBc(this.value)"/>
-          <input id="ts-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
+          <input id="ts-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" data-i18n-ph="part_ph" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
       </div>
       <div id="ts-bc-prev" style="margin-bottom:.5rem;min-height:30px"></div>
       <div id="ts-batch-queue" style="margin-bottom:.75rem"></div>
@@ -2064,7 +2064,7 @@ const LANGS={
     btn_send_msg_worker:'שלח הודעה לעובד הנבחר',
     btn_send_msg_mgr:'שלח הודעה למנהל',
     ts_inp_ph:'או הזן 13 או 16 ספרות ידנית...',
-    bc_inp_ph:'הזן 13 או 16 ספרות...',
+    bc_inp_ph:'הזן 13 או 16 ספרות...',part_ph:'🔢 כמות לעובד — ריק = כל מה שנותר',need_checkin:'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)',
     btn_select_steps:'🔧 בחר שלבי עבודה',
     task_end_sec_lbl:'⏹ סיום משימה לעובד',
     btn_end_task:'⏹ סיים',
@@ -2363,7 +2363,7 @@ const LANGS={
     btn_send_msg_worker:'إرسال رسالة للعامل المحدد',
     btn_send_msg_mgr:'إرسال رسالة للمدير',
     ts_inp_ph:'أو أدخل 13 أو 16 رقماً يدوياً...',
-    bc_inp_ph:'أدخل 13 أو 16 رقماً...',
+    bc_inp_ph:'أدخل 13 أو 16 رقماً...',part_ph:'🔢 الكمية للعامل — فارغ = كل ما تبقّى',need_checkin:'لا يمكن بدء مهمة — يجب تسجيل الحضور أولاً (دخول للعمل في تبويب الحضور)',
     btn_select_steps:'🔧 اختر مراحل العمل',
     task_end_sec_lbl:'⏹ إنهاء مهمة للعامل',
     btn_end_task:'⏹ إنهاء',
@@ -2558,7 +2558,7 @@ const LANGS={
     scan_added_cart:'➕ Added to cart',
     scan_cam_all:'Scan worker / station / task',
     st_scanned:'📍 Station set: ',
-    st_unknown:'⚠ Unknown station',
+    st_unknown:'⚠ Unknown station',part_ph:'🔢 Quantity for worker — empty = all remaining',need_checkin:'Cannot start a task — check in first (Attendance tab)',
     st_reminder:'📍 Reminder: scan a station barcode to link you to a workstation',
     st_sel_worker:'⚠ Select a worker before scanning a station',
     st_only:'📍 Station steps only',
@@ -5306,7 +5306,8 @@ function _liveBanner(){
 // setDoc/updateDoc מחזירים promise שמתממש רק כשהשרת אישר ⇒ מונה מדויק לכתיבות דרך העוטפים.
 // ⏳ מוצג רק לכתיבה שממתינה מעל 2 שנ' (או כשאין קשר) — אחרת כל סריקה הייתה מהבהבת.
 const _pwSet=new Set();let _syncOnline=true,_syncTimer=null,_syncWatchOn=false;
-function _pw(p){const t={ts:Date.now()};_pwSet.add(t);_syncDot();return Promise.resolve(p).finally(()=>{_pwSet.delete(t);_syncDot();}).catch(e=>{if(_idbLost(e))_idbRecover();throw e;});}
+// 🔎 (30/11/2026) lbl = 'אוסף/מסמך' — לחיצה על העיגול הכתום מציגה מה ממתין ומתי נשלח (אבחון "כולם כתומים לכמה שניות")
+function _pw(p,lbl){const t={ts:Date.now(),lbl:lbl||''};_pwSet.add(t);_syncDot();return Promise.resolve(p).finally(()=>{_pwSet.delete(t);_syncDot();}).catch(e=>{if(_idbLost(e))_idbRecover();throw e;});}
 // 💾 ניתוק IndexedDB (21/11/2026): הדפדפן (בעיקר אייפון ברקע) סוגר את החיבור למטמון המקומי ⇒
 // "Failed to persist write: IndexedDbTransactionError … Connection to Indexed Database server lost".
 // מאותו רגע **כל** כתיבה מהמופע נכשלת עד רענון (ميرفت 21/11 14:40 — 3 חתימות יציאה נכשלו).
@@ -5361,7 +5362,10 @@ function _syncDotInfo(){
   const st=_syncState(),t=_syncT();
   if(st==='ok')showToast('🟢 '+t.ok);
   else if(st==='off')showToast('🟠 '+t.off,'var(--amber-txt)',6000);
-  else showToast('⏳ '+t.pend(_pwSet.size),'var(--amber-txt)',6000);
+  else{
+    const now=Date.now(),l=[..._pwSet].sort((a,b)=>a.ts-b.ts).slice(0,8).map(x=>(x.lbl||'?').replace(/^(\S+\/[^/]{0,18}).*$/,'$1')+' · '+Math.round((now-x.ts)/1000)+"ש'");
+    showToast('⏳ '+t.pend(_pwSet.size)+(l.length?'\n'+l.join('\n'):'')+(_syncOnline?'':'\n🟠 '+t.offShort),'var(--amber-txt)',12000);
+  }
 }
 function _syncWatchStart(){
   if(_syncWatchOn||!db)return;_syncWatchOn=true;
@@ -5403,7 +5407,7 @@ function _splitPricing(col,id,data){
   if(_canPricing()&&db&&Object.keys(pr).length){
     const{doc,setDoc}=window._fb;
     _pricingMap[String(id)]={...(_pricingMap[String(id)]||{}),...pr};
-    _pw(setDoc(doc(db,'productPricing',String(id)),pr,{merge:true})).catch(e=>console.warn('💲 שמירת תמחור נכשלה:',e.message));
+    _pw(setDoc(doc(db,'productPricing',String(id)),pr,{merge:true}),'productPricing/'+id).catch(e=>console.warn('💲 שמירת תמחור נכשלה:',e.message));
   }
   return out;
 }
@@ -5452,8 +5456,8 @@ async function _migratePricing(docs){
       const curSnap=await getDoc(doc(db,'productPricing',d.id));
       const cur=curSnap.exists()?curSnap.data():{};
       const merged={...pr,...cur};
-      await _pw(setDoc(doc(db,'productPricing',d.id),merged,{merge:true}));
-      await _pw(updateDoc(doc(db,'products',d.id),{...del,priced:+merged.unitPrice>0}));
+      await _pw(setDoc(doc(db,'productPricing',d.id),merged,{merge:true}),'productPricing/'+d.id);
+      await _pw(updateDoc(doc(db,'products',d.id),{...del,priced:+merged.unitPrice>0}),'products/'+d.id);
       n++;
     }
     console.log('💲 מיגרציית תמחור: '+n+' מוצרים הועברו');
@@ -5795,12 +5799,12 @@ function _startCashboxListener(){
 async function fbSet(col,id,data){
   if(!db)return;
   const{doc,setDoc}=window._fb;
-  await _pw(setDoc(doc(db,col,id),_splitPricing(col,id,data),{merge:true}));
+  await _pw(setDoc(doc(db,col,id),_splitPricing(col,id,data),{merge:true}),col+'/'+id);
 }
 async function fbDel(col,id){
   if(!db)return;
   const{doc,deleteDoc}=window._fb;
-  await _pw(deleteDoc(doc(db,col,id)));
+  await _pw(deleteDoc(doc(db,col,id)),'🗑'+col+'/'+id);
 }
 // ─── שומר נגד "משימות רפאים" ────────────────────────────────
 // fbSet הוא setDoc(merge) — הוא *יוצר* מסמך שלא קיים. חידוש/השהיה פועלים מעצם
@@ -5810,7 +5814,7 @@ async function fbDel(col,id){
 async function fbUpdateOnly(col,id,data){
   if(!db)return false;
   const{doc,updateDoc}=window._fb;
-  try{await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,data)));return true;}
+  try{await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,data)),col+'/'+id);return true;}
   catch(e){return false;} // not-found ⇒ המשימה כבר נסגרה/נמחקה במקום אחר
 }
 // משימה שכבר נסגרה (קיימת בהיסטוריה המקומית) לא תיכתב חזרה לפעילות
@@ -5908,7 +5912,7 @@ async function getDeviceId(){
 // ─── TOAST הודעה גלויה תמיד ───────────────────────────────
 function showToast(txt,color='var(--green-txt)',dur=3500){
   let t=document.getElementById('_toast');
-  if(!t){t=document.createElement('div');t.id='_toast';t.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--card);border:2px solid currentColor;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;text-align:center;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .3s';document.body.appendChild(t);}
+  if(!t){t=document.createElement('div');t.id='_toast';t.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--card);border:2px solid currentColor;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;text-align:center;max-width:90vw;white-space:pre-line;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .3s';document.body.appendChild(t);}
   t.style.color=color;t.textContent=txt;t.style.opacity='1';
   clearTimeout(t._tid);t._tid=setTimeout(()=>t.style.opacity='0',dur);
 }
@@ -7676,7 +7680,7 @@ async function bcStartBatch(){
   if(isBcLen(pend.length)){showToast(T.bc_pending_scan||'⚠ יש ברקוד סרוק שטרם נוסף לסל — לחץ "התחל / משימה" כדי להוסיפו, או נקה את השדה','var(--red-txt)',7000);document.getElementById('bc-inp')?.focus();return;}
   const u=S.user;if(!u)return;
   const wu=S.workers.find(x=>x.id===u.id);
-  if(!wu||wu.status!=='in'){alert('לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
+  if(!wu||wu.status!=='in'){alert(LANGS[currentLang].need_checkin||'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
   const items=_bcBatch.slice();
   // 🔒 בדיקה חוזרת ברגע ההתחלה — אותה פונקציה בדיוק כמו בסורקי האחראי/המנהל,
   // כדי ששלושת המסלולים לא יוכלו להיפרד שוב. ראה two_scanners_gotcha.
@@ -8381,7 +8385,7 @@ async function submitBc(){
   const taskDept=(document.getElementById('bc-dept').value||'').trim();
   const u=S.user;
   const wu=S.workers.find(x=>x.id===u.id);
-  if(!wu||wu.status!=='in'){alert('לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
+  if(!wu||wu.status!=='in'){alert(LANGS[currentLang].need_checkin||'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
   if(bcUseSteps&&!bcCheckedSteps.length){showToast(T.err_sel_step||'⚠ בחר לפחות שלב עבודה אחד','var(--red-txt)');return;}
   // 🔒 שער התחנה — חובת סריקת תחנה + שלב נעול למשפחת התחנה שלו. הסורק האישי מופעל
   // ע"י העובד עצמו ולכן זו חסימה מוחלטת (העקיפה שמורה למנהל/אחראי בסורקי המשימות).
@@ -8451,7 +8455,7 @@ async function submitBc(){
 async function bcStartSample(raw){
   const u=S.user;
   const wu=S.workers.find(x=>x.id===u.id);
-  if(!wu||wu.status!=='in'){alert('לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
+  if(!wu||wu.status!=='in'){alert(LANGS[currentLang].need_checkin||'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
   // 🔧 תיקון ⇒ חלון מידה/צבע/כמות; דגם ⇒ ישר. null/false = בוטל/כפילות
   const item=await openScanItem(u.id,raw,_bcBatch,(document.getElementById('bc-dept')?.value||'').trim());
   if(!item){document.getElementById('bc-inp').value='';parseBc('');return;}
@@ -11046,7 +11050,7 @@ async function sendPush(title,body,alertType){
 async function fbSetMerge(col,docId,data){
   if(!db)return;
   const{doc,setDoc}=window._fb;
-  await _pw(setDoc(doc(db,col,docId),_splitPricing(col,docId,data),{merge:true}));
+  await _pw(setDoc(doc(db,col,docId),_splitPricing(col,docId,data),{merge:true}),col+'/'+docId);
 }
 async function fbGet(col,docId){
   if(!db)return null;
@@ -14051,7 +14055,7 @@ function saveDepts(){
 async function fbReplaceFields(col,id,fields){
   if(!db)return;
   const{doc,updateDoc}=window._fb;
-  await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,fields)));
+  await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,fields)),col+'/'+id);
 }
 function addDept(){
   const v=document.getElementById('new-dept').value.trim();
@@ -21785,6 +21789,7 @@ async function fetchProdImgs(id,strict){
 }
 // שמירת כל התמונות של מוצר (מחליפה את הקיימות). החלקים הנוספים נכתבים לפני הראשי (שקובע כמה לקרוא),
 // ואחרי — מחיקת חלקים עודפים מהשמירה הקודמת. extra = שדות נוספים למסמך הראשי.
+function _imgsSame(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);}
 async function saveProdImgs(id,imgs,extra){
   id=String(id);
   let old=1;try{const d=await fbGet('productImages',id);old=+(d&&d.parts)||1;}catch(e){}
@@ -22009,6 +22014,7 @@ function pmSampleToggle(cb){
 async function saveProduct(){
   if(_prodImgsLoading==='fail'){alert('התמונות של המוצר לא נטענו — סגור ופתח שוב את החלון. השמירה עכשיו הייתה מוחקת אותן.');return;}
   if(_prodImgsLoading){showToast('⏳ התמונות עדיין נטענות — נסה שוב בעוד רגע','var(--amber-txt)');return;}
+  const _prevImgCount=_editProdId?(+((S.products||[]).find(x=>x.id===_editProdId)||{}).imgCount||0):0; // לפני Object.assign שדורס את imgCount
   const prod=(document.getElementById('pm-prod')?.value||'').trim().padStart(5,'0').slice(0,5);
   const cust=(document.getElementById('pm-cust')?.value||'').trim().padStart(2,'0').slice(0,2);
   const name=(document.getElementById('pm-name')?.value||'').trim();
@@ -22108,8 +22114,13 @@ async function saveProduct(){
       // ⚠️ fbSet הוא setDoc(merge:true) ולכן **אינו מוחק** שדה images קיים —
       // הניקוי של הרשומות הישנות נעשה במיגרציה, לא כאן.
       const imgs=Array.isArray(p.images)?p.images:[];
-      try{await saveProdImgs(p.id,imgs,{migratedAt:Date.now(),srcCust:p.cust,srcProd:p.prod});}
-      catch(e){alert('שמירת התמונות נכשלה: '+(e.message||e));}
+      // 🖼 (30/11/2026) רק כשהתמונות השתנו. עד היום כל שמירה — גם שינוי כמות — העלתה מחדש את כל התמונות
+      // (כמה MB) ⇒ בטלפון העיגול נשאר כתום עשרות שניות. הבסיס = מה שנקרא מהשרת בפתיחת החלון (_prodImgCache).
+      const _base=_prodImgCache[p.id];
+      const _same=_base?_imgsSame(imgs,_base):(!imgs.length&&!_prevImgCount);
+      if(!_same){try{await saveProdImgs(p.id,imgs,{migratedAt:Date.now(),srcCust:p.cust,srcProd:p.prod});}
+        catch(e){alert('שמירת התמונות נכשלה: '+(e.message||e));}}
+      else if(imgs.length){try{await fbSet('productImages',p.id,{srcCust:p.cust,srcProd:p.prod});}catch(e){}} // לקוח/מוצר שהשתנו — שדות קטנים בלבד
       _prodImgCache[p.id]=imgs;
       const out={...p,imgCount:imgs.length,docs:(p.docs||[]).map(d=>({name:d.name,data:d.data}))};
       delete out.images;

@@ -314,7 +314,7 @@ async function sendPush(title,body,alertType){
 async function fbSetMerge(col,docId,data){
   if(!db)return;
   const{doc,setDoc}=window._fb;
-  await _pw(setDoc(doc(db,col,docId),_splitPricing(col,docId,data),{merge:true}));
+  await _pw(setDoc(doc(db,col,docId),_splitPricing(col,docId,data),{merge:true}),col+'/'+docId);
 }
 async function fbGet(col,docId){
   if(!db)return null;

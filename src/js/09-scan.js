@@ -305,7 +305,7 @@ async function bcStartBatch(){
   if(isBcLen(pend.length)){showToast(T.bc_pending_scan||'⚠ יש ברקוד סרוק שטרם נוסף לסל — לחץ "התחל / משימה" כדי להוסיפו, או נקה את השדה','var(--red-txt)',7000);document.getElementById('bc-inp')?.focus();return;}
   const u=S.user;if(!u)return;
   const wu=S.workers.find(x=>x.id===u.id);
-  if(!wu||wu.status!=='in'){alert('לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
+  if(!wu||wu.status!=='in'){alert(LANGS[currentLang].need_checkin||'לא ניתן להתחיל משימה — יש להירשם כנוכח תחילה (כניסה לעבודה בלשונית נוכחות)');return;}
   const items=_bcBatch.slice();
   // 🔒 בדיקה חוזרת ברגע ההתחלה — אותה פונקציה בדיוק כמו בסורקי האחראי/המנהל,
   // כדי ששלושת המסלולים לא יוכלו להיפרד שוב. ראה two_scanners_gotcha.

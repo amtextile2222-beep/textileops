@@ -67,7 +67,7 @@ async function getDeviceId(){
 // ─── TOAST הודעה גלויה תמיד ───────────────────────────────
 function showToast(txt,color='var(--green-txt)',dur=3500){
   let t=document.getElementById('_toast');
-  if(!t){t=document.createElement('div');t.id='_toast';t.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--card);border:2px solid currentColor;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;text-align:center;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .3s';document.body.appendChild(t);}
+  if(!t){t=document.createElement('div');t.id='_toast';t.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--card);border:2px solid currentColor;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;text-align:center;max-width:90vw;white-space:pre-line;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .3s';document.body.appendChild(t);}
   t.style.color=color;t.textContent=txt;t.style.opacity='1';
   clearTimeout(t._tid);t._tid=setTimeout(()=>t.style.opacity='0',dur);
 }

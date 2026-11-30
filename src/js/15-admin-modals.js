@@ -832,7 +832,7 @@ function saveDepts(){
 async function fbReplaceFields(col,id,fields){
   if(!db)return;
   const{doc,updateDoc}=window._fb;
-  await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,fields)));
+  await _pw(updateDoc(doc(db,col,id),_splitPricing(col,id,fields)),col+'/'+id);
 }
 function addDept(){
   const v=document.getElementById('new-dept').value.trim();
