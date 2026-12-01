@@ -221,6 +221,7 @@ function dnPrintDialog(){
     ${b("document.getElementById('dnp-wrap')?.remove();shareDeliveryNotes(dnFiltered(true).rows)",'💬',sel?`שלח ${sel===1?'תעודה אחת':sel+' תעודות'} מסומנות בוואטסאפ`:'שלח תעודות מסומנות בוואטסאפ','PDF אחד — כל תעודה בעמוד משלה',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement(true)",'🧾','התחשבנות — רק המסומנות','דוח אחד עם שורה לכל תעודה מסומנת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement()",'🧾','התחשבנות — כל התעודות שבסינון',all+' תעודות לפי הסינון במסך',!all)}
+    ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},false,null,true)`,'💬','שלח התחשבנות בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח כמו בהדפסה',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printProforma(${sel?'true':'false'})`,'🧾','חשבונית עסקה'+(sel?' — רק המסומנות':' — כל שבסינון'),'מספר חשבונית + מע"מ '+(S.settings?.vatPct??18)+'% · ללקוח אחד',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},true)`,'📋','רשימה בלי מחירים'+(sel?' — רק המסומנות':' — כל שבסינון'),'כמויות, חבילות ואריזה — לנהג / למחסן',!(sel||all))}
     <button class="btn" style="width:100%;font-size:14px;margin-top:4px" onclick="document.getElementById('dnp-wrap')?.remove()">ביטול</button>

@@ -18986,6 +18986,7 @@ function dnPrintDialog(){
     ${b("document.getElementById('dnp-wrap')?.remove();shareDeliveryNotes(dnFiltered(true).rows)",'💬',sel?`שלח ${sel===1?'תעודה אחת':sel+' תעודות'} מסומנות בוואטסאפ`:'שלח תעודות מסומנות בוואטסאפ','PDF אחד — כל תעודה בעמוד משלה',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement(true)",'🧾','התחשבנות — רק המסומנות','דוח אחד עם שורה לכל תעודה מסומנת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement()",'🧾','התחשבנות — כל התעודות שבסינון',all+' תעודות לפי הסינון במסך',!all)}
+    ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},false,null,true)`,'💬','שלח התחשבנות בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח כמו בהדפסה',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printProforma(${sel?'true':'false'})`,'🧾','חשבונית עסקה'+(sel?' — רק המסומנות':' — כל שבסינון'),'מספר חשבונית + מע"מ '+(S.settings?.vatPct??18)+'% · ללקוח אחד',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},true)`,'📋','רשימה בלי מחירים'+(sel?' — רק המסומנות':' — כל שבסינון'),'כמויות, חבילות ואריזה — לנהג / למחסן',!(sel||all))}
     <button class="btn" style="width:100%;font-size:14px;margin-top:4px" onclick="document.getElementById('dnp-wrap')?.remove()">ביטול</button>
@@ -20323,7 +20324,7 @@ function renderDNotes(){
 // לקוח וטווח, זה מה שיודפס, ואין מסלול חישוב שני שיכול להיפרד ממנו.
 // noPrice ⇒ "רשימת תעודות" בלי שום סכום — כמויות, חבילות וסוג אריזה, למסירה לנהג/למחסן
 // inv ⇒ "חשבונית עסקה": אותה טבלה + מספר מסמך ושורות מע"מ וסה"כ לתשלום (מ-printProforma)
-function printSettlement(onlySel,noPrice,inv){
+function printSettlement(onlySel,noPrice,inv,wa){ // wa = 💬 שליחה בוואטסאפ במקום הדפסה (01/12/2026)
   // הדפסה חוזרת של חשבונית ⇒ מתמונת המצב השמורה, לא מהמסך
   const f=inv?.f||dnFiltered(!!onlySel,!noPrice); // 👕 רשימה לנהג — כולל דגמים; התחשבנות — בלעדיהם
   if(!f.rows.length){showToast('⚠ אין תעודות בסינון הנוכחי','var(--red-txt)');return;}
@@ -20351,7 +20352,7 @@ function printSettlement(onlySel,noPrice,inv){
   </tr>`).join('');
   const packsTot=f.rows.reduce((t,r)=>t+packsCount(r.s.packs),0);
   const cols=one?8:9;
-  printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>${inv?'חשבונית עסקה '+inv.no:noPrice?'רשימת תעודות':'התחשבנות'} ${esc(one?one.name:'')}</title><style>
+  const _html=(`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>${inv?'חשבונית עסקה '+inv.no:noPrice?'רשימת תעודות':'התחשבנות'} ${esc(one?one.name:'')}</title><style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:13px;padding:16mm 14mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #185FA5;padding-bottom:10px;margin-bottom:14px}
@@ -20450,6 +20451,26 @@ ${inv?`<table class="mat" style="margin-right:auto;margin-left:0;min-width:42%">
 </div>
 <div class="foot">${esc(co.name||'')}</div>
 </body></html>`);
+  if(wa){_waSettlement(_html,f,one,noPrice);return;}
+  printViaIframe(_html);
+}
+// 💬 התחשבנות / רשימה בוואטסאפ (01/12/2026, בקשת המשתמש) — אותו HTML כמו בהדפסה ⇒ PDF ⇒ חלון השיתוף / wa.me ללקוח
+async function _waSettlement(html,f,one,noPrice){
+  const slot='<span class="sig-slot"></span>';
+  if(html.includes(slot)){
+    let img=null;
+    try{const sig=await bizSigGet();if(sig&&await showConfirm('✍ חתימה','להפיק את המסמך עם חתימת העסק?','✍ עם חתימה','בלי חתימה'))img=sig;}catch(e){}
+    html=html.split(slot).join(img?`<img src="${img}" alt="" style="display:block;max-height:58px;max-width:180px;margin:-6px 0 -20px"/>`:'');
+  }
+  showToast('⏳ מכין PDF…','var(--txt3)',6000);
+  let blob;try{blob=await _dnPdfBlob(html);}catch(e){alert('הכנת ה-PDF נכשלה: '+(e?.message||e));return;}
+  const nos=f.rows.map(r=>+r.s.no||0).filter(Boolean).sort((a,b)=>a-b),p4=n=>String(n).padStart(4,'0');
+  const rng=nos.length?(nos.length===1?p4(nos[0]):p4(nos[0])+'-'+p4(nos[nos.length-1])):'';
+  // שם קובץ באנגלית בלבד — וואטסאפ במחשב משבש שם עברי
+  const name=(noPrice?'delivery-list':'settlement')+(rng?'-'+rng:'')+'.pdf';
+  const text=(noPrice?'רשימת תעודות משלוח':'התחשבנות')+(one?' · '+one.name:'')+' · '+f.rows.length+' תעודות'+(rng?' ('+rng.replace('-','–')+')':'')
+    +' · '+f.units+" יח'"+(noPrice?'':' · '+dnMoney(f.amount));
+  await _waSharePdf(blob,name,text,one?_waPhone((S.customerInfo||{})[one.code]?.phone):'');
 }
 // בניית ה-HTML מופרדת מההדפסה כדי שאפשר יהיה לרנדר ולבדוק אותה בלי לפתוח גיליון הדפסה
 // vd = {why,full} ⇒ תעודה שבוטלה: חותמת "מבוטלת", בלי מאזן הזמנה, ובלי ליפול לפירוט ההזמנה (22/11/2026)
