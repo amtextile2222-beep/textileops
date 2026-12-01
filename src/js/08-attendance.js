@@ -108,6 +108,7 @@ async function buildAttRep(){
   if(to)fl=fl.filter(r=>r.date<=to);
   if(wid)fl=fl.filter(r=>r.workerId===wid);
   fl.sort((a,b)=>b.date.localeCompare(a.date)||(b.checkin||'').localeCompare(a.checkin||''));
+  _attRepRows=fl;
   const totalMs=fl.reduce((s,r)=>s+(r.netMs||0),0);
   const uniqueDays=new Set(fl.map(r=>r.date+r.workerId)).size;
   const uniqueWorkers=new Set(fl.map(r=>r.workerId)).size;
@@ -138,6 +139,33 @@ async function buildAttRep(){
       <td><strong style="color:var(--blue-txt)">${fmtNetH(r.netMs)}</strong></td>
     </tr>`;
   }).join('');
+}
+// 🖨 דוח נוכחות מרוכז (01/12/2026, בקשת המשתמש) — שורה לעובד: ימי עבודה + סה"כ שעות נטו, לפי הסינון במסך
+let _attRepRows=[];
+async function printAttSummary(){
+  await buildAttRep();
+  const fl=_attRepRows||[];
+  if(!fl.length){showToast('⚠ אין נתונים לתקופה זו','var(--red-txt)');return;}
+  const by={};
+  for(const r of fl){const k=r.workerId||r.workerName;const o=by[k]||(by[k]={name:r.workerName||'',dept:r.dept||'',days:new Set(),ms:0});o.days.add(r.date);o.ms+=r.netMs||0;}
+  const list=Object.values(by).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+  const from=document.getElementById('ar-from')?.value,to=document.getElementById('ar-to')?.value;
+  const he=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+  const totD=list.reduce((t,o)=>t+o.days.size,0),totMs=list.reduce((t,o)=>t+o.ms,0);
+  const co=S.settings?.company||{};
+  printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>דוח נוכחות מרוכז</title><style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:13px;padding:14mm}
+h1{font-size:20px;margin-bottom:4px}.sub{color:#555;margin-bottom:12px}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 8px;text-align:right}th{background:#eef2f7}
+td.n,th.n{text-align:center}tfoot td{font-weight:700;background:#eef2f7}tr{break-inside:avoid}
+@page{size:A4;margin:10mm}@media print{body{padding:0}}
+</style></head><body>
+<h1>דוח נוכחות מרוכז${co.name?' — '+esc(co.name):''}</h1>
+<div class="sub">${from||to?(he(from)||'התחלה')+' — '+(he(to)||'היום'):'כל התקופה'} · ${list.length} עובדים</div>
+<table><thead><tr><th class="n">#</th><th>עובד</th><th>מחלקה</th><th class="n">ימי עבודה</th><th class="n">סה"כ שעות נטו</th><th class="n">ממוצע ליום</th></tr></thead><tbody>
+${list.map((o,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.dept)}</td><td class="n">${o.days.size}</td><td class="n"><b>${fmtNetH(o.ms)}</b></td><td class="n">${o.days.size?fmtNetH(o.ms/o.days.size):'—'}</td></tr>`).join('')}
+</tbody><tfoot><tr><td></td><td colspan="2">סה"כ</td><td class="n">${totD}</td><td class="n">${fmtNetH(totMs)}</td><td class="n">${totD?fmtNetH(totMs/totD):'—'}</td></tr></tfoot></table>
+</body></html>`);
 }
 async function exportAttCSV(){
   const from=document.getElementById('ar-from')?.value;
