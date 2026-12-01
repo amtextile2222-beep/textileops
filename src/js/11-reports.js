@@ -547,7 +547,9 @@ async function buildPipelineReport(){
   const el=document.getElementById('rp-pipe-body');if(!el)return;
   const prods=S.products||[];
   if(!prods.length){el.innerHTML='<div style="color:var(--txt3);font-size:13px;padding:8px">אין מוצרים</div>';return;}
-  el.innerHTML='<div style="color:var(--txt3);font-size:12px;padding:.5rem 0">⏳ טוען…</div>';
+  // 🔄 (01/12/2026) ברענון (אחרי סימון) הלוח הקיים נשאר — "טוען…" כיווץ את הדף והקפיץ את הגלילה
+  const _hadBoard=!!document.getElementById('pipe-cols'),_sx=document.getElementById('pipe-cols')?.scrollLeft||0;
+  if(!_hadBoard)el.innerHTML='<div style="color:var(--txt3);font-size:12px;padding:.5rem 0">⏳ טוען…</div>';
   const hist=await loadHistRange('','');
   if(!document.getElementById('page-reports')?.classList.contains('active'))return; // המשתמש עזב בזמן הטעינה
   // שיוך כל משימה להזמנה שלה — אותה נקודת אמת כמו דוח הכמות ודוח הרווח
@@ -569,6 +571,7 @@ async function buildPipelineReport(){
   const prog=(f,lbl)=>!f?'':`<span class="badge ${f.full===f.of?'green':'gray'}" style="font-size:9px" title="${esc(lbl+': '+f.full+' מתוך '+f.of+' שלבים הגיעו לכמות המלאה'+(f.low&&f.low.length?'\nחסר: '+f.low.join(' · '):''))}">${lbl} ${f.full}/${f.of}</span>`;
 
   let hidden=0;
+  const _selOk=new Set(); // ☑ הזמנות שאפשר לסמן בהן יציאה עכשיו — הבחירה מצטמצמת אליהן
   const cols=PIPE_LISTS.map((L,li)=>{
     // ✂️ הזמנה מפוצלת (st.split) מופיעה בכל עמודה שיש בה ממנה יחידות, עם הכמות שם
     let list=rows.filter(r=>r.st.split?r.st.split[L.id]>0:r.st.id===L.id);
@@ -589,6 +592,7 @@ async function buildPipelineReport(){
       // 🧾 תעודה שממתינה לסימון יציאה — בפיצול רק כשיש יחידות כאלה (לא "מוכן ליציאה" של הייצור עצמו)
       const shipHere=L.id==='ready_ship'&&st.shipped&&(!sp||st.outPend>0);
       const nxt=PIPE_LISTS[li+1];
+      if(shipHere&&isMgr)_selOk.add(String(p.id));
       return `<div style="border:1px solid var(--b);border-radius:8px;padding:6px 8px;margin-bottom:6px;background:var(--bg)">
         <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
           <span class="bc-seg bc-c">${p.cust}</span><span class="bc-seg bc-p">${p.prod}</span>
@@ -614,7 +618,7 @@ async function buildPipelineReport(){
         ${isMgr&&L.id==='shipped'&&p.departedAt?`<div style="margin-top:4px"><button class="btn" style="font-size:10px;padding:2px 6px" onclick="pipeDepart('${escj(p.id)}',false)" title="${esc('סומן ע״י '+(p.departedBy||'—'))}">↺ בטל יציאה</button></div>`:''}
         ${isMgr&&nxt&&L.id!=='shipped'&&(!spSew||shipHere)?`<div style="margin-top:4px;display:flex;gap:4px">
           ${shipHere
-            ?`<button class="btn" style="font-size:10px;padding:2px 6px;white-space:nowrap" onclick="pipeDepart('${escj(p.id)}',true)" title="הסחורה יצאה פיזית מהמפעל">🚚 יצא ללקוח</button>`
+            ?`<label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer" title="בחירה לסימון כמה הזמנות ביחד"><input type="checkbox" class="pipe-sel" data-pid="${esc(String(p.id))}" style="width:auto;margin:0" ${_pipeSel.has(String(p.id))?'checked':''} onchange="pipeSelTog('${escj(p.id)}',this.checked)"/>בחר</label><button class="btn" style="font-size:10px;padding:2px 6px;white-space:nowrap" onclick="pipeDepart('${escj(p.id)}',true)" title="הסחורה יצאה פיזית מהמפעל">🚚 יצא ללקוח</button>`
             :`<button class="btn" style="font-size:10px;padding:2px 6px;white-space:nowrap" onclick="pipePush('${escj(p.id)}','${nxt.id}')" title="${esc('העבר ידנית ל'+nxt.label+' — לשימוש כשהמונה נתקע')}">➜ ${esc(pipeShortLabel(nxt))}</button>`}
           ${st.ov?`<button class="btn" style="font-size:10px;padding:2px 6px" onclick="pipePush('${escj(p.id)}','')">↺ בטל</button>`:''}
         </div>`:''}
@@ -624,6 +628,7 @@ async function buildPipelineReport(){
     // והן נשארות גלויות (המשתמש צריך לראות ש"מוכן לאריזה" ריקה, לא שהיא נעלמה).
     return `<div style="flex:0 0 auto;width:${list.length?190:110}px;background:var(--bg2);border-radius:10px;padding:8px">
       <div style="font-size:12px;font-weight:700;margin-bottom:2px">${L.label}</div>
+      ${L.id==='ready_ship'&&isMgr&&list.some(r=>_selOk.has(String(r.p.id)))?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px"><button class="btn" style="font-size:10px;padding:2px 6px" onclick="pipeSelAll()">☑ בחר הכל</button><button class="btn primary" id="pipe-sel-btn" style="font-size:10px;padding:2px 6px" onclick="pipeDepartMany()"></button></div>`:''}
       <div style="font-size:10px;color:var(--txt3);margin-bottom:6px">${list.length} הזמנות · ${units} יח'${estU?` <span style="color:var(--amber-txt,#b45309)" title="כמות משוערת של הזמנות שעוד לא נספרו/נגזרו">+ ~${estU} משוער</span>`:''}<br>${esc(L.hint)}</div>
       ${cards}
     </div>`;
@@ -638,11 +643,14 @@ async function buildPipelineReport(){
     <button class="btn" style="font-size:11px;padding:2px 8px" onclick="pipeShipAll()">הצג הכל</button>
     ${hidden?`<span style="color:var(--txt3)">(${hidden} הזמנות מחוץ לטווח)</span>`:''}
   </div>
-  <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;align-items:flex-start">${cols}</div>
+  <div id="pipe-cols" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;align-items:flex-start">${cols}</div>
   <div style="font-size:11px;color:var(--txt3);margin-top:8px;line-height:1.6">
     המעבר בין הרשימות נקבע לפי <b>המחלקה שבה נסרקה המשימה</b>, הכמות בכרטיס וברקוד "יצא ללקוח" — לא לפי סימוני "דוח ייצור לפי שלב".
     <br>⚠️ <b>"מוכן לאריזה" ו"מוכן ליציאה" דורשים שכל שלבי המשפחה יגיעו לכמות המלאה.</b> בפועל שלבים מהירים וממוזגים לא תמיד נסרקים עד הסוף, ולכן הרשימות האלה כמעט תמיד ריקות והכרטיס קופץ ישירות לרשימה הבאה בסריקה. המונה <span class="badge gray" style="font-size:9px">תפירה 13/20</span> על כל כרטיס מראה את המצב האמיתי${isMgr?', והכפתור ➜ דוחף ידנית קדימה כשנתקע':''}.
   </div>`;
+  for(const id of [..._pipeSel])if(!_selOk.has(id))_pipeSel.delete(id);
+  _pipeSelUpd();
+  if(_sx){const c=document.getElementById('pipe-cols');if(c)c.scrollLeft=_sx;}
 }
 // להדפסה הלוח נפרש לטבלה אחת ולא כעמודות flex — כרום שובר עמודות flex בין דפים
 // (אותה משפחת בעיות כמו break-inside:avoid על CSS grid, ראה gotcha ההדפסה).
@@ -781,6 +789,12 @@ async function pipeDepart(pid,on){
         :`לבטל את סימון היציאה של ${p.cust}/${p.prod}? ההזמנה תחזור ל"מוכן ליציאה".`);
     if(!ok)return;
   }
+  if(!await _pipeDepApply(p,on,cut,depL,pend))return;
+  showToast(on?'🚚 סומן: יצא ללקוח':'↺ סימון היציאה בוטל','var(--green-txt)',3000);
+  await buildPipelineReport();
+}
+// הכתיבה עצמה — משותפת לסימון בודד ולמרובה. false = נכשל (כבר הוצגה הודעה)
+async function _pipeDepApply(p,on,cut,depL,pend){
   // 🚛 (16/11/2026) תאריך היציאה בפועל על כל תעודה שיצאה (shipments[].dep) — departedAt אחד להזמנה נדרס
   // ביציאה הבאה, וההובלות צריכות את היום שבו כל תעודה עזבה את המפעל. ביטול ⇒ dep נמחק מכולן
   const _depKey=s=>String(s.no||'')+'|'+String(s.at||'')+'|'+String(s.date||'');
@@ -793,9 +807,40 @@ async function pipeDepart(pid,on){
   saveLS();
   if(S.fbConnected){
     try{await fbSet('products',p.id,{departedAt:p.departedAt,departedBy:p.departedBy,...(_depChg?{shipments:_dl}:{})});}
-    catch(e){showToast('שמירה נכשלה: '+e.message,'var(--red-txt)',6000);return;}
+    catch(e){showToast('שמירה נכשלה: '+(p.cust+'/'+p.prod)+' — '+e.message,'var(--red-txt)',6000);return false;}
   }
-  showToast(on?'🚚 סומן: יצא ללקוח':'↺ סימון היציאה בוטל','var(--green-txt)',3000);
+  return true;
+}
+// ☑ (01/12/2026, בקשת המשתמש) כמה הזמנות ב"מוכן ליציאה" ⇒ "יצא ללקוח" בלחיצה אחת, רענון אחד בסוף.
+// כל הזמנה — כל התעודות הממתינות שלה (בלי השאלה "רק הישנה"; לזה — הכפתור בכרטיס).
+const _pipeSel=new Set();
+function _pipeSelUpd(){
+  const b=document.getElementById('pipe-sel-btn');if(!b)return;
+  b.textContent='🚚 יצא ללקוח — '+_pipeSel.size+' נבחרו';b.disabled=!_pipeSel.size;b.style.opacity=_pipeSel.size?'':'.5';
+}
+function pipeSelTog(pid,on){pid=String(pid);on?_pipeSel.add(pid):_pipeSel.delete(pid);_pipeSelUpd();}
+function pipeSelAll(){
+  const boxes=[...document.querySelectorAll('.pipe-sel')];const all=boxes.every(x=>x.checked);
+  boxes.forEach(x=>{x.checked=!all;pipeSelTog(x.dataset.pid,!all);});
+}
+async function pipeDepartMany(){
+  if(S.user?.role!=='manager'||!_pipeSel.size)return;
+  const items=[];
+  for(const id of _pipeSel){
+    const p=(S.products||[]).find(x=>String(x.id)===id);if(!p)continue;
+    const depT=p.departedAt?Date.parse(p.departedAt):NaN;
+    const pend=shipsReal(p).filter(s=>{const d=String(s.date||'').slice(0,10);if(d&&d<PIPE_DEPART_FROM)return false;return isNaN(depT)||_shipAtMs(s)>depT;});
+    items.push({p,pend,u:pend.reduce((t,s)=>t+(+s.total||0)+shUnsewn(s),0)});
+  }
+  if(!items.length)return;
+  const lines=items.map(x=>'• '+x.p.cust+'/'+x.p.prod+' '+(x.p.name||'')+(x.u?' ('+x.u+" יח'"+(x.pend.length>1?', '+x.pend.length+' תעודות':'')+')':'')).join('\n');
+  if(!await showConfirm('יצא ללקוח — '+items.length+' הזמנות','לסמן שכל אלה יצאו מהמפעל?\n\n'+lines+'\n\nהלקוחות יראו "נשלח" בדף המעקב.','🚚 כן, יצאו'))return;
+  showToast('⏳ מסמן '+items.length+' הזמנות…','var(--txt3)',4000);
+  const now=new Date().toISOString();
+  const res=await Promise.all(items.map(x=>_pipeDepApply(x.p,true,now,null,x.pend).catch(()=>false)));
+  const ok=res.filter(Boolean).length;
+  res.forEach((r,i)=>{if(r)_pipeSel.delete(String(items[i].p.id));});
+  showToast(ok===items.length?'🚚 סומנו '+ok+' הזמנות: יצא ללקוח':'⚠ סומנו '+ok+' מתוך '+items.length+' — השאר נשארו מסומנות לניסיון חוזר',ok===items.length?'var(--green-txt)':'var(--red-txt)',6000);
   await buildPipelineReport();
 }
 // ✔ סימון ידני "השלב גמור" (18/10/2026) — כשלא כל הברקודים של השלב נסרקו וההזמנה נתקעת בלוח.
