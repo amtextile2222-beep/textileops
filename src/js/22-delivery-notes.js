@@ -94,9 +94,15 @@ async function _dnPdfBlob(html){
         add(cv.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,0,w,w*cv.height/cv.width);
         continue;
       }
-      for(let y=0,pg=0;y<cv.height;y+=pagePx,pg++){
-        const h=Math.min(pagePx,cv.height-y);
-        if(pg&&h<pagePx*0.08)break;
+      // ✂ (01/12/2026) חיתוך עמודים רק בין שורות — קודם שורה בטבלת ההתחשבנות נחתכה באמצע בין שני עמודים.
+      // נקודות חיתוך מותרות = תחתית כל tr / בלוק עליון, בפיקסלים של הצילום
+      const bt=d.body.getBoundingClientRect(),k=cv.width/(bt.width||794);
+      const cuts=[...d.querySelectorAll('tr, body > *')].map(e=>Math.round((e.getBoundingClientRect().bottom-bt.top)*k)).filter(v=>v>0).sort((a,b)=>a-b);
+      for(let y=0,pg=0,end;y<cv.height;y=end,pg++){
+        end=Math.min(y+pagePx,cv.height);
+        if(end<cv.height){const c=cuts.filter(v=>v>y+pagePx*0.5&&v<=end).pop();if(c)end=c;}
+        const h=end-y;
+        if(pg&&h<pagePx*0.08&&!cuts.some(v=>v>y+8))break; // שארית לבנה בלבד (אין אחריה תוכן) — מדלגים
         const c=document.createElement('canvas');c.width=cv.width;c.height=h;
         const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,h);x.drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
         add(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,h*210/cv.width);
