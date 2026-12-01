@@ -18861,7 +18861,8 @@ async function _dnPdfBlob(html){
       }
       // ✂ (01/12/2026) חיתוך עמודים רק בין שורות — קודם שורה בטבלת ההתחשבנות נחתכה באמצע בין שני עמודים.
       // נקודות חיתוך מותרות = תחתית כל tr / בלוק עליון, בפיקסלים של הצילום
-      const bt=d.body.getBoundingClientRect(),k=cv.width/(bt.width||794);
+      // k = scale של html2canvas (2) — לא cv.width/רוחב: ב-iframe יש פס גלילה (779 מול 794) ⇒ סטייה של ~80px בעמוד 2
+      const bt=d.body.getBoundingClientRect(),k=2;
       const cuts=[...d.querySelectorAll('tr, body > *')].map(e=>Math.round((e.getBoundingClientRect().bottom-bt.top)*k)).filter(v=>v>0).sort((a,b)=>a-b);
       for(let y=0,pg=0,end;y<cv.height;y=end,pg++){
         end=Math.min(y+pagePx,cv.height);
