@@ -18895,7 +18895,7 @@ async function shareDeliveryNote(pid,idx,forPrint){
   const no=String(sh.no||0).padStart(4,'0');
   // שם קובץ באנגלית בלבד: וואטסאפ במחשב הציג שם עברי כג'יבריש (×ª×¢...) — נצפה 13/10
   const name='delivery-note-'+no+'.pdf';
-  const text='תעודת משלוח '+no+' · '+(p.name||p.prod)+' · '+(+sh.total||0)+" יח'";
+  const text='תעודת משלוח '+no+' · דגם '+p.prod+(p.name?' · '+p.name:'')+' · '+(+sh.total||0)+" יח'";
   if(forPrint){await _printPdfBlob(blob,name);return;}
   await _waSharePdf(blob,name,text,_waPhone((S.customerInfo||{})[p.cust]?.phone));
 }
@@ -18964,7 +18964,9 @@ async function shareDeliveryNotes(rows){
   const nos=got.map(x=>String(x.list[x.i].no||0).padStart(4,'0'));
   const name=parts.length===1?'delivery-note-'+nos[0]+'.pdf':'delivery-notes-'+nos[0]+'-'+nos[nos.length-1]+'.pdf';
   const units=got.reduce((t,x)=>t+(+x.list[x.i].total||0),0);
-  const text=(parts.length===1?'תעודת משלוח ':'תעודות משלוח ')+nos.join(', ')+' · '+units+" יח'";
+  // 📝 (01/12/2026, בקשת המשתמש) גם מספר הדגם ליד כל תעודה
+  const _ln=x=>{const s=x.list[x.i];return String(s.no||0).padStart(4,'0')+' · דגם '+x.p.prod+' · '+(+s.total||0)+" יח'";};
+  const text=parts.length===1?'תעודת משלוח '+_ln(got[0]):'תעודות משלוח ('+units+" יח'):\n"+got.map(_ln).join('\n');
   const custs=[...new Set(got.map(x=>x.p.cust))];
   await _waSharePdf(blob,name,text,custs.length===1?_waPhone((S.customerInfo||{})[custs[0]]?.phone):'');
 }
