@@ -288,6 +288,7 @@ function card(o){
     ${sp?`<div class="stage">בתפירה ${o.sewPct}%</div><div class="pct" title="${o.sewPct}%"><b style="width:${Math.max(0,Math.min(100,o.sewPct))}%"></b></div><div class="stage">באריזה ${pct??0}%</div>`:''}
     ${pct!=null?`<div class="pct" title="${pct}%"><b style="width:${Math.max(0,Math.min(100,pct))}%"></b></div>`:''}
     ${o.out>0?`<div class="stage">${ic('tr')} נשלחו ${o.out} יח' · השאר: ${esc(STAGES[o.stage]||'בייצור')}</div>`:''}
+    ${!done&&(o.due||o.eta)?`<div class="stage">${o.due?'אספקה מבוקשת: <b>'+esc(fmtD(o.due))+'</b>':''}${o.due&&o.eta?' · ':''}${o.eta?ic('tr')+' צפי הגעה: <b>'+esc(fmtD(o.eta))+'</b>':''}</div>`:''}
     ${shHtml}
     ${smpHtml(o)}
     ${o.cut?`<button class="cutb" data-cut="${esc(o.cut)}" data-nm="${esc(o.name||('דגם '+o.prod))}">${ic('sc')} דוח גזירה <span>‹</span></button>`:''}

@@ -2049,12 +2049,13 @@ const TRACK_CUT_MARGIN_MS = 14 * 86400000;
 async function trackBuild(cust) {
   const t0 = Date.now();
   const doneRef = db.doc('adminSettings/custDone_' + cust);
-  const [pS, aS, nS, kS, fS] = await Promise.all([
+  const [pS, aS, nS, kS, fS, iS] = await Promise.all([
     db.collection('products').where('cust', '==', cust).get(),
     db.collection('activeTasks').where('cust', '==', cust).get(),
     db.doc('appSettings/customerNames').get(),
     db.doc('appSettings/packStock').get(),
-    doneRef.get()
+    doneRef.get(),
+    db.doc('appSettings/customerInfo').get()
   ]);
   const prods = pS.docs.map(d => ({ id: d.id, ...d.data() }));
   const saved = (fS.data() || {}).dates || {};
@@ -2082,7 +2083,7 @@ async function trackBuild(cust) {
   const hSs = await Promise.all(codes.map(readModel));
   const hRead = hSs.reduce((n, x) => n + x.size, 0);
   const tasks = [...hSs.flatMap(x => x.docs), ...aS.docs].map(d => d.data()).filter(t => t.cust === cust);
-  const all = trackStates(prods, tasks), nextDone = {};
+  const all = trackStates(prods, tasks), nextDone = {}, ci = (iS.data() || {})[cust] || {};
   all.forEach((o, i) => {
     const p = prods[i];
     if (frozen(p)) {
@@ -2090,6 +2091,12 @@ async function trackBuild(cust) {
       nextDone[p.id] = v;
       o.dates = o.dates.map((d, j) => (j >= 1 && j <= 6 && v.d[j]) || d);
     } else if (o.stage === 7 && o.ship && o.ship >= from) nextDone[p.id] = { s: o.ship, d: o.dates };
+    // 🚚 (02/12/2026) תאריך אספקה שביקש (dueDate) / צפי הגעה מתוכנית העבודה (products.eta, נכתב באפליקציה) —
+    // רק אם המנהל סימן בפרטי הלקוח, רק הזמנה שעוד לא יצאה, וצפי רק אם חושב ב-3 הימים האחרונים
+    if (o.stage < 7) {
+      if (ci.showDue && /^\d{4}-\d\d-\d\d$/.test(String(p.dueDate || ''))) o.due = p.dueDate;
+      if (ci.showEta && p.eta && /^\d{4}-\d\d-\d\d$/.test(String(p.eta.d || '')) && Date.now() - (+p.eta.at || 0) < 3 * 86400000 && p.eta.d >= ilDateOf(new Date().toISOString())) o.eta = p.eta.d;
+    }
   });
   // נשמר רק כשמשהו השתנה; כשל בשמירה לא מפיל את הדף — פשוט יחושב שוב בבנייה הבאה
   const ids = Object.keys(nextDone);
@@ -2119,7 +2126,7 @@ async function trackBody(cust) {
 }
 // 🔄 שינוי במוצר שדף הלקוח מציג ⇒ trackBump[לקוח] = עכשיו. רק שדות שמשתנים ידנית (תעודות ודגמים, יציאה, חוסרים,
 // דחיפה/סימון בלוח) — לא stageLog, שמשתנה בכל סריקה (המשימות עצמן נקראות ממילא בבנייה כל 15 דק')
-const TRACK_BUMP_KEYS = ['shipments', 'smpOk', 'smpNo', 'departedAt', 'shortages', 'pipeOverride', 'stepMarks', 'orderNo', 'name'];
+const TRACK_BUMP_KEYS = ['shipments', 'smpOk', 'smpNo', 'departedAt', 'shortages', 'pipeOverride', 'stepMarks', 'orderNo', 'name', 'dueDate', 'eta'];
 exports.trackBumpOnProduct = functions.firestore.document('products/{id}').onWrite(async (change) => {
   const a = change.before.exists ? change.before.data() : null, b = change.after.exists ? change.after.data() : null;
   const cust = String((b && b.cust) || (a && a.cust) || '');

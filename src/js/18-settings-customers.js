@@ -419,7 +419,13 @@ function editCustomerInfo(code){
     ${fld('cinfo-contact','איש קשר',ci.contact)}
     ${fld('cinfo-phone','טלפון',ci.phone)}
     ${fld('cinfo-taxid','ח.פ. / ע.מ.',ci.taxId)}
-    ${S.user?.role==='manager'?`<div id="cinfo-link" data-code="${esc(code)}" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">${_custLinkHtml(code)}</div>`:''}
+    ${S.user?.role==='manager'?`<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">🚚 בדף המעקב של הלקוח</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="cinfo-showdue" style="width:auto" ${ci.showDue?'checked':''}/> 📅 להציג את תאריך האספקה שביקש</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-top:4px"><input type="checkbox" id="cinfo-showeta" style="width:auto" ${ci.showEta?'checked':''}/> 🚚 להציג צפי הגעה (מתוכנית העבודה)</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-top:6px">ימי רזרבה לצפי <input type="number" id="cinfo-etares" min="0" max="30" value="${+ci.etaRes||0}" style="width:60px;font-size:13px;padding:4px 6px"/></label>
+      <div style="font-size:11px;color:var(--txt3);margin-top:4px">צפי ההגעה = סיום העבודה + ימי הרזרבה, והמוביל מוסר למחרת (א׳–ה׳). מתעדכן אצל הלקוח עד 15 דק׳</div>
+    </div><div id="cinfo-link" data-code="${esc(code)}" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">${_custLinkHtml(code)}</div>`:''}
     <div style="display:flex;gap:8px;margin-top:16px">
       <button class="btn primary" style="flex:1;font-size:14px" onclick="saveCustomerInfo('${escj(code)}')">💾 שמור</button>
       <button class="btn" style="flex:1;font-size:14px" onclick="document.getElementById('cinfo-wrap').remove()">ביטול</button>
@@ -623,6 +629,14 @@ function custLinkCopy(){
 function saveCustomerInfo(code){
   const g=id=>(document.getElementById(id)?.value||'').trim();
   const ci={addr:g('cinfo-addr'),city:g('cinfo-city'),contact:g('cinfo-contact'),phone:g('cinfo-phone'),taxId:g('cinfo-taxid')};
+  // 🚚 (02/12/2026) תצוגה בדף המעקב + רזרבה — רק בחלון של מנהל; אצל אחראי נשמרים הערכים הקיימים
+  const old=(S.customerInfo||{})[code]||{},sd=document.getElementById('cinfo-showdue');
+  if(sd){ci.showDue=sd.checked;ci.showEta=!!document.getElementById('cinfo-showeta')?.checked;ci.etaRes=Math.max(0,Math.min(30,parseInt(document.getElementById('cinfo-etares')?.value,10)||0));}
+  else{if(old.showDue)ci.showDue=true;if(old.showEta)ci.showEta=true;if(+old.etaRes)ci.etaRes=+old.etaRes;}
+  const _shChg=!!sd&&(!!old.showDue!==ci.showDue||!!old.showEta!==ci.showEta||(+old.etaRes||0)!==ci.etaRes);
+  // ⚠️ השרת לא מאזין ל-customerInfo ⇒ שינוי בתצוגה מרענן את המטמון של דף הלקוח (adminSettings/trackBump — מנהל)
+  if(_shChg&&S.fbConnected&&db){try{const{doc,setDoc}=window._fb;setDoc(doc(db,'adminSettings','trackBump'),{[code]:Date.now()},{merge:true}).catch(()=>{});}catch(e){}}
+  for(const k of ['showDue','showEta','etaRes'])if(!ci[k])delete ci[k];
   // ✏️ שם הלקוח נערך מכאן — עד כאן הייתה רק הוספה ומחיקה, ותיקון שם (או הוספת
   // מילה לשם קיים) חייב מחיקה והקמה מחדש. שם ריק **לא מוחק** את השם הקיים:
   // מחיקה היא פעולה נפרדת ומכוונת, לא תופעת לוואי של שדה שהתרוקן.

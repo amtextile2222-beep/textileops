@@ -13,11 +13,12 @@ const WP_TX={
     dept:'מחלקה',wpd:'עובדות ביום',hpw:'שעות נטו לעובדת',mpd:'זמן עבודה ביום',need:'עבודה שנותרה',days:'ימי עבודה',
     f:{recv:'✂ קבלה וגזירה',sew:'🧵 תפירה',pack:'📦 אריזה'},fs:{recv:'✂ גזירה',sew:'🧵 תפירה',pack:'📦 אריזה'},
     orders:'🗓 הזמנות פתוחות — לפי סדר העדיפות (אספקה ← כניסה)',lateN:n=>'⏰ '+n+' צפויות לאחר',
-    ord:'הזמנה',qty:'כמות',tot:'סה"כ נותר',due:'אספקה',end:'צפי סיום',st:'מצב',none:'אין הזמנות פתוחות',
+    ord:'הזמנה',qty:'כמות',tot:'סה"כ נותר',due:'אספקה',end:'צפי סיום',deliv:'צפי אצל הלקוח',st:'מצב',none:'אין הזמנות פתוחות',
     noCap:'אין עובדות במחלקה',miss:'חסרות דקות',noWork:'אין עבודה שנותרה',late:n=>'⏰ צפוי איחור '+n+' ימים',ok:'✓ בזמן',noDue:'אין תאריך אספקה',
     missSteps:(a,b)=>a+'/'+b+' שלבים בלי דקות',
     n1:m=>'⏱ הזמן = הדקות שהוזנו לכל שלב בחלון המוצר × היחידות שעוד לא נסרקו בשלב. שלב בלי דקות לא נספר'+(m?' ('+m+' הזמנות עם שלבים כאלה — הצפי שלהן קצר מהאמת)':'')+'.',
     n2:'📅 צפי הסיום מניח שכל מחלקה עובדת על ההזמנות לפי הסדר בטבלה, בקיבולת הממוצעת. הערכה — לא לוח זמנים מדויק.',
+    n3:'🚚 צפי אצל הלקוח = יום הסיום + ימי הרזרבה של הלקוח (בפרטי הלקוח), והמוביל מוסר למחרת — הלקוח מקבל א׳–ה׳ (סיום בה׳/ו׳/ש׳ ⇒ א׳). האיחור נמדד מול התאריך הזה.',
     onlyMgr:'⚠ תוכנית העבודה — למנהל/אחראי',loading:'⏳ הלוח עוד נטען',dow:['א','ב','ג','ד','ה','ו','ש'],h:"שע'",m:"דק'",
     btn:'🗓 תוכנית עבודה',btn_t:'זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה',
     bDue:'📅 אספקה',bToday:' — היום',bIn:n=>' — עוד '+n+' ימים',bLate:n=>'⏰ באיחור '+n+' ימים',bShipLate:n=>'⏰ יצא באיחור '+n+' ימים',bOk:'✓ בזמן',colLate:n=>'⏰ '+n+' באיחור',
@@ -26,11 +27,12 @@ const WP_TX={
     dept:'القسم',wpd:'عاملات في اليوم',hpw:'ساعات صافية للعاملة',mpd:'وقت العمل في اليوم',need:'العمل المتبقي',days:'أيام عمل',
     f:{recv:'✂ استقبال وقص',sew:'🧵 خياطة',pack:'📦 تغليف'},fs:{recv:'✂ قص',sew:'🧵 خياطة',pack:'📦 تغليف'},
     orders:'🗓 الطلبيات المفتوحة — حسب الأولوية (التسليم ← الدخول)',lateN:n=>'⏰ '+n+' متوقع تأخيرها',
-    ord:'طلبية',qty:'الكمية',tot:'المجموع المتبقي',due:'التسليم',end:'الانتهاء المتوقع',st:'الحالة',none:'لا توجد طلبيات مفتوحة',
+    ord:'طلبية',qty:'الكمية',tot:'المجموع المتبقي',due:'التسليم',end:'الانتهاء المتوقع',deliv:'الوصول للزبون',st:'الحالة',none:'لا توجد طلبيات مفتوحة',
     noCap:'لا عاملات في القسم',miss:'دقائق ناقصة',noWork:'لا عمل متبقٍ',late:n=>'⏰ تأخير متوقع '+n+' أيام',ok:'✓ في الموعد',noDue:'بدون تاريخ تسليم',
     missSteps:(a,b)=>a+'/'+b+' مراحل بدون دقائق',
     n1:m=>'⏱ الوقت = الدقائق المدخلة لكل مرحلة في نافذة المنتج × القطع التي لم تُمسح بعد في المرحلة. مرحلة بدون دقائق لا تُحسب'+(m?' ('+m+' طلبيات فيها مراحل كهذه — توقعها أقصر من الحقيقة)':'')+'.',
     n2:'📅 الانتهاء المتوقع يفترض أن كل قسم يعمل على الطلبيات حسب ترتيب الجدول، بالقدرة المتوسطة. تقدير — ليس جدولاً دقيقاً.',
+    n3:'🚚 الوصول للزبون = يوم الانتهاء + أيام الاحتياط للزبون (في تفاصيل الزبون)، والناقل يسلّم في اليوم التالي — الزبون يستلم من الأحد للخميس (انتهاء الخميس/الجمعة/السبت ⇒ الأحد). التأخير يُقاس مقابل هذا التاريخ.',
     onlyMgr:'⚠ خطة العمل — للمدير/المسؤول',loading:'⏳ اللوحة ما زالت تُحمَّل',dow:['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],h:'س',m:'د',
     btn:'🗓 خطة العمل',btn_t:'الوقت المتبقي لكل طلبية، العاملات حسب القسم والانتهاء المتوقع مقابل تاريخ التسليم',
     bDue:'📅 تسليم',bToday:' — اليوم',bIn:n=>' — بعد '+n+' أيام',bLate:n=>'⏰ متأخرة '+n+' أيام',bShipLate:n=>'⏰ خرجت متأخرة '+n+' أيام',bOk:'✓ في الموعد',colLate:n=>'⏰ '+n+' متأخرة',
@@ -60,6 +62,28 @@ function _wpCapacity(){
     cap[x.f]={workers,hours:workers?ms/3600000/workers:0,minDay:ms/60000};
   }
   return{cap,days:dl.length,wd:wd.size?wd:new Set([0,1,2,3,4])};
+}
+// 🚚 (02/12/2026, החלטת המשתמש) הגעה ללקוח: יום הסיום במפעל + ימי רזרבה (ימי עבודה של המפעל, customerInfo.etaRes),
+// המוביל אוסף בסוף היום ומוסר למחרת. הלקוחות מקבלים א׳–ה׳ ⇒ סיום בה׳ (או ו׳/ש׳) ⇒ א׳
+const WP_CUST_DAYS=new Set([0,1,2,3,4]);
+function _wpDeliv(end,res,wd){
+  if(!end)return '';
+  const d=new Date(end+'T12:00:00');let left=Math.max(0,parseInt(res,10)||0);
+  while(left>0){d.setDate(d.getDate()+1);if(wd.has(d.getDay()))left--;}
+  do d.setDate(d.getDate()+1);while(!WP_CUST_DAYS.has(d.getDay()));
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+}
+// 🚚 הצפי נשמר על ההזמנה (products.eta={d,at}) — דף המעקב של הלקוח מציג אותו אם המנהל סימן (customerInfo.showEta).
+// נכתב רק כשהתאריך השתנה או שעברו 20 שעות (השרת מציג רק צפי מ-3 הימים האחרונים). מנהל/אחראי בלבד
+function _wpSaveEta(rows){
+  if(!_attAll()||!S.fbConnected)return;
+  const now=Date.now();
+  for(const r of rows){
+    const p=r.o.p,cur=p.eta&&p.eta.d?p.eta:null,d=r.deliv||'';
+    if(d?(cur&&cur.d===d&&now-(+cur.at||0)<20*3600000):!cur)continue;
+    p.eta=d?{d,at:now}:null;
+    fbUpdateOnly('products',String(p.id),{eta:p.eta});
+  }
 }
 // N ימי עבודה מהיום (0 = היום) ⇒ תאריך
 function _wpDate(n,wd){
@@ -93,7 +117,7 @@ function openWorkPlan(){
   wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:9999;padding:16px;overflow-y:auto';
   wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
   document.body.appendChild(wrap);
-  if(_pipeRows)renderWorkPlan();else wrap.innerHTML=`<div style="background:var(--card);color:var(--txt);border-radius:12px;padding:14px">${_wpT('loading')}</div>`;
+  if(_pipeRows)renderWorkPlan(true);else wrap.innerHTML=`<div style="background:var(--card);color:var(--txt);border-radius:12px;padding:14px">${_wpT('loading')}</div>`;
   // 🔄 הלוח לא מתעדכן לבד ⇒ בכל פתיחה מחשבים מחדש (משימות שנסגרו מאז) ומרעננים את החלון
   _pipeCompute().then(()=>renderWorkPlan()).catch(()=>{});
 }
@@ -109,7 +133,9 @@ async function renderWorkPlanPage(){
   try{await _pipeCompute();}catch(e){el.innerHTML=head+`<div style="color:var(--red-txt)">⚠ ${esc(e?.message||e)}</div>`;return;}
   if(!document.getElementById('page-workplan')?.classList.contains('active'))return;
   el.innerHTML=head+`<div style="overflow-x:auto">${_wpHtml(false)}</div>`;
+  _wpSaveEta(_wpLastRows);
 }
+let _wpLastRows=[];
 function _wpHtml(forPrint){
   const{cap,days,wd}=_wpCapacity(),list=_wpOrders(),today=todayStr();
   const dm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'—',h=m=>m>0?_wpMin(m):'—',T=_wpT;
@@ -125,10 +151,11 @@ function _wpHtml(forPrint){
     const tot=o.min.recv+o.min.sew+o.min.pack;
     const end=tot>0&&isFinite(fin)?_wpDate(fin,wd):'';
     const due=o.p.dueDate||'';
-    const late=due&&end&&end>due?Math.round((Date.parse(end)-Date.parse(due))/864e5):0;
-    const already=due&&due<today;
-    return{o,tot,end,due,late,already,noCap:tot>0&&!isFinite(fin)};
+    const deliv=_wpDeliv(end,((S.customerInfo||{})[o.p.cust]||{}).etaRes,wd);
+    const late=due&&deliv&&deliv>due?Math.round((Date.parse(deliv)-Date.parse(due))/864e5):0;
+    return{o,tot,end,deliv,due,late,noCap:tot>0&&!isFinite(fin)};
   });
+  _wpLastRows=rows;
   const capRows=WP_FAM.map(x=>{const c=cap[x.f],need=list.reduce((t,o)=>t+o.min[x.f],0);
     const d=c.minDay>0?need/c.minDay:0;
     return`<tr><td><b>${x.l}</b></td><td class="n">${c.workers?c.workers.toFixed(1):'—'}</td><td class="n">${c.hours?c.hours.toFixed(1):'—'}</td><td class="n">${c.minDay?_wpMin(c.minDay):'—'}</td><td class="n"><b>${h(need)}</b></td><td class="n">${need>0?(c.minDay>0?d.toFixed(1):'∞'):'—'}</td></tr>`;}).join('');
@@ -141,7 +168,7 @@ function _wpHtml(forPrint){
     <td class="n">${r.o.qty?(r.o.est?'~':'')+r.o.qty:'—'}</td>
     <td class="n">${h(r.o.min.recv)}</td><td class="n">${h(r.o.min.sew)}</td><td class="n">${h(r.o.min.pack)}</td>
     <td class="n"><b>${h(r.tot)}</b>${r.o.miss?`<div class="s" style="color:#b45309">${T('missSteps')(r.o.miss,r.o.steps)}</div>`:''}</td>
-    <td class="n">${r.due?dm(r.due):'—'}</td><td class="n"><b>${r.end?dm(r.end):'—'}</b></td><td>${st(r)}</td></tr>`;}).join('');
+    <td class="n">${r.due?dm(r.due):'—'}</td><td class="n">${r.end?dm(r.end):'—'}</td><td class="n"><b>${r.deliv?dm(r.deliv):'—'}</b></td><td>${st(r)}</td></tr>`;}).join('');
   const lateN=rows.filter(r=>r.late).length,missN=rows.filter(r=>r.o.miss).length;
   const wdN=T('dow').filter((_,i)=>wd.has(i)).join(' ');
   return`<style>
@@ -154,14 +181,15 @@ function _wpHtml(forPrint){
     <h3 style="margin-top:0">${T('cap')} <span class="s">${T('avg')(days)} · ${T('wdays')}: ${wdN}</span></h3>
     <table><thead><tr><th>${T('dept')}</th><th class="n">${T('wpd')}</th><th class="n">${T('hpw')}</th><th class="n">${T('mpd')}</th><th class="n">${T('need')}</th><th class="n">${T('days')}</th></tr></thead><tbody>${capRows}</tbody></table>
     <h3>${T('orders')}${lateN?` · <span style="color:#b91c1c">${T('lateN')(lateN)}</span>`:''}</h3>
-    <table><thead><tr><th class="n">#</th><th>${T('ord')}</th><th class="n">${T('qty')}</th><th class="n">${T('fs').recv}</th><th class="n">${T('fs').sew}</th><th class="n">${T('fs').pack}</th><th class="n">${T('tot')}</th><th class="n">${T('due')}</th><th class="n">${T('end')}</th><th>${T('st')}</th></tr></thead><tbody>${ordRows||`<tr><td colspan="10" style="text-align:center">${T('none')}</td></tr>`}</tbody></table>
+    <table><thead><tr><th class="n">#</th><th>${T('ord')}</th><th class="n">${T('qty')}</th><th class="n">${T('fs').recv}</th><th class="n">${T('fs').sew}</th><th class="n">${T('fs').pack}</th><th class="n">${T('tot')}</th><th class="n">${T('due')}</th><th class="n">${T('end')}</th><th class="n">${T('deliv')}</th><th>${T('st')}</th></tr></thead><tbody>${ordRows||`<tr><td colspan="11" style="text-align:center">${T('none')}</td></tr>`}</tbody></table>
     <div class="s" style="margin-top:8px;line-height:1.7">
       ${esc(T('n1')(missN))}
       <br>${esc(T('n2'))}
+      <br>${esc(T('n3'))}
     </div>
   </div>`;
 }
-function renderWorkPlan(){
+function renderWorkPlan(noSave){
   const wrap=document.getElementById('wp-wrap');if(!wrap)return;
   wrap.innerHTML=`<div style="background:var(--card);color:var(--txt);border-radius:12px;padding:14px;max-width:1100px;width:100%">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -170,6 +198,7 @@ function renderWorkPlan(){
       <button class="btn" style="font-size:12px" onclick="document.getElementById('wp-wrap')?.remove()">${_wpT('close')}</button>
     </div>
     <div style="overflow-x:auto">${_wpHtml(false)}</div></div>`;
+  if(!noSave)_wpSaveEta(_wpLastRows);
 }
 function printWorkPlan(){
   const co=S.settings?.company||{};
