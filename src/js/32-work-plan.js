@@ -7,7 +7,38 @@
 // • סימולציה: ההזמנות לפי סדר העדיפות (אספקה ← כניסה), כל משפחה עובדת על אחת אחרי השנייה;
 //   תפירה לא מסתיימת לפני הגזירה של אותה הזמנה, אריזה — לא לפני התפירה. הערכה גסה, לא לוח זמנים מדויק.
 // מנהל/אחראי בלבד — אצל עובד הנוכחות נטענת רק שלו (_attScope), אז הקיבולת הייתה יוצאת שגויה.
-const WP_FAM=[{f:'recv',l:'✂ קבלה וגזירה'},{f:'sew',l:'🧵 תפירה'},{f:'pack',l:'📦 אריזה'}];
+// 🌐 (02/12/2026) עברית/ערבית — גם תגי האספקה בלוח (11) והשדה בחלון המוצר (24) לוקחים מכאן
+const WP_TX={
+  he:{title:'🗓 תוכנית עבודה',print:'🖨 הדפס',close:'✕ סגור',cap:'👥 עובדות וקיבולת לפי מחלקה',avg:n=>'— ממוצע '+n+' ימי עבודה אחרונים (נוכחות בפועל)',wdays:'ימי עבודה',
+    dept:'מחלקה',wpd:'עובדות ביום',hpw:'שעות נטו לעובדת',mpd:'זמן עבודה ביום',need:'עבודה שנותרה',days:'ימי עבודה',
+    f:{recv:'✂ קבלה וגזירה',sew:'🧵 תפירה',pack:'📦 אריזה'},fs:{recv:'✂ גזירה',sew:'🧵 תפירה',pack:'📦 אריזה'},
+    orders:'🗓 הזמנות פתוחות — לפי סדר העדיפות (אספקה ← כניסה)',lateN:n=>'⏰ '+n+' צפויות לאחר',
+    ord:'הזמנה',qty:'כמות',tot:'סה"כ נותר',due:'אספקה',end:'צפי סיום',st:'מצב',none:'אין הזמנות פתוחות',
+    noCap:'אין עובדות במחלקה',miss:'חסרות דקות',noWork:'אין עבודה שנותרה',late:n=>'⏰ צפוי איחור '+n+' ימים',ok:'✓ בזמן',noDue:'אין תאריך אספקה',
+    missSteps:(a,b)=>a+'/'+b+' שלבים בלי דקות',
+    n1:m=>'⏱ הזמן = הדקות שהוזנו לכל שלב בחלון המוצר × היחידות שעוד לא נסרקו בשלב. שלב בלי דקות לא נספר'+(m?' ('+m+' הזמנות עם שלבים כאלה — הצפי שלהן קצר מהאמת)':'')+'.',
+    n2:'📅 צפי הסיום מניח שכל מחלקה עובדת על ההזמנות לפי הסדר בטבלה, בקיבולת הממוצעת. הערכה — לא לוח זמנים מדויק.',
+    onlyMgr:'⚠ תוכנית העבודה — למנהל/אחראי',loading:'⏳ הלוח עוד נטען',dow:['א','ב','ג','ד','ה','ו','ש'],h:"שע'",m:"דק'",
+    btn:'🗓 תוכנית עבודה',btn_t:'זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה',
+    bDue:'📅 אספקה',bToday:' — היום',bIn:n=>' — עוד '+n+' ימים',bLate:n=>'⏰ באיחור '+n+' ימים',bShipLate:n=>'⏰ יצא באיחור '+n+' ימים',bOk:'✓ בזמן',colLate:n=>'⏰ '+n+' באיחור',
+    fDue:'📅 תאריך אספקה',fDueH:'מה שהלקוח ביקש — בלוח מצב הזמנות: מיון לפי הדחיפות וסימון ⏰ באיחור'},
+  ar:{title:'🗓 خطة العمل',print:'🖨 طباعة',close:'✕ إغلاق',cap:'👥 العاملات والقدرة حسب القسم',avg:n=>'— معدل آخر '+n+' أيام عمل (الحضور الفعلي)',wdays:'أيام العمل',
+    dept:'القسم',wpd:'عاملات في اليوم',hpw:'ساعات صافية للعاملة',mpd:'وقت العمل في اليوم',need:'العمل المتبقي',days:'أيام عمل',
+    f:{recv:'✂ استقبال وقص',sew:'🧵 خياطة',pack:'📦 تغليف'},fs:{recv:'✂ قص',sew:'🧵 خياطة',pack:'📦 تغليف'},
+    orders:'🗓 الطلبيات المفتوحة — حسب الأولوية (التسليم ← الدخول)',lateN:n=>'⏰ '+n+' متوقع تأخيرها',
+    ord:'طلبية',qty:'الكمية',tot:'المجموع المتبقي',due:'التسليم',end:'الانتهاء المتوقع',st:'الحالة',none:'لا توجد طلبيات مفتوحة',
+    noCap:'لا عاملات في القسم',miss:'دقائق ناقصة',noWork:'لا عمل متبقٍ',late:n=>'⏰ تأخير متوقع '+n+' أيام',ok:'✓ في الموعد',noDue:'بدون تاريخ تسليم',
+    missSteps:(a,b)=>a+'/'+b+' مراحل بدون دقائق',
+    n1:m=>'⏱ الوقت = الدقائق المدخلة لكل مرحلة في نافذة المنتج × القطع التي لم تُمسح بعد في المرحلة. مرحلة بدون دقائق لا تُحسب'+(m?' ('+m+' طلبيات فيها مراحل كهذه — توقعها أقصر من الحقيقة)':'')+'.',
+    n2:'📅 الانتهاء المتوقع يفترض أن كل قسم يعمل على الطلبيات حسب ترتيب الجدول، بالقدرة المتوسطة. تقدير — ليس جدولاً دقيقاً.',
+    onlyMgr:'⚠ خطة العمل — للمدير/المسؤول',loading:'⏳ اللوحة ما زالت تُحمَّل',dow:['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],h:'س',m:'د',
+    btn:'🗓 خطة العمل',btn_t:'الوقت المتبقي لكل طلبية، العاملات حسب القسم والانتهاء المتوقع مقابل تاريخ التسليم',
+    bDue:'📅 تسليم',bToday:' — اليوم',bIn:n=>' — بعد '+n+' أيام',bLate:n=>'⏰ متأخرة '+n+' أيام',bShipLate:n=>'⏰ خرجت متأخرة '+n+' أيام',bOk:'✓ في الموعد',colLate:n=>'⏰ '+n+' متأخرة',
+    fDue:'📅 تاريخ التسليم',fDueH:'ما طلبه الزبون — في لوحة حالة الطلبيات: ترتيب حسب الأولوية وإشارة ⏰ للمتأخرة'}
+};
+const _wpT=k=>{const L=WP_TX[typeof currentLang!=='undefined'&&WP_TX[currentLang]?currentLang:'he'];return L[k]??WP_TX.he[k];};
+const _wpMin=min=>{const h=_wpT('h'),m=_wpT('m');return min>=60?Math.floor(min/60)+' '+h+' '+Math.round(min%60)+' '+m:Math.round(min)+' '+m;};
+const WP_FAM=['recv','sew','pack'].map(f=>({f,get l(){return _wpT('f')[f];}}));
 function _wpCapacity(){
   const today=todayStr(),cut=new Date(Date.now()-28*86400000).toISOString().slice(0,10);
   const days={},dow={};
@@ -56,8 +87,8 @@ function _wpOrders(){
   return out;
 }
 function openWorkPlan(){
-  if(!_attAll()){showToast('⚠ תוכנית העבודה — למנהל/אחראי','var(--red-txt)');return;}
-  if(!_pipeRows){showToast('⏳ הלוח עוד נטען','var(--txt3)');return;}
+  if(!_attAll()){showToast(_wpT('onlyMgr'),'var(--red-txt)');return;}
+  if(!_pipeRows){showToast(_wpT('loading'),'var(--txt3)');return;}
   document.getElementById('wp-wrap')?.remove();
   const wrap=document.createElement('div');wrap.id='wp-wrap';
   wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:9999;padding:16px;overflow-y:auto';
@@ -67,7 +98,7 @@ function openWorkPlan(){
 }
 function _wpHtml(forPrint){
   const{cap,days,wd}=_wpCapacity(),list=_wpOrders(),today=todayStr();
-  const dm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'—',h=m=>m>0?fmtExpMin(m):'—';
+  const dm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'—',h=m=>m>0?_wpMin(m):'—',T=_wpT;
   // סימולציה: מצטבר לכל משפחה, בימי עבודה
   const acc={recv:0,sew:0,pack:0};
   const rows=list.map(o=>{
@@ -86,19 +117,19 @@ function _wpHtml(forPrint){
   });
   const capRows=WP_FAM.map(x=>{const c=cap[x.f],need=list.reduce((t,o)=>t+o.min[x.f],0);
     const d=c.minDay>0?need/c.minDay:0;
-    return`<tr><td><b>${x.l}</b></td><td class="n">${c.workers?c.workers.toFixed(1):'—'}</td><td class="n">${c.hours?c.hours.toFixed(1):'—'}</td><td class="n">${c.minDay?fmtExpMin(c.minDay):'—'}</td><td class="n"><b>${h(need)}</b></td><td class="n">${need>0?(c.minDay>0?d.toFixed(1):'∞'):'—'}</td></tr>`;}).join('');
-  const st=r=>r.noCap?'<span class="wp-b red">אין עובדות במחלקה</span>'
-    :!r.tot?(r.o.miss?'<span class="wp-b amber">חסרות דקות</span>':'<span class="wp-b gray">אין עבודה שנותרה</span>')
-    :r.late||r.already&&r.end>r.due?`<span class="wp-b red">⏰ צפוי איחור ${r.late} ימים</span>`
-    :r.due?'<span class="wp-b green">✓ בזמן</span>':'<span class="wp-b gray">אין תאריך אספקה</span>';
+    return`<tr><td><b>${x.l}</b></td><td class="n">${c.workers?c.workers.toFixed(1):'—'}</td><td class="n">${c.hours?c.hours.toFixed(1):'—'}</td><td class="n">${c.minDay?_wpMin(c.minDay):'—'}</td><td class="n"><b>${h(need)}</b></td><td class="n">${need>0?(c.minDay>0?d.toFixed(1):'∞'):'—'}</td></tr>`;}).join('');
+  const st=r=>r.noCap?`<span class="wp-b red">${T('noCap')}</span>`
+    :!r.tot?(r.o.miss?`<span class="wp-b amber">${T('miss')}</span>`:`<span class="wp-b gray">${T('noWork')}</span>`)
+    :r.late?`<span class="wp-b red">${T('late')(r.late)}</span>`
+    :r.due?`<span class="wp-b green">${T('ok')}</span>`:`<span class="wp-b gray">${T('noDue')}</span>`;
   const ordRows=rows.map((r,i)=>{const p=r.o.p;return`<tr${r.late?' class="late"':''}><td class="n">${i+1}</td>
     <td><b>${esc(p.cust+'-'+p.prod)}</b>${(parseInt(p.orderNo,10)||0)?' #'+String(p.orderNo).padStart(3,'0'):''}<div class="s">${esc(p.name||'')}</div></td>
     <td class="n">${r.o.qty?(r.o.est?'~':'')+r.o.qty:'—'}</td>
     <td class="n">${h(r.o.min.recv)}</td><td class="n">${h(r.o.min.sew)}</td><td class="n">${h(r.o.min.pack)}</td>
-    <td class="n"><b>${h(r.tot)}</b>${r.o.miss?`<div class="s" style="color:#b45309">${r.o.miss}/${r.o.steps} שלבים בלי דקות</div>`:''}</td>
+    <td class="n"><b>${h(r.tot)}</b>${r.o.miss?`<div class="s" style="color:#b45309">${T('missSteps')(r.o.miss,r.o.steps)}</div>`:''}</td>
     <td class="n">${r.due?dm(r.due):'—'}</td><td class="n"><b>${r.end?dm(r.end):'—'}</b></td><td>${st(r)}</td></tr>`;}).join('');
   const lateN=rows.filter(r=>r.late).length,missN=rows.filter(r=>r.o.miss).length;
-  const wdN=['א','ב','ג','ד','ה','ו','ש'].filter((_,i)=>wd.has(i)).join(' ');
+  const wdN=T('dow').filter((_,i)=>wd.has(i)).join(' ');
   return`<style>
     #wp-box table{width:100%;border-collapse:collapse;font-size:12px}#wp-box th,#wp-box td{border:1px solid ${forPrint?'#999':'var(--brd)'};padding:5px 6px;text-align:right;vertical-align:top}
     #wp-box th{background:${forPrint?'#eef2f7':'var(--bg2)'}}#wp-box td.n,#wp-box th.n{text-align:center;white-space:nowrap}#wp-box .s{font-size:10px;color:${forPrint?'#555':'var(--txt3)'}}
@@ -106,13 +137,13 @@ function _wpHtml(forPrint){
     .wp-b{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;white-space:nowrap}.wp-b.red{background:#fde8e8;color:#b91c1c}.wp-b.amber{background:#fef3c7;color:#b45309}.wp-b.green{background:#dcfce7;color:#15803d}.wp-b.gray{background:#eee;color:#555}
     #wp-box tr{break-inside:avoid}</style>
   <div id="wp-box">
-    <h3 style="margin-top:0">👥 עובדות וקיבולת לפי מחלקה <span class="s">— ממוצע ${days} ימי עבודה אחרונים (נוכחות בפועל) · ימי עבודה: ${wdN}</span></h3>
-    <table><thead><tr><th>מחלקה</th><th class="n">עובדות ביום</th><th class="n">שעות נטו לעובדת</th><th class="n">זמן עבודה ביום</th><th class="n">עבודה שנותרה</th><th class="n">ימי עבודה</th></tr></thead><tbody>${capRows}</tbody></table>
-    <h3>🗓 הזמנות פתוחות — לפי סדר העדיפות (אספקה ← כניסה)${lateN?` · <span style="color:#b91c1c">⏰ ${lateN} צפויות לאחר</span>`:''}</h3>
-    <table><thead><tr><th class="n">#</th><th>הזמנה</th><th class="n">כמות</th><th class="n">✂ גזירה</th><th class="n">🧵 תפירה</th><th class="n">📦 אריזה</th><th class="n">סה"כ נותר</th><th class="n">אספקה</th><th class="n">צפי סיום</th><th>מצב</th></tr></thead><tbody>${ordRows||'<tr><td colspan="10" style="text-align:center">אין הזמנות פתוחות</td></tr>'}</tbody></table>
+    <h3 style="margin-top:0">${T('cap')} <span class="s">${T('avg')(days)} · ${T('wdays')}: ${wdN}</span></h3>
+    <table><thead><tr><th>${T('dept')}</th><th class="n">${T('wpd')}</th><th class="n">${T('hpw')}</th><th class="n">${T('mpd')}</th><th class="n">${T('need')}</th><th class="n">${T('days')}</th></tr></thead><tbody>${capRows}</tbody></table>
+    <h3>${T('orders')}${lateN?` · <span style="color:#b91c1c">${T('lateN')(lateN)}</span>`:''}</h3>
+    <table><thead><tr><th class="n">#</th><th>${T('ord')}</th><th class="n">${T('qty')}</th><th class="n">${T('fs').recv}</th><th class="n">${T('fs').sew}</th><th class="n">${T('fs').pack}</th><th class="n">${T('tot')}</th><th class="n">${T('due')}</th><th class="n">${T('end')}</th><th>${T('st')}</th></tr></thead><tbody>${ordRows||`<tr><td colspan="10" style="text-align:center">${T('none')}</td></tr>`}</tbody></table>
     <div class="s" style="margin-top:8px;line-height:1.7">
-      ⏱ הזמן = הדקות שהוזנו לכל שלב בחלון המוצר × היחידות שעוד לא נסרקו בשלב. שלב בלי דקות לא נספר${missN?` (<b>${missN} הזמנות</b> עם שלבים כאלה — הצפי שלהן קצר מהאמת)`:''}.
-      <br>📅 צפי הסיום מניח שכל מחלקה עובדת על ההזמנות לפי הסדר בטבלה, בקיבולת הממוצעת. הערכה — לא לוח זמנים מדויק.
+      ${esc(T('n1')(missN))}
+      <br>${esc(T('n2'))}
     </div>
   </div>`;
 }
@@ -120,17 +151,17 @@ function renderWorkPlan(){
   const wrap=document.getElementById('wp-wrap');if(!wrap)return;
   wrap.innerHTML=`<div style="background:var(--card);color:var(--txt);border-radius:12px;padding:14px;max-width:1100px;width:100%">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <b style="font-size:15px;flex:1">🗓 תוכנית עבודה</b>
-      <button class="btn" style="font-size:12px" onclick="printWorkPlan()">🖨 הדפס</button>
-      <button class="btn" style="font-size:12px" onclick="document.getElementById('wp-wrap')?.remove()">✕ סגור</button>
+      <b style="font-size:15px;flex:1">${_wpT('title')}</b>
+      <button class="btn" style="font-size:12px" onclick="printWorkPlan()">${_wpT('print')}</button>
+      <button class="btn" style="font-size:12px" onclick="document.getElementById('wp-wrap')?.remove()">${_wpT('close')}</button>
     </div>
     <div style="overflow-x:auto">${_wpHtml(false)}</div></div>`;
 }
 function printWorkPlan(){
   const co=S.settings?.company||{};
-  printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>תוכנית עבודה</title><style>
+  printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="${currentLang==='ar'?'ar':'he'}"><head><meta charset="UTF-8"/><title>${_wpT('title').replace('🗓 ','')}</title><style>
     *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:12px;margin:0;padding:10mm}
     h1{font-size:18px;margin:0 0 4px}@page{size:A4 landscape;margin:8mm}@media print{body{padding:0}}</style></head><body>
-    <h1>🗓 תוכנית עבודה${co.name?' — '+esc(co.name):''}</h1><div style="color:#555;margin-bottom:6px">${new Date().toLocaleDateString('he-IL')}</div>
+    <h1>${_wpT('title')}${co.name?' — '+esc(co.name):''}</h1><div style="color:#555;margin-bottom:6px">${new Date().toLocaleDateString('he-IL')}</div>
     ${_wpHtml(true)}</body></html>`);
 }

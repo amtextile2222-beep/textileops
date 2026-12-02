@@ -571,10 +571,10 @@ async function buildPipelineReport(){
   const _td=todayStr(),_dd=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5),_dm=d=>d.slice(8,10)+'/'+d.slice(5,7);
   const _late=(r,L)=>L.id!=='shipped'&&r.p.dueDate&&r.p.dueDate<_td;
   const dueBadge=(r,L)=>{const d=r.p.dueDate;if(!d)return '';
-    if(L.id==='shipped'){if(!r.ship)return '';const n=_dd(r.ship,d);return n>0?`<span class="badge red" style="font-size:9px" title="אספקה ${_dm(d)}">⏰ יצא באיחור ${n} ימים</span>`:`<span class="badge green" style="font-size:9px" title="אספקה ${_dm(d)}">✓ בזמן</span>`;}
+    if(L.id==='shipped'){if(!r.ship)return '';const n=_dd(r.ship,d);return n>0?`<span class="badge red" style="font-size:9px" title="${_wpT('bDue')} ${_dm(d)}">${_wpT('bShipLate')(n)}</span>`:`<span class="badge green" style="font-size:9px" title="${_wpT('bDue')} ${_dm(d)}">${_wpT('bOk')}</span>`;}
     const n=_dd(d,_td);
-    return n<0?`<span class="badge red" style="font-size:9px" title="תאריך אספקה ${_dm(d)}">⏰ באיחור ${-n} ימים</span>`
-      :`<span class="badge ${n<=3?'amber':'gray'}" style="font-size:9px">📅 אספקה ${_dm(d)}${n===0?' — היום':n<=3?' — עוד '+n+' ימים':''}</span>`;};
+    return n<0?`<span class="badge red" style="font-size:9px" title="${_wpT('bDue')} ${_dm(d)}">${_wpT('bLate')(-n)}</span>`
+      :`<span class="badge ${n<=3?'amber':'gray'}" style="font-size:9px">${_wpT('bDue')} ${_dm(d)}${n===0?_wpT('bToday'):n<=3?_wpT('bIn')(n):''}</span>`;};
   const B=(v,c)=>`<span class="badge ${c}">${v}</span>`;
   const prog=(f,lbl)=>!f?'':`<span class="badge ${f.full===f.of?'green':'gray'}" style="font-size:9px" title="${esc(lbl+': '+f.full+' מתוך '+f.of+' שלבים הגיעו לכמות המלאה'+(f.low&&f.low.length?'\nחסר: '+f.low.join(' · '):''))}">${lbl} ${f.full}/${f.of}</span>`;
 
@@ -639,7 +639,7 @@ async function buildPipelineReport(){
     return `<div style="flex:0 0 auto;width:${list.length?190:110}px;background:var(--bg2);border-radius:10px;padding:8px">
       <div style="font-size:12px;font-weight:700;margin-bottom:2px">${L.label}</div>
       ${L.id==='ready_ship'&&isMgr&&list.some(r=>_selOk.has(String(r.p.id)))?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px"><button class="btn" style="font-size:10px;padding:2px 6px" onclick="pipeSelAll()">☑ בחר הכל</button><button class="btn primary" id="pipe-sel-btn" style="font-size:10px;padding:2px 6px" onclick="pipeDepartMany()"></button></div>`:''}
-      <div style="font-size:10px;color:var(--txt3);margin-bottom:6px">${list.length} הזמנות${lateN?` · <b style="color:var(--red-txt)">⏰ ${lateN} באיחור</b>`:''} · ${units} יח'${estU?` <span style="color:var(--amber-txt,#b45309)" title="כמות משוערת של הזמנות שעוד לא נספרו/נגזרו">+ ~${estU} משוער</span>`:''}<br>${esc(L.hint)}</div>
+      <div style="font-size:10px;color:var(--txt3);margin-bottom:6px">${list.length} הזמנות${lateN?` · <b style="color:var(--red-txt)">${_wpT('colLate')(lateN)}</b>`:''} · ${units} יח'${estU?` <span style="color:var(--amber-txt,#b45309)" title="כמות משוערת של הזמנות שעוד לא נספרו/נגזרו">+ ~${estU} משוער</span>`:''}<br>${esc(L.hint)}</div>
       ${cards}
     </div>`;
   }).join('');
@@ -652,7 +652,7 @@ async function buildPipelineReport(){
     <input type="date" id="pipe-ship-to" value="${esc(sTo)}" style="font-size:11px;width:auto" onchange="pipeShipRange('to',this.value)"/>
     <button class="btn" style="font-size:11px;padding:2px 8px" onclick="pipeShipAll()">הצג הכל</button>
     ${hidden?`<span style="color:var(--txt3)">(${hidden} הזמנות מחוץ לטווח)</span>`:''}
-    ${_attAll()?'<button class="btn primary" style="font-size:11px;padding:2px 8px;margin-inline-start:auto" onclick="openWorkPlan()" title="זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה">🗓 תוכנית עבודה</button>':''}
+    ${_attAll()?'<button class="btn primary" style="font-size:11px;padding:2px 8px;margin-inline-start:auto" onclick="openWorkPlan()" title="'+esc(_wpT('btn_t'))+'">'+_wpT('btn')+'</button>':''}
   </div>
   <div id="pipe-cols" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;align-items:flex-start">${cols}</div>
   <div style="font-size:11px;color:var(--txt3);margin-top:8px;line-height:1.6">
