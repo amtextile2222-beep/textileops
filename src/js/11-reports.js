@@ -543,6 +543,19 @@ function buildExpectedByProduct(fl){
 let _pipeRows=null;
 let _pipeShip={from:null,to:''};   // from===null ⇒ טרם אותחל, נקבע ל-30 יום אחורה
 function pipeShipRange(k,v){_pipeShip[k]=v;buildPipelineReport();}
+// החישוב בלבד (בלי ציור) — משותף ללוח ול-🗓 תוכנית עבודה (32), שיש לה גם דף משלה בלי דף הדוחות
+async function _pipeCompute(){
+  const prods=S.products||[];
+  const hist=await loadHistRange('','');
+  // שיוך כל משימה להזמנה שלה — אותה נקודת אמת כמו דוח הכמות ודוח הרווח
+  const byOrder={},oldCache={};
+  for(const t of [...hist,...(S.activeTasks||[])]){
+    const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,oldCache);
+    (byOrder[k]||(byOrder[k]=[])).push(t);
+  }
+  return _pipeRows=prods.map(p=>({p,st:pipeStateOf(p,byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[]),
+                            entry:pipeEntryDate(p),ship:pipeShipDate(p)}));
+}
 async function buildPipelineReport(){
   const el=document.getElementById('rp-pipe-body');if(!el)return;
   const prods=S.products||[];
@@ -550,17 +563,8 @@ async function buildPipelineReport(){
   // 🔄 (01/12/2026) ברענון (אחרי סימון) הלוח הקיים נשאר — "טוען…" כיווץ את הדף והקפיץ את הגלילה
   const _hadBoard=!!document.getElementById('pipe-cols'),_sx=document.getElementById('pipe-cols')?.scrollLeft||0;
   if(!_hadBoard)el.innerHTML='<div style="color:var(--txt3);font-size:12px;padding:.5rem 0">⏳ טוען…</div>';
-  const hist=await loadHistRange('','');
+  const rows=await _pipeCompute();
   if(!document.getElementById('page-reports')?.classList.contains('active'))return; // המשתמש עזב בזמן הטעינה
-  // שיוך כל משימה להזמנה שלה — אותה נקודת אמת כמו דוח הכמות ודוח הרווח
-  const byOrder={},oldCache={};
-  for(const t of [...hist,...(S.activeTasks||[])]){
-    const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,oldCache);
-    (byOrder[k]||(byOrder[k]=[])).push(t);
-  }
-  const rows=prods.map(p=>({p,st:pipeStateOf(p,byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[]),
-                            entry:pipeEntryDate(p),ship:pipeShipDate(p)}));
-  _pipeRows=rows;
   // "יצא ללקוח" — 30 יום אחורה כברירת מחדל, עם בוררי תאריך משלו.
   // ⚠️ הטווח נשמר ב-`_pipeShip` ולא נקרא מה-DOM: בקריאה הראשונה שדות התאריך עדיין לא
   // קיימים (הם נוצרים ב-innerHTML בסוף הפונקציה), ולכן ברירת המחדל נבלעה והוצגו כל 53.

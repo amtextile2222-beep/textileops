@@ -384,6 +384,7 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
       <button class="nb hidden" onclick="goPage('products')" id="nb-products">👗 <span data-i18n="nav_products">מוצרים</span></button>
       <button class="nb hidden" onclick="goPage('barcodes')" id="nb-barcodes">🏷️ <span data-i18n="nav_barcodes">ברקודים</span></button>
       <button class="nb hidden" onclick="goPage('dnotes')" id="nb-dnotes">📄 <span data-i18n="nav_dnotes">תעודות משלוח</span></button>
+      <button class="nb hidden" onclick="goPage('workplan')" id="nb-workplan">🗓 <span data-i18n="nav_workplan">תוכנית עבודה</span></button>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <div class="lang-switcher">
@@ -956,6 +957,11 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
       </div>
       <div id="tab-sessions"></div>
     </div>
+  </div>
+
+  <!-- 🗓 WORK PLAN PAGE (02/12/2026) -->
+  <div class="page" id="page-workplan">
+    <div class="card"><div id="wp-page"></div></div>
   </div>
 
   <!-- ATTENDANCE REPORT PAGE -->
@@ -2038,6 +2044,7 @@ const LANGS={
     nav_products:'מוצרים',
     nav_barcodes:'ברקודים',
     nav_dnotes:'תעודות משלוח',
+    nav_workplan:'תוכנית עבודה',
     nav_setup:'Firebase',
     dash_realtime:'בזמן אמת',
     dash_tasks_sub:'משימות',
@@ -2337,6 +2344,7 @@ const LANGS={
     nav_products:'المنتجات',
     nav_barcodes:'الباركودات',
     nav_dnotes:'سندات التسليم',
+    nav_workplan:'خطة العمل',
     nav_setup:'Firebase',
     dash_realtime:'الوقت الفعلي',
     dash_tasks_sub:'مهام',
@@ -2823,6 +2831,7 @@ const SUPERVISOR_EXTRA_PAGES=[
   {id:'attrep',label:'דוח נוכחות'},
   {id:'products',label:'מוצרים'},
   {id:'barcodes',label:'מחולל ברקודים'},
+  {id:'workplan',label:'🗓 תוכנית עבודה'}, // 02/12/2026 — לאחראים בלי גישה לדוחות
 ];
 // 🔓 עמודים שנפתחים **רק בסימון מפורש** של המנהל ואף פעם לא בברירת מחדל.
 // עובד ותיק שנשמר בלי שדה permissions נופל לרשימת העמודים המלאה של התפקיד שלו,
@@ -6840,7 +6849,7 @@ function doLogout(noWipe){
   document.getElementById('vc-fab')?.style.setProperty('display','none');
   if(typeof _kioskOpen!=='undefined'&&_kioskOpen)closeKiosk();
   document.getElementById('nb-kiosk')?.classList.add('hidden');
-  [...ALL_WORKER_PAGE_IDS,'admin','mgrtasks','attrep','setup','costs'].forEach(p=>document.getElementById('nb-'+p)?.classList.add('hidden'));
+  [...ALL_WORKER_PAGE_IDS,'admin','mgrtasks','attrep','setup','costs','workplan'].forEach(p=>document.getElementById('nb-'+p)?.classList.add('hidden'));
   document.getElementById('login-screen').classList.remove('hidden');
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('l-user').value='';
@@ -6885,6 +6894,7 @@ function goPage(p){
     renderStationsAdmin();
   }
   if(p==='attrep')initAttRep();
+  if(p==='workplan')renderWorkPlanPage();
   if(p==='costs')initCostsPage();
   if(p==='products')renderProducts();
   if(p==='dnotes')renderDNotes();
@@ -9816,6 +9826,19 @@ function buildExpectedByProduct(fl){
 let _pipeRows=null;
 let _pipeShip={from:null,to:''};   // from===null ⇒ טרם אותחל, נקבע ל-30 יום אחורה
 function pipeShipRange(k,v){_pipeShip[k]=v;buildPipelineReport();}
+// החישוב בלבד (בלי ציור) — משותף ללוח ול-🗓 תוכנית עבודה (32), שיש לה גם דף משלה בלי דף הדוחות
+async function _pipeCompute(){
+  const prods=S.products||[];
+  const hist=await loadHistRange('','');
+  // שיוך כל משימה להזמנה שלה — אותה נקודת אמת כמו דוח הכמות ודוח הרווח
+  const byOrder={},oldCache={};
+  for(const t of [...hist,...(S.activeTasks||[])]){
+    const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,oldCache);
+    (byOrder[k]||(byOrder[k]=[])).push(t);
+  }
+  return _pipeRows=prods.map(p=>({p,st:pipeStateOf(p,byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[]),
+                            entry:pipeEntryDate(p),ship:pipeShipDate(p)}));
+}
 async function buildPipelineReport(){
   const el=document.getElementById('rp-pipe-body');if(!el)return;
   const prods=S.products||[];
@@ -9823,17 +9846,8 @@ async function buildPipelineReport(){
   // 🔄 (01/12/2026) ברענון (אחרי סימון) הלוח הקיים נשאר — "טוען…" כיווץ את הדף והקפיץ את הגלילה
   const _hadBoard=!!document.getElementById('pipe-cols'),_sx=document.getElementById('pipe-cols')?.scrollLeft||0;
   if(!_hadBoard)el.innerHTML='<div style="color:var(--txt3);font-size:12px;padding:.5rem 0">⏳ טוען…</div>';
-  const hist=await loadHistRange('','');
+  const rows=await _pipeCompute();
   if(!document.getElementById('page-reports')?.classList.contains('active'))return; // המשתמש עזב בזמן הטעינה
-  // שיוך כל משימה להזמנה שלה — אותה נקודת אמת כמו דוח הכמות ודוח הרווח
-  const byOrder={},oldCache={};
-  for(const t of [...hist,...(S.activeTasks||[])]){
-    const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,oldCache);
-    (byOrder[k]||(byOrder[k]=[])).push(t);
-  }
-  const rows=prods.map(p=>({p,st:pipeStateOf(p,byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[]),
-                            entry:pipeEntryDate(p),ship:pipeShipDate(p)}));
-  _pipeRows=rows;
   // "יצא ללקוח" — 30 יום אחורה כברירת מחדל, עם בוררי תאריך משלו.
   // ⚠️ הטווח נשמר ב-`_pipeShip` ולא נקרא מה-DOM: בקריאה הראשונה שדות התאריך עדיין לא
   // קיימים (הם נוצרים ב-innerHTML בסוף הפונקציה), ולכן ברירת המחדל נבלעה והוצגו כל 53.
@@ -24209,15 +24223,27 @@ function _wpOrders(){
 }
 function openWorkPlan(){
   if(!_attAll()){showToast(_wpT('onlyMgr'),'var(--red-txt)');return;}
-  if(!_pipeRows){showToast(_wpT('loading'),'var(--txt3)');return;}
   document.getElementById('wp-wrap')?.remove();
   const wrap=document.createElement('div');wrap.id='wp-wrap';
   wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:9999;padding:16px;overflow-y:auto';
   wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
   document.body.appendChild(wrap);
-  renderWorkPlan();
-  // 🔄 הלוח נבנה בכניסה לדוחות ולא מתעדכן לבד ⇒ בכל פתיחה בונים אותו מחדש (משימות שנסגרו מאז) ומרעננים את החלון
-  Promise.resolve(buildPipelineReport()).then(()=>renderWorkPlan()).catch(()=>{});
+  if(_pipeRows)renderWorkPlan();else wrap.innerHTML=`<div style="background:var(--card);color:var(--txt);border-radius:12px;padding:14px">${_wpT('loading')}</div>`;
+  // 🔄 הלוח לא מתעדכן לבד ⇒ בכל פתיחה מחשבים מחדש (משימות שנסגרו מאז) ומרעננים את החלון
+  _pipeCompute().then(()=>renderWorkPlan()).catch(()=>{});
+}
+// 🗓 דף משלו (לשונית "תוכנית עבודה" — הרשאה workplan, 02/12/2026): לאחראים שאין להם דף הדוחות, גם בטלפון
+async function renderWorkPlanPage(){
+  const el=document.getElementById('wp-page');if(!el)return;
+  if(!_attAll()){el.innerHTML=`<div style="color:var(--red-txt)">${_wpT('onlyMgr')}</div>`;return;}
+  const head=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <b style="font-size:15px;flex:1">${_wpT('title')}</b>
+      <button class="btn" style="font-size:12px" onclick="renderWorkPlanPage()">🔄</button>
+      <button class="btn" style="font-size:12px" onclick="printWorkPlan()">${_wpT('print')}</button></div>`;
+  el.innerHTML=head+`<div style="color:var(--txt3);font-size:13px">${_wpT('loading')}</div>`;
+  try{await _pipeCompute();}catch(e){el.innerHTML=head+`<div style="color:var(--red-txt)">⚠ ${esc(e?.message||e)}</div>`;return;}
+  if(!document.getElementById('page-workplan')?.classList.contains('active'))return;
+  el.innerHTML=head+`<div style="overflow-x:auto">${_wpHtml(false)}</div>`;
 }
 function _wpHtml(forPrint){
   const{cap,days,wd}=_wpCapacity(),list=_wpOrders(),today=todayStr();

@@ -88,15 +88,27 @@ function _wpOrders(){
 }
 function openWorkPlan(){
   if(!_attAll()){showToast(_wpT('onlyMgr'),'var(--red-txt)');return;}
-  if(!_pipeRows){showToast(_wpT('loading'),'var(--txt3)');return;}
   document.getElementById('wp-wrap')?.remove();
   const wrap=document.createElement('div');wrap.id='wp-wrap';
   wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:9999;padding:16px;overflow-y:auto';
   wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
   document.body.appendChild(wrap);
-  renderWorkPlan();
-  // 🔄 הלוח נבנה בכניסה לדוחות ולא מתעדכן לבד ⇒ בכל פתיחה בונים אותו מחדש (משימות שנסגרו מאז) ומרעננים את החלון
-  Promise.resolve(buildPipelineReport()).then(()=>renderWorkPlan()).catch(()=>{});
+  if(_pipeRows)renderWorkPlan();else wrap.innerHTML=`<div style="background:var(--card);color:var(--txt);border-radius:12px;padding:14px">${_wpT('loading')}</div>`;
+  // 🔄 הלוח לא מתעדכן לבד ⇒ בכל פתיחה מחשבים מחדש (משימות שנסגרו מאז) ומרעננים את החלון
+  _pipeCompute().then(()=>renderWorkPlan()).catch(()=>{});
+}
+// 🗓 דף משלו (לשונית "תוכנית עבודה" — הרשאה workplan, 02/12/2026): לאחראים שאין להם דף הדוחות, גם בטלפון
+async function renderWorkPlanPage(){
+  const el=document.getElementById('wp-page');if(!el)return;
+  if(!_attAll()){el.innerHTML=`<div style="color:var(--red-txt)">${_wpT('onlyMgr')}</div>`;return;}
+  const head=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <b style="font-size:15px;flex:1">${_wpT('title')}</b>
+      <button class="btn" style="font-size:12px" onclick="renderWorkPlanPage()">🔄</button>
+      <button class="btn" style="font-size:12px" onclick="printWorkPlan()">${_wpT('print')}</button></div>`;
+  el.innerHTML=head+`<div style="color:var(--txt3);font-size:13px">${_wpT('loading')}</div>`;
+  try{await _pipeCompute();}catch(e){el.innerHTML=head+`<div style="color:var(--red-txt)">⚠ ${esc(e?.message||e)}</div>`;return;}
+  if(!document.getElementById('page-workplan')?.classList.contains('active'))return;
+  el.innerHTML=head+`<div style="overflow-x:auto">${_wpHtml(false)}</div>`;
 }
 function _wpHtml(forPrint){
   const{cap,days,wd}=_wpCapacity(),list=_wpOrders(),today=todayStr();

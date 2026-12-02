@@ -560,7 +560,7 @@ function doLogout(noWipe){
   document.getElementById('vc-fab')?.style.setProperty('display','none');
   if(typeof _kioskOpen!=='undefined'&&_kioskOpen)closeKiosk();
   document.getElementById('nb-kiosk')?.classList.add('hidden');
-  [...ALL_WORKER_PAGE_IDS,'admin','mgrtasks','attrep','setup','costs'].forEach(p=>document.getElementById('nb-'+p)?.classList.add('hidden'));
+  [...ALL_WORKER_PAGE_IDS,'admin','mgrtasks','attrep','setup','costs','workplan'].forEach(p=>document.getElementById('nb-'+p)?.classList.add('hidden'));
   document.getElementById('login-screen').classList.remove('hidden');
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('l-user').value='';

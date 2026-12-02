@@ -28,6 +28,7 @@ function goPage(p){
     renderStationsAdmin();
   }
   if(p==='attrep')initAttRep();
+  if(p==='workplan')renderWorkPlanPage();
   if(p==='costs')initCostsPage();
   if(p==='products')renderProducts();
   if(p==='dnotes')renderDNotes();
