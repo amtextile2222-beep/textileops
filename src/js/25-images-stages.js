@@ -320,6 +320,7 @@ async function saveProduct(){
   const cutProfitPct=(_cpv!=null&&_cpv!==''&&isFinite(+_cpv))?Math.max(0,Math.min(99,+_cpv)):null;
   const isSample=!!document.getElementById('pm-sample')?.checked;
   const estQty=Math.max(0,parseInt(document.getElementById('pm-estqty')?.value)||0); // 📏 לצפי בלבד (estQtyOf)
+  const dueDate=(document.getElementById('pm-due')?.value||'').slice(0,10); // 📅 תאריך אספקה שהלקוח ביקש (02/12/2026)
   const cons=pmConsCollect(); // 🧵 צריכה ליחידה — מלאי תפירה/גזירה (pstkCalc)
   if(_editProdId){
     const p=S.products.find(x=>x.id===_editProdId);
@@ -342,7 +343,7 @@ async function saveProduct(){
         const{orderNo}=await newProdOrderFields(cust,prod);
         if(orderNo!==_oNo){p.orderNo=orderNo;showToast('🔢 מספר ההזמנה עודכן ל-#'+String(orderNo).padStart(3,'0')+' — אם כבר הודפסו ברקודים, יש להדפיס מחדש','var(--amber-txt)',8000);}
       }
-      Object.assign(p,{prod,cust,name,images:_prodImgs,imgCount:_prodImgs.length,docs:_prodDocs,quantities,stageLog,stageSkipped,workSteps,unitPrice,targetProfitPct,directMaterialsCost,cutPrice,cutProfitPct,extraMatPrice,quoteMinRate,isSample,estQty,cons,szLetters,stepMap:_smClean(workSteps.map(s=>stepName(s)))});
+      Object.assign(p,{prod,cust,name,images:_prodImgs,imgCount:_prodImgs.length,docs:_prodDocs,quantities,stageLog,stageSkipped,workSteps,unitPrice,targetProfitPct,directMaterialsCost,cutPrice,cutProfitPct,extraMatPrice,quoteMinRate,isSample,estQty,dueDate,cons,szLetters,stepMap:_smClean(workSteps.map(s=>stepName(s)))});
     }
   }else{
     const id='p'+Date.now();
@@ -353,7 +354,7 @@ async function saveProduct(){
       stageLog.sort((a,b)=>PROD_STAGES.findIndex(x=>x.id===a.id)-PROD_STAGES.findIndex(x=>x.id===b.id));
     }
     const _ordF=await newProdOrderFields(cust,prod);
-    S.products.push({id,createdAt:Date.now(),..._ordF,prod,cust,name,images:_prodImgs,imgCount:_prodImgs.length,docs:_prodDocs,quantities,stageLog,stageSkipped,workSteps,unitPrice,targetProfitPct,directMaterialsCost,cutPrice,cutProfitPct,extraMatPrice,quoteMinRate,isSample,estQty,cons,szLetters,stepMap:_smClean(workSteps.map(s=>stepName(s)))});
+    S.products.push({id,createdAt:Date.now(),..._ordF,prod,cust,name,images:_prodImgs,imgCount:_prodImgs.length,docs:_prodDocs,quantities,stageLog,stageSkipped,workSteps,unitPrice,targetProfitPct,directMaterialsCost,cutPrice,cutProfitPct,extraMatPrice,quoteMinRate,isSample,estQty,dueDate,cons,szLetters,stepMap:_smClean(workSteps.map(s=>stepName(s)))});
   }
   saveLS();
   if(S.fbConnected){

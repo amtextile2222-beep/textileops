@@ -247,6 +247,11 @@ function openProductModal(id){
       <input id="pm-estqty" type="number" min="0" step="1" value="${p?.estQty||''}" placeholder="למשל 200" oninput="renderProductPricing()" style="width:90px;font-size:13px;padding:4px 8px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)"/>
       <span style="font-size:11px;color:var(--txt3)">עד הספירה/גזירה — לצפי זמן בלבד (ספירה, גזירה, זמן לפי מחלקה). הכמות בטבלה גוברת ברגע שמוזנת</span>
     </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <label for="pm-due" style="font-size:12px;font-weight:600">📅 תאריך אספקה</label>
+      <input id="pm-due" type="date" value="${esc(p?.dueDate||'')}" style="font-size:13px;padding:4px 8px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)"/>
+      <span style="font-size:11px;color:var(--txt3)">מה שהלקוח ביקש — בלוח מצב הזמנות: מיון לפי הדחיפות וסימון ⏰ באיחור</span>
+    </div>
     <div style="margin-top:10px;padding:8px;border-radius:8px;border:1px solid var(--brd)">
       <div style="font-size:12px;font-weight:700">🧵 צריכת חומרים ליחידה <span style="font-weight:400;color:var(--txt3)">— יורד מהמלאי בכל תעודת משלוח × היחידות שיצאו</span></div>
       <div id="pm-cons">${pmConsHtml(p?.cust||'',p?.cons)}</div>

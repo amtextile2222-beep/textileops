@@ -567,6 +567,14 @@ async function buildPipelineReport(){
   if(_pipeShip.from===null)_pipeShip.from=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
   const sFrom=_pipeShip.from||'',sTo=_pipeShip.to||'';
   const isMgr=S.user?.role==='manager';
+  // 📅 (02/12/2026, בקשת המשתמש) תאריך אספקה — products.dueDate. dd = ימים עד האספקה (שלילי = באיחור)
+  const _td=todayStr(),_dd=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5),_dm=d=>d.slice(8,10)+'/'+d.slice(5,7);
+  const _late=(r,L)=>L.id!=='shipped'&&r.p.dueDate&&r.p.dueDate<_td;
+  const dueBadge=(r,L)=>{const d=r.p.dueDate;if(!d)return '';
+    if(L.id==='shipped'){if(!r.ship)return '';const n=_dd(r.ship,d);return n>0?`<span class="badge red" style="font-size:9px" title="אספקה ${_dm(d)}">⏰ יצא באיחור ${n} ימים</span>`:`<span class="badge green" style="font-size:9px" title="אספקה ${_dm(d)}">✓ בזמן</span>`;}
+    const n=_dd(d,_td);
+    return n<0?`<span class="badge red" style="font-size:9px" title="תאריך אספקה ${_dm(d)}">⏰ באיחור ${-n} ימים</span>`
+      :`<span class="badge ${n<=3?'amber':'gray'}" style="font-size:9px">📅 אספקה ${_dm(d)}${n===0?' — היום':n<=3?' — עוד '+n+' ימים':''}</span>`;};
   const B=(v,c)=>`<span class="badge ${c}">${v}</span>`;
   const prog=(f,lbl)=>!f?'':`<span class="badge ${f.full===f.of?'green':'gray'}" style="font-size:9px" title="${esc(lbl+': '+f.full+' מתוך '+f.of+' שלבים הגיעו לכמות המלאה'+(f.low&&f.low.length?'\nחסר: '+f.low.join(' · '):''))}">${lbl} ${f.full}/${f.of}</span>`;
 
@@ -581,9 +589,10 @@ async function buildPipelineReport(){
       list=list.filter(r=>(!sFrom||(r.ship&&r.ship>=sFrom))&&(!sTo||(r.ship&&r.ship<=sTo)));
       hidden=before-list.length;
     }
-    // סדר הכניסה למפעל — הוותיק ראשון. "יצא ללקוח" ממוין לפי תאריך היציאה, החדש ראשון.
+    // 📅 לפי תאריך האספקה — הדחוף ראשון; בלי תאריך — אחריהם, לפי הכניסה למפעל. "יצא ללקוח" — לפי היציאה, החדש ראשון.
     list.sort((a,b)=>L.id==='shipped'?String(b.ship).localeCompare(String(a.ship))
-                                     :String(a.entry||'9999').localeCompare(String(b.entry||'9999')));
+                                     :String(a.p.dueDate||'9999').localeCompare(String(b.p.dueDate||'9999'))||String(a.entry||'9999').localeCompare(String(b.entry||'9999')));
+    const lateN=list.filter(r=>_late(r,L)).length;
     const units=list.reduce((s,r)=>s+uOf(r),0);
     const estU=list.reduce((s,r)=>s+(r.st.qty?0:estQtyOf(r.p)),0); // 📏 הזמנות בלי כמות — המשוערת, בנפרד
     const cards=list.map(r=>{
@@ -593,7 +602,7 @@ async function buildPipelineReport(){
       const shipHere=L.id==='ready_ship'&&st.shipped&&(!sp||st.outPend>0);
       const nxt=PIPE_LISTS[li+1];
       if(shipHere&&isMgr)_selOk.add(String(p.id));
-      return `<div style="border:1px solid var(--b);border-radius:8px;padding:6px 8px;margin-bottom:6px;background:var(--bg)">
+      return `<div style="border:1px solid ${_late(r,L)?'var(--red-txt)':'var(--b)'};border-radius:8px;padding:6px 8px;margin-bottom:6px;background:var(--bg)">
         <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
           <span class="bc-seg bc-c">${p.cust}</span><span class="bc-seg bc-p">${p.prod}</span>
           ${(parseInt(p.orderNo,10)||0)?`<span class="bc-seg" style="background:var(--green-bg,#dcfce7);color:var(--green-txt,#16a34a);font-weight:700">#${String(p.orderNo).padStart(3,'0')}</span>`:''}
@@ -602,6 +611,7 @@ async function buildPipelineReport(){
         <div style="font-size:12px;color:var(--txt2);margin:2px 0">${esc(p.name||'—')}</div>
         <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:10px;color:var(--txt3)">
           <span>${L.id==='shipped'?('יצא '+(r.ship||'—')):('נכנס '+(r.entry||'—'))}</span>
+          ${dueBadge(r,L)}
           <span>·</span><span>${st.qty?st.qty+" יח'":estQtyOf(p)?`<span style="color:var(--amber-txt,#b45309)" title="כמות משוערת — עד הספירה/גזירה">~${estQtyOf(p)} יח' משוער</span>`:'<span style="color:var(--red-txt)">אין כמות</span>'}</span>
           ${sp?`<span class="badge amber" style="font-size:9px" title="${esc('ההזמנה מחולקת: '+PIPE_LISTS.filter(x=>st.split[x.id]>0).map(x=>pipeShortLabel(x)+' '+st.split[x.id]).join(' · '))}">✂️ ${st.split[L.id]} מתוך ${st.qty}</span>`:''}
           ${prog(st.sew,'תפירה')}${prog(st.pack,'אריזה')}
@@ -629,7 +639,7 @@ async function buildPipelineReport(){
     return `<div style="flex:0 0 auto;width:${list.length?190:110}px;background:var(--bg2);border-radius:10px;padding:8px">
       <div style="font-size:12px;font-weight:700;margin-bottom:2px">${L.label}</div>
       ${L.id==='ready_ship'&&isMgr&&list.some(r=>_selOk.has(String(r.p.id)))?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px"><button class="btn" style="font-size:10px;padding:2px 6px" onclick="pipeSelAll()">☑ בחר הכל</button><button class="btn primary" id="pipe-sel-btn" style="font-size:10px;padding:2px 6px" onclick="pipeDepartMany()"></button></div>`:''}
-      <div style="font-size:10px;color:var(--txt3);margin-bottom:6px">${list.length} הזמנות · ${units} יח'${estU?` <span style="color:var(--amber-txt,#b45309)" title="כמות משוערת של הזמנות שעוד לא נספרו/נגזרו">+ ~${estU} משוער</span>`:''}<br>${esc(L.hint)}</div>
+      <div style="font-size:10px;color:var(--txt3);margin-bottom:6px">${list.length} הזמנות${lateN?` · <b style="color:var(--red-txt)">⏰ ${lateN} באיחור</b>`:''} · ${units} יח'${estU?` <span style="color:var(--amber-txt,#b45309)" title="כמות משוערת של הזמנות שעוד לא נספרו/נגזרו">+ ~${estU} משוער</span>`:''}<br>${esc(L.hint)}</div>
       ${cards}
     </div>`;
   }).join('');
