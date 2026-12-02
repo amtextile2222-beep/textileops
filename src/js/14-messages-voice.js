@@ -578,6 +578,9 @@ async function transferTask(taskId){
     // הקודם על המשימה, והלוח מראה אותה יושבת במקום הלא נכון
     const newTask={...t,id:String(Date.now())+Math.random().toString(36).slice(2,6),workerId:newWorker.id,workerName:newWorker.name,scannedBy:S.user?.id||'',scannedByName:S.user?.name||'',dept:effDept(newWorker),station:curStation(newWorker)?.name||'',qty:partQty,startTime:srvNow(),elapsed:0,accumulatedSec:0,splitId};
     delete newTask.batchId;
+    // ⏸ (02/12/2026) פיצול ממשימה מושהית — ה-spread העתיק paused/pausedAt, והחלק החדש הגיע לעובדת
+    // כבר מושהה (ايمان: 20 יח' מהדיל, מושהית "01/12" אף שנפתחה היום). החלק החדש תמיד רץ
+    newTask.paused=false;newTask.pausedAt=null;delete newTask.origStart;
     // לעובד היעד כבר יש משימה חיה על אותו ברקוד+שלב ⇒ הפיצול ייצור כפילות
     if(!(await claimTaskGuard(newTask)).ok){showToast((tt||t.prod)+' — '+(T.scan_dup_active||'פעיל כעת'),'var(--red-txt)');return;}
     const expN=await fetchExpected(t.cust,t.prod,newWorker.id,partQty);
