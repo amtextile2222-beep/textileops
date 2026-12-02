@@ -95,6 +95,8 @@ function openWorkPlan(){
   wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
   document.body.appendChild(wrap);
   renderWorkPlan();
+  // 🔄 הלוח נבנה בכניסה לדוחות ולא מתעדכן לבד ⇒ בכל פתיחה בונים אותו מחדש (משימות שנסגרו מאז) ומרעננים את החלון
+  Promise.resolve(buildPipelineReport()).then(()=>renderWorkPlan()).catch(()=>{});
 }
 function _wpHtml(forPrint){
   const{cap,days,wd}=_wpCapacity(),list=_wpOrders(),today=todayStr();
