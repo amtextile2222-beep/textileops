@@ -1668,8 +1668,10 @@ function renderCostTab(){
       const dailyRate=wRate(r.id,to);
       const hours=r.netMs/3600000;
       const salary=Math.round(r.pay||0);
-      return{...r,key:r.id,dailyRate,hours,salary};
-    }).sort((a,b)=>b.salary-a.salary);
+      const dept=S.workers.find(x=>x.id===r.id)?.dept||'';
+      return{...r,key:r.id,dailyRate,hours,salary,dept};
+    // 🔤 (02/12/2026, בקשת המשתמש) סדר קבוע בין חודשים: מחלקה ← שם (קודם לפי שכר — השתנה כל חודש)
+    }).sort((a,b)=>(!a.dept-!b.dept)||String(a.dept).localeCompare(String(b.dept),'he')||String(a.name).localeCompare(String(b.name),'he'));
     // 💵 מפרעות + שורות ידניות — נשמרים לפי חודש ה-"מ-" (adminSettings/payroll_YYYY-MM, מנהל בלבד)
     const pm=_payKey(from),pd=_payData[pm];
     if(pm&&!pd){el.innerHTML='<div style="color:var(--txt3);font-size:13px;padding:12px">⏳ טוען מפרעות…</div>';_payLoad(pm).then(()=>{if(S.costTab==='payroll')renderCostTab();});return;}
