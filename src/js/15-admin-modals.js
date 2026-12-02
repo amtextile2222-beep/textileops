@@ -691,6 +691,9 @@ async function confirmModal(){
     // מוחק שדה בשרת (אותו שיקול כמו origStart למטה). `+null>0` שקר ⇒ אין תג ואין התראת חריגה.
     const _expVal=document.getElementById('mf-t-exp')?.value;
     if(_expVal!==undefined)t.expectedMin=(parseFloat(_expVal)>0)?parseFloat(_expVal):null;
+    // ⏸ השהיה לפני ההתחלה = לא אמיתית (פיצול ממשימה מושהית העתיק אותה — 02/12/2026, ايمان 06:35 "מושהית 01/12").
+    // בלי זה סיום ידני נשמר 0 דק' (taskFinalDur של מושהית = הנצבר, 0)
+    if(t.paused&&t.pausedAt&&new Date(t.pausedAt)<new Date(t.startTime)){t.paused=false;t.pausedAt=null;}
     const _stEl=document.getElementById('mf-t-start'),stVal=_stEl?.value;
     // 🛑 התחלה ידנית = **כל** העבודה מתחילה שם ⇒ הזמן שנצבר (accumulatedSec) מתאפס. קודם הוא
     // נשאר ונוסף על החלון החדש = ספירה כפולה (21/11/2026: رهام M — 46 דק' פעמיים, 0:47⇒2:10).
