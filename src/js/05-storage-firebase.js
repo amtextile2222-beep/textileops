@@ -219,6 +219,27 @@ window.addEventListener('pagehide',()=>{if(_dbPersist&&db)_fsHidAt=Date.now();})
 window.addEventListener('pageshow',()=>{if(_fsHidAt)_fsDead();});
 // הדף ממשיך לרוץ אחרי pagehide (הורדה) ⇒ אין pageshow; גלוי 3 שנ' אחרי pagehide = לא נסגר
 setInterval(()=>{if(_fsHidAt&&!document.hidden&&Date.now()-_fsHidAt>3000)_fsDead();},1000);
+// 🩺 כתיבות תקועות בלי pagehide (02/12/2026): אנדרואיד במפעל — "tabSessions · 134ש', workers · 121ש'", WiFi תקין,
+// בלי 🟠. הערוץ ל-Firestore נתקע ולא מתאושש לבד. שלב 1: disableNetwork+enableNetwork (פותח ערוץ חדש, התור נשמר).
+// שלב 2 (עדיין תקוע 60 שנ' אחרי, והשרת עונה ל-fetch רגיל ⇒ הבעיה ב-SDK ולא ברשת): רענון — רק עם מטמון מקומי,
+// שבו הכתיבות שמורות בתור ב-IndexedDB ונשלחות אחרי הטעינה. בלי מטמון (txops_nocache) — רענון היה מוחק אותן ⇒ רק שלב 1.
+let _fsKickAt=0,_fsKickBusy=false;
+setInterval(async()=>{
+  if(_fsKickBusy||_fsDeadOn||!db||!_pwSet.size||document.hidden||navigator.onLine===false)return;
+  const old=Math.min(...[..._pwSet].map(t=>t.ts)),now=Date.now();
+  if(now-old<45000)return;
+  _fsKickBusy=true;
+  try{
+    const diag=x=>{try{localStorage.setItem('txops_fs_stuck',JSON.stringify({at:now,step:x,age:Math.round((now-old)/1000),pend:[..._pwSet].map(t=>t.lbl).slice(0,10)}));}catch(e){}};
+    if(!_fsKickAt||_fsKickAt<old){ // שלב 1 — פעם אחת לכל "תקיעה"
+      _fsKickAt=now;diag('kick');
+      await window._fb.disableNetwork(db);await new Promise(r=>setTimeout(r,800));await window._fb.enableNetwork(db);
+    }else if(now-_fsKickAt>60000&&_dbPersist&&localStorage.getItem('txops_nocache')!=='1'){
+      const ok=await fetch(location.href.split('#')[0],{method:'HEAD',cache:'no-store'}).then(r=>r.ok).catch(()=>false);
+      if(ok){diag('reload');_fsDead();}
+    }
+  }catch(e){}finally{_fsKickBusy=false;}
+},5000);
 function _syncState(){
   const slow=[..._pwSet].some(t=>Date.now()-t.ts>2000);
   if(_pwSet.size&&(slow||!_syncOnline))return 'pend';
