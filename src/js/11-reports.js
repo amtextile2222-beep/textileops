@@ -652,6 +652,7 @@ async function buildPipelineReport(){
     <input type="date" id="pipe-ship-to" value="${esc(sTo)}" style="font-size:11px;width:auto" onchange="pipeShipRange('to',this.value)"/>
     <button class="btn" style="font-size:11px;padding:2px 8px" onclick="pipeShipAll()">הצג הכל</button>
     ${hidden?`<span style="color:var(--txt3)">(${hidden} הזמנות מחוץ לטווח)</span>`:''}
+    ${_attAll()?'<button class="btn primary" style="font-size:11px;padding:2px 8px;margin-inline-start:auto" onclick="openWorkPlan()" title="זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה">🗓 תוכנית עבודה</button>':''}
   </div>
   <div id="pipe-cols" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;align-items:flex-start">${cols}</div>
   <div style="font-size:11px;color:var(--txt3);margin-top:8px;line-height:1.6">

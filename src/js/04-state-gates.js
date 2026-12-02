@@ -226,7 +226,7 @@ function pipeStateOf(p,tasks){
     if(nz.length>1)split={...parts,main:parts[id]>0?id:nz[nz.length-1]};
   }
   // outPend = יחידות עם תעודה שעוד לא סומנו "יצא ללקוח" — לכפתור 🚚 בכרטיס
-  return{id,nat,ov:id===ov?.list?ov:null,qty,scans:c.scans,steps,sew,pack,shipped,departed,partial,outU,outPend:shL.length?outU-depU:0,split,tasks:tasks.length};
+  return{id,nat,ov:id===ov?.list?ov:null,qty,scans:c.scans,steps,sew,pack,shipped,departed,partial,outU,outPend:shL.length?outU-depU:0,split,tasks:tasks.length,done};
 }
 // 🔗 PIPE_DEPART_FROM, PIPE_PARTIAL_FROM, _shipAtMs, pipeDnDate, pipeEntryDate, pipeShipDate — בקובץ המשותף
 
