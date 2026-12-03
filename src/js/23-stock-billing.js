@@ -691,11 +691,11 @@ ${inv?`<table class="mat" style="margin-right:auto;margin-left:0;min-width:42%">
 </div>
 <div class="foot">${esc(co.name||'')}</div>
 </body></html>`);
-  if(wa){_waSettlement(_html,f,one,noPrice);return;}
+  if(wa){_waSettlement(_html,f,one,noPrice,inv);return;}
   printViaIframe(_html);
 }
 // 💬 התחשבנות / רשימה בוואטסאפ (01/12/2026, בקשת המשתמש) — אותו HTML כמו בהדפסה ⇒ PDF ⇒ חלון השיתוף / wa.me ללקוח
-async function _waSettlement(html,f,one,noPrice){
+async function _waSettlement(html,f,one,noPrice,inv){ // inv = 🧾 חשבונית עסקה (03/12/2026)
   const slot='<span class="sig-slot"></span>';
   if(html.includes(slot)){
     let img=null;
@@ -707,8 +707,9 @@ async function _waSettlement(html,f,one,noPrice){
   const nos=f.rows.map(r=>+r.s.no||0).filter(Boolean).sort((a,b)=>a-b),p4=n=>String(n).padStart(4,'0');
   const rng=nos.length?(nos.length===1?p4(nos[0]):p4(nos[0])+'-'+p4(nos[nos.length-1])):'';
   // שם קובץ באנגלית בלבד — וואטסאפ במחשב משבש שם עברי
-  const name=(noPrice?'delivery-list':'settlement')+(rng?'-'+rng:'')+'.pdf';
-  const text=(noPrice?'רשימת תעודות משלוח':'התחשבנות')+(one?' · '+one.name:'')+' · '+f.rows.length+' תעודות'+(rng?' ('+rng.replace('-','–')+')':'')
+  const name=inv?'invoice-'+inv.no+'.pdf':(noPrice?'delivery-list':'settlement')+(rng?'-'+rng:'')+'.pdf';
+  const text=inv?'חשבונית עסקה מס׳ '+inv.no+(one?' · '+one.name:'')+(inv.month?' · חודש '+inv.month.slice(5,7)+'/'+inv.month.slice(0,4):'')+' · סה"כ לתשלום '+dnMoney(inv.total)
+    :(noPrice?'רשימת תעודות משלוח':'התחשבנות')+(one?' · '+one.name:'')+' · '+f.rows.length+' תעודות'+(rng?' ('+rng.replace('-','–')+')':'')
     +' · '+f.units+" יח'"+(noPrice?'':' · '+dnMoney(f.amount));
   await _waSharePdf(blob,name,text,one?_waPhone((S.customerInfo||{})[one.code]?.phone):'');
 }

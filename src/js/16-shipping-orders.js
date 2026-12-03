@@ -749,15 +749,16 @@ function renderProformaList(){
         ${isMgr&&!d.void?`
         <button class="btn" style="font-size:11px;padding:4px 9px;color:var(--red-txt)" onclick="pfManualVoid('${escj(d._id)}')">🚫 בטל</button>`:''}`:`
         ${!d.void||(d.checks||[]).length?`<button class="btn" style="font-size:11px;padding:4px 9px" onclick="openInvChecks('${escj(d._id)}')">💳 שיקים${(d.checks||[]).length?' ('+d.checks.length+')':''}</button>`:''}
-        ${d.rows?`<button class="btn" style="font-size:11px;padding:4px 9px" onclick="reprintProforma(${+d.no})">🖨 הדפס שוב</button>`:'<span style="font-size:10px;color:var(--txt3)">אין פירוט שמור</span>'}
+        ${d.rows?`<button class="btn" style="font-size:11px;padding:4px 9px" onclick="reprintProforma(${+d.no})">🖨 הדפס שוב</button>${d.void?'':`<button class="btn" style="font-size:11px;padding:4px 9px" onclick="reprintProforma(${+d.no},true)">💬 וואטסאפ</button>`}`:'<span style="font-size:10px;color:var(--txt3)">אין פירוט שמור</span>'}
         ${isMgr&&!d.void?`<button class="btn" style="font-size:11px;padding:4px 9px" title="חודש ותאריך" onclick="editProformaDate(${+d.no})">✏️</button>`:''}
         ${isMgr&&!d.void?`<button class="btn" style="font-size:11px;padding:4px 9px;color:var(--red-txt)" onclick="voidProforma(${+d.no})">🚫 בטל</button>`:''}`}
       </td></tr>`).join('')}</tbody></table></div>
     <div style="font-size:11px;color:var(--txt3);margin-top:8px">הדפסה חוזרת יוצאת באותו מספר ובאותם סכומים שהיו בהפקה, ומסומנת "העתק". חשבונית מבוטלת נשארת ברשימה — המספר לא חוזר לשימוש.</div>`;
 }
-function reprintProforma(no){
+// wa = 💬 PDF בוואטסאפ ללקוח (03/12/2026) — נשלח כ"מקור" (זה המסמך שהלקוח מקבל), לא "העתק"
+function reprintProforma(no,wa){
   const d=_pfList.find(x=>+x.no===+no);if(!d||!d.rows)return;
-  printSettlement(false,false,{no:+d.no,vat:+d.vatPct||0,vatAmt:+d.vat||0,total:+d.total||0,ded:d.ded||[],f:proformaToF(d),date:d.date,month:d.month,copy:true,void:!!d.void});
+  printSettlement(false,false,{no:+d.no,vat:+d.vatPct||0,vatAmt:+d.vat||0,total:+d.total||0,ded:d.ded||[],f:proformaToF(d),date:d.date,month:d.month,copy:!wa,void:!!d.void},!!wa);
 }
 async function voidProforma(no){
   if(S.user?.role!=='manager')return;
