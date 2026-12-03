@@ -677,7 +677,9 @@ ${!noPrice&&f.matList.length?`<table class="mat"><thead><tr><th colspan="4">📦
 </table>`:''}
 ${inv?`<table class="mat" style="margin-right:auto;margin-left:0;min-width:42%">
   <tbody>
-    <tr><td>סה"כ לפני מע"מ</td><td class="n">${dnMoney(f.amount)}</td></tr>
+    ${(inv.ded||[]).length?`<tr><td>סה"כ עבודה וחומרים</td><td class="n">${dnMoney(f.amount)}</td></tr>
+    ${inv.ded.map(x=>`<tr><td>קיזוז: ${esc(x.t)}</td><td class="n">−${dnMoney(x.a)}</td></tr>`).join('')}`:''}
+    <tr><td>סה"כ לפני מע"מ</td><td class="n">${dnMoney(Math.round((f.amount-(inv.ded||[]).reduce((s,x)=>s+(+x.a||0),0))*100)/100)}</td></tr>
     <tr><td>מע"מ ${inv.vat}%</td><td class="n">${dnMoney(inv.vatAmt)}</td></tr>
   </tbody>
   <tfoot><tr><td style="text-align:left">סה"כ לתשלום</td><td class="n" style="font-size:16px">${dnMoney(inv.total)}</td></tr></tfoot>

@@ -14855,23 +14855,26 @@ async function printProforma(onlySel){
   const _dup=f.rows.map(r=>dnInvOf(r)).filter(Boolean);
   if(_dup.length&&!await showConfirm('⚠ תעודות שכבר הותחשבנו',_dup.length+' מהתעודות כבר כלולות בחשבונית '+[...new Set(_dup.map(d=>(d.manual?'ידנית ':'')+d.no))].join(', ')+'.\nהפקה נוספת תחייב אותן פעמיים. להפיק בכל זאת?','הפק בכל זאת','חזור'))return;
   const vat=+(S.settings?.vatPct??18)||0;
-  const vatAmt=Math.round(f.amount*vat)/100,total=f.amount+vatAmt;
   // 📅 חודש ההתחשבנות — ברירת מחדל: **החודש הקודם** להיום. לא לפי תאריך התעודה האחרונה:
   // תעודות של תחילת החודש (01–03/10) נכנסות לא פעם להתחשבנות של החודש שהסתיים (09).
   const _t=todayStr(),_pm=new Date(+_t.slice(0,4),+_t.slice(5,7)-2,1);
   const meta=await askProformaMeta({month:_pm.getFullYear()+'-'+pad2(_pm.getMonth()+1),title:'🧾 חשבונית עסקה',
-    summary:`ללקוח: <b>${esc(custs[0].name)}</b><br>${f.rows.length} תעודות · לפני מע"מ ${dnMoney(f.amount)}<br>מע"מ ${vat}%: ${dnMoney(vatAmt)}<br><b>סה"כ לתשלום: ${dnMoney(total)}</b><br><span style="font-size:11px">יונפק מספר חדש (${Math.max(+S.settings?.invLast||0,(parseInt(S.settings?.invStart,10)||1)-1)+1} או הבא בתור).</span>`,
+    ded:{base:f.amount,vat}, // ➖ שורות קיזוז (03/12/2026) — הסיכום מחושב בחלון
+    summary:`ללקוח: <b>${esc(custs[0].name)}</b><br>${f.rows.length} תעודות · עבודה וחומרים ${dnMoney(f.amount)}<br><span style="font-size:11px">יונפק מספר חדש (${Math.max(+S.settings?.invLast||0,(parseInt(S.settings?.invStart,10)||1)-1)+1} או הבא בתור).</span>`,
     ok:'הפק והדפס'});
   if(!meta)return;
+  // ➖ קיזוז (03/12/2026, החלטת המשתמש) — יורד לפני המע"מ; net = אחרי הקיזוז (היתרה/השיקים לפי total)
+  const ded=meta.ded||[],dedSum=ded.reduce((s,x)=>s+x.a,0),net=Math.round((f.amount-dedSum)*100)/100;
+  const vatAmt=Math.round(net*vat)/100,total=Math.round((net+vatAmt)*100)/100;
   // 📸 תמונת מצב של השורות — הדפסה חוזרת יוצאת זהה גם אם מחיר בכרטיס המוצר השתנה מאז
   const rows=f.rows.map(r=>({no:+r.s.no||0,date:r.s.date||'',cust:r.p.cust||'',name:r.p.name||r.p.prod||'',orderNo:r.p.orderNo||'',
     qty:r.qty,sew:r.pr.sew,cut:r.pr.cut,mat:r.pr.mat||0,pack:r.pack,packMode:r.s.packMode||'',amount:r.amount}));
   const no=await nextProformaNo({date:meta.date,month:meta.month,issuedOn:todayStr(),cust:custs[0].code,custName:custs[0].name,from:f.from||'',to:f.to||'',
     notes:rows.map(r=>r.no).filter(Boolean),rows,units:f.units,work:f.work,pack:f.pack,matList:f.matList.map(m=>({k:m.k,n:m.n,amount:m.amount,...(m.own?{own:true}:{})})),
-    net:f.amount,vatPct:vat,vat:vatAmt,total,by:S.user?.name||'',byId:S.user?.id||''});
+    net,...(ded.length?{gross:f.amount,ded}:{}),vatPct:vat,vat:vatAmt,total,by:S.user?.name||'',byId:S.user?.id||''});
   if(!no){showToast('⚠ הנפקת המספר נכשלה — נסה שוב','var(--red-txt)');return;}
   _pfEnsure(true); // התעודות מסומנות 🧾 מיד
-  printSettlement(onlySel,false,{no,vat,vatAmt,total,date:meta.date,month:meta.month});
+  printSettlement(onlySel,false,{no,vat,vatAmt,total,ded,date:meta.date,month:meta.month});
 }
 // היום האחרון בחודש (YYYY-MM ⇒ YYYY-MM-DD)
 function monthEnd(ym){const[y,m]=ym.split('-').map(Number);return ym+'-'+pad2(new Date(y,m,0).getDate());}
@@ -14891,17 +14894,36 @@ function askProformaMeta(o){
         <div class="field" style="margin:0"><label>תאריך החשבונית</label><input type="date" id="pfm-date" value="${d}" style="font-size:14px"/></div>
       </div>
       <div style="font-size:11px;color:var(--txt3);margin-top:6px">בחירת חודש קובעת את התאריך לסוף החודש. התעודות שבחשבונית לא משתנות.</div>
+      ${o.ded?`<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">➖ קיזוז <span style="font-weight:400;font-size:11px;color:var(--txt3)">(למשל בד/חומר שנלקח מהלקוח — לפני מע"מ)</span></div>
+        <div id="pfm-ded"></div>
+        <button class="btn" style="font-size:12px;width:100%" id="pfm-ded-add">+ שורת קיזוז</button>
+        <div id="pfm-tot" style="font-size:13px;line-height:1.7;margin-top:8px"></div></div>`:''}
       <div style="display:flex;gap:8px;margin-top:14px">
         <button class="btn primary" style="flex:1" id="pfm-ok">${o.ok||'שמור'}</button>
         <button class="btn" style="flex:1" id="pfm-no">ביטול</button>
       </div></div>`;
     document.body.appendChild(wrap);
     const done=v=>{wrap.remove();res(v);};
+    // ➖ שורות קיזוז + סיכום חי
+    const dedRows=()=>[...wrap.querySelectorAll('.pfm-dr')].map(r=>({t:r.querySelector('.pfm-dt').value.trim(),a:Math.round((parseFloat(r.querySelector('.pfm-da').value)||0)*100)/100}));
+    const dedTot=()=>{const el=document.getElementById('pfm-tot');if(!el||!o.ded)return;
+      const s=dedRows().reduce((x,r)=>x+(r.a>0?r.a:0),0),net=Math.round((o.ded.base-s)*100)/100,v=Math.round(net*o.ded.vat)/100;
+      el.innerHTML=(s?`קיזוז: −${dnMoney(s)}<br>`:'')+`לפני מע"מ: ${dnMoney(net)}<br>מע"מ ${o.ded.vat}%: ${dnMoney(v)}<br><b>סה"כ לתשלום: ${dnMoney(net+v)}</b>`;};
+    const dedAdd=()=>{const r=document.createElement('div');r.className='pfm-dr';r.style.cssText='display:flex;gap:6px;margin-bottom:6px';
+      r.innerHTML=`<input class="pfm-dt" placeholder="תיאור" style="flex:2;font-size:13px"/><input class="pfm-da" type="number" min="0" step="0.01" placeholder="₪" style="flex:1;font-size:13px"/><button class="btn" style="padding:4px 8px;color:var(--red-txt)">✕</button>`;
+      r.querySelector('button').onclick=()=>{r.remove();dedTot();};r.querySelectorAll('input').forEach(i=>i.oninput=dedTot);
+      document.getElementById('pfm-ded').appendChild(r);r.querySelector('.pfm-dt').focus();};
+    if(o.ded){document.getElementById('pfm-ded-add').onclick=dedAdd;dedTot();}
     document.getElementById('pfm-month').onchange=e=>{if(e.target.value)document.getElementById('pfm-date').value=monthEnd(e.target.value);};
     document.getElementById('pfm-ok').onclick=()=>{
       const mm=document.getElementById('pfm-month').value,dd=document.getElementById('pfm-date').value;
       if(!mm||!dd){alert('בחר חודש ותאריך');return;}
-      done({month:mm,date:dd});
+      if(!o.ded){done({month:mm,date:dd});return;}
+      const ded=dedRows().filter(r=>r.t||r.a);
+      if(ded.some(r=>!r.t||!(r.a>0))){alert('בכל שורת קיזוז — תיאור וסכום גדול מ-0');return;}
+      if(ded.reduce((x,r)=>x+r.a,0)>o.ded.base){alert('הקיזוז גדול מסכום החשבונית');return;}
+      done({month:mm,date:dd,ded});
     };
     document.getElementById('pfm-no').onclick=()=>done(null);
   });
@@ -14922,7 +14944,7 @@ async function editProformaDate(no){
 function proformaToF(d){
   const rows=(d.rows||[]).map(r=>({p:{cust:r.cust,name:r.name,orderNo:r.orderNo},s:{no:r.no,date:r.date,packMode:r.packMode},
     qty:+r.qty||0,pr:{sew:+r.sew||0,cut:+r.cut||0,mat:+r.mat||0,unit:(+r.sew||0)+(+r.cut||0)+(+r.mat||0),missing:false},pack:+r.pack||0,amount:+r.amount||0}));
-  return {rows,units:+d.units||0,work:+d.work||0,pack:+d.pack||0,amount:+d.net||0,missing:0,noPrice:0,
+  return {rows,units:+d.units||0,work:+d.work||0,pack:+d.pack||0,amount:+(d.gross??d.net)||0,missing:0,noPrice:0,
     matList:(d.matList||[]).map(m=>({...m})),from:d.from||'',to:d.to||'',q:'',cust:d.cust||''};
 }
 // 📜 רשימת חשבוניות העסקה שהופקו
@@ -14989,7 +15011,7 @@ function renderProformaList(){
 }
 function reprintProforma(no){
   const d=_pfList.find(x=>+x.no===+no);if(!d||!d.rows)return;
-  printSettlement(false,false,{no:+d.no,vat:+d.vatPct||0,vatAmt:+d.vat||0,total:+d.total||0,f:proformaToF(d),date:d.date,month:d.month,copy:true,void:!!d.void});
+  printSettlement(false,false,{no:+d.no,vat:+d.vatPct||0,vatAmt:+d.vat||0,total:+d.total||0,ded:d.ded||[],f:proformaToF(d),date:d.date,month:d.month,copy:true,void:!!d.void});
 }
 async function voidProforma(no){
   if(S.user?.role!=='manager')return;
@@ -20543,7 +20565,9 @@ ${!noPrice&&f.matList.length?`<table class="mat"><thead><tr><th colspan="4">📦
 </table>`:''}
 ${inv?`<table class="mat" style="margin-right:auto;margin-left:0;min-width:42%">
   <tbody>
-    <tr><td>סה"כ לפני מע"מ</td><td class="n">${dnMoney(f.amount)}</td></tr>
+    ${(inv.ded||[]).length?`<tr><td>סה"כ עבודה וחומרים</td><td class="n">${dnMoney(f.amount)}</td></tr>
+    ${inv.ded.map(x=>`<tr><td>קיזוז: ${esc(x.t)}</td><td class="n">−${dnMoney(x.a)}</td></tr>`).join('')}`:''}
+    <tr><td>סה"כ לפני מע"מ</td><td class="n">${dnMoney(Math.round((f.amount-(inv.ded||[]).reduce((s,x)=>s+(+x.a||0),0))*100)/100)}</td></tr>
     <tr><td>מע"מ ${inv.vat}%</td><td class="n">${dnMoney(inv.vatAmt)}</td></tr>
   </tbody>
   <tfoot><tr><td style="text-align:left">סה"כ לתשלום</td><td class="n" style="font-size:16px">${dnMoney(inv.total)}</td></tr></tfoot>
