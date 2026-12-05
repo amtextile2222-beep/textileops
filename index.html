@@ -20710,7 +20710,7 @@ body{position:relative}
     <h1>תעודת משלוח</h1>
     <div class="no">מס' ${sh&&sh.no?String(sh.no).padStart(4,'0'):'—'}</div>
     ${vd?'<div class="dt" style="font-weight:900;color:#b91c1c;font-size:15px">🚫 מבוטלת</div><div class="vwrap"><div class="void">מבוטלת</div></div><style>body{min-height:255mm}</style>':''}
-    ${smp?'<div class="dt" style="font-weight:800;color:#b91c1c;font-size:13px">👕 דגם לאישור — לא לחיוב</div>':count>1?`<div class="dt" style="font-weight:700">משלוח ${idx+1} מתוך ${count}</div>`:''}
+    ${smp?'<div class="dt" style="font-weight:800;color:#b91c1c;font-size:13px">👕 דגם לאישור — לא לחיוב</div>':sh?.kept?'<div class="dt" style="font-weight:800;font-size:13px">👕 דגם לאישור שנשאר אצל הלקוח — לחיוב</div>':count>1?`<div class="dt" style="font-weight:700">משלוח ${idx+1} מתוך ${count}</div>`:''}
     <div class="dt">תאריך: ${esc(heDate(dDate)||'—')}</div>
   </div>
 </div>
@@ -20735,6 +20735,7 @@ body{position:relative}
     ${unsewn?line('לא תפור:',unsewn+" יח' (לא לחיוב)"):''}
     ${+sh?.orig?line('דגם מקורי:',(+sh.orig)+" יח' הוחזר"):''}
     ${smp?line('דגם לאישור:','יוחזר למפעל אחרי הבדיקה'):''}
+    ${!smp&&sh?.kept?line('דגם לאישור:','נשאר אצל הלקוח'+(sh.kept.at?' ('+new Date(sh.kept.at).toLocaleDateString('he-IL')+')':'')+' — לחיוב'):''}
     ${packCount?line('חבילות:',packCount+(outer?' '+outerIn(outer):'')):line('אריזה:',outer)}
     ${line('סוג אריזה:',packModeName(sh&&sh.packMode))}
   </div>
