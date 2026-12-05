@@ -524,7 +524,7 @@ function renderDNotes(){
       const _k=dnKey(r);
       return `<tr${_dnSel.has(_k)?' style="background:rgba(24,95,165,.08)"':''}>
         <td style="text-align:center"><input type="checkbox" ${_dnSel.has(_k)?'checked':''} onchange="dnSelToggle('${escj(_k)}',this.checked)" style="width:16px;height:16px;cursor:pointer"></td>
-        <td><span class="bc-seg" style="background:var(--green-bg,#dcfce7);color:var(--green-txt,#16a34a);font-weight:700">${r.s.no?String(r.s.no).padStart(4,'0'):'—'}</span>${shipEditMark(r.s)}${r.smp?'<div style="font-size:10px;font-weight:700;color:var(--blue-txt,#1e40af)">👕 דגם לאישור'+(smpBack(r.s)?' · ↩ חזר':' · אצל הלקוח')+(()=>{const st=smpState(r.p);return st.open||!st.dec?'':st.dec.k==='ok'?' · ✅ אושר':' · <span style="color:var(--red-txt)">✖ לא אושר</span>';})()+'</div>':r.s.kept?'<div style="font-size:10px;color:var(--txt3)" title="דגם לאישור שנשאר אצל הלקוח — הפך לתעודה רגילה">👕 דגם שנשאר אצל הלקוח</div>':''}${r.count>1?`<span style="font-size:10px;color:var(--txt3)"> ${r.i+1}/${r.count}</span>`:''}</td>
+        <td><span class="bc-seg" style="background:var(--green-bg,#dcfce7);color:var(--green-txt,#16a34a);font-weight:700">${r.s.no?String(r.s.no).padStart(4,'0'):'—'}</span>${shipEditMark(r.s)}${r.smp?'<div style="font-size:10px;font-weight:700;color:var(--blue-txt,#1e40af)">👕 דגם לאישור'+(smpBack(r.s)?' · ↩ חזר':' · אצל הלקוח')+(()=>{const st=smpState(r.p);return st.open||!st.dec?'':st.dec.k==='ok'?' · ✅ אושר':' · <span style="color:var(--red-txt)">✖ לא אושר</span>';})()+'</div>':r.s.kept?'<div style="font-size:10px;color:var(--txt3)" title="דגם לאישור שנשאר אצל הלקוח — הפך לתעודה רגילה">👕 דגם שנשאר אצל הלקוח</div>':''}${r.count>1?`<span style="font-size:10px;color:var(--txt3)"> ${r.i+1}/${r.count}</span>`:''}${_dnSignCell(r.s,heDate)}</td>
         <td style="white-space:nowrap">${heDate(r.s.date)}${(()=>{const w=r.s.issByName||r.s.restoredBy||r.s.backdatedBy;return w?'<div style="font-size:10px;color:var(--txt3)">הופקה ע"י '+esc(w)+'</div>':'';})()}</td>
         <td>${esc(S.customerNames?.[r.p.cust]||('לקוח '+(r.p.cust||'')))}</td>
         <td>${esc(r.p.name||r.p.prod||'')}${r.s.note?`<span title="${esc(r.s.note)}"> 📝</span>`:''}</td>
@@ -539,6 +539,7 @@ function renderDNotes(){
           <button class="btn" style="font-size:11px;padding:4px 8px" title="עריכת חומר אריזה (קולב/ניילון/צלופן)" onclick="editShipMats('${escj(r.p.id)}',${r.i})">📦</button>
           <button class="btn" style="font-size:11px;padding:4px 9px" onclick="printDeliveryNote('${escj(r.p.id)}',${r.i})">📄 הדפס</button>
           <button class="btn" style="font-size:11px;padding:4px 8px" title="שלח את התעודה כ-PDF בוואטסאפ" onclick="shareDeliveryNote('${escj(r.p.id)}',${r.i})">💬</button>
+          <button class="btn" style="font-size:11px;padding:4px 8px${r.s.rcv?';color:var(--green-txt)':''}" title="${r.s.rcv?'נחתמה — שלח שוב את הקישור':'שלח ללקוח קישור לצפייה בתעודה ולאישור קבלה בחתימה'}" onclick="dnSignSend('${escj(r.p.id)}',${r.i})">✍</button>
           <button class="btn" style="font-size:11px;padding:4px 9px" onclick="showShipments('${escj(r.p.id)}')">🚚 משלוחים</button>
           ${S.user?.role==='manager'&&prodMatches(r.p.cust,r.p.prod).length>1?`<button class="btn" style="font-size:11px;padding:4px 8px" title="העבר את התעודה להזמנה אחרת של אותו דגם" onclick="moveShipment('${escj(r.p.id)}',${r.i})">↔</button>`:''}
         </td>
@@ -879,8 +880,7 @@ ${!_packsMatchN(packUnits,total,unsewn,+sh?.orig||0)?`<div class="warn">⚠ סכ
 ${dnote?`<div class="note"><b>הערות:</b> ${esc(dnote)}</div>`:''}
 <div class="sign">
   <div><b>שם וחתימת המוסר</b><span class="sig-slot"></span>____________________</div>
-  <div><b>שם וחתימת המקבל</b>____________________</div>
-  <div><b>תאריך קבלה</b>____________________</div>
+  ${_dnRcvHtml(sh,heDate)}
 </div>
 <div class="foot">${co.name?esc(co.name)+' · ':''}הופק ${esc(heDate(new Date().toISOString().slice(0,10)))}</div>
 </body></html>`;

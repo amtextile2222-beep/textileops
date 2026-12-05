@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<meta name="theme-color" content="#2D6470"/>
+<title>אישור קבלה — תעודת משלוח</title>
+<link rel="icon" href="icon-192.png"/>
+<style>
+/* ✍ אישור קבלה בחתימה על תעודת משלוח (05/12/2026). הקישור sign.html?t=<טוקן> נשלח מהאפליקציה (כפתור ✍).
+   הנתונים מ-Cloud Function dnSign — הטוקן הוא ההרשאה ונותן רק את התעודה הזו. ראה functions/index.js */
+:root{--bg:#e8f0f0;--card:#fff;--acc:#F45B0B;--acc-h:#d94c06;--txt:#1c1c1a;--txt2:#555;--txt3:#888;--brd:rgba(0,0,0,.12);
+  --blue:#2D6470;--green:#16a34a;--green-bg:#dcfce7;--red:#dc2626;--red-bg:#fee2e2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.45}
+.wrap{max-width:820px;margin:0 auto;padding:14px}
+h1{font-size:19px;margin:4px 0 2px;color:var(--blue)}
+.sub{font-size:13px;color:var(--txt3);margin-bottom:12px}
+.card{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 1px 2px rgba(20,50,58,.06),0 4px 16px rgba(20,50,58,.06);margin-bottom:12px}
+#doc{width:100%;border:1px solid var(--brd);border-radius:10px;background:#fff;min-height:300px;display:block}
+label{display:block;font-size:14px;font-weight:700;margin:12px 0 5px}
+input{width:100%;font-size:17px;padding:11px 12px;border:1px solid var(--brd);border-radius:10px;font-family:inherit;background:#fff;color:var(--txt)}
+#pad{width:100%;height:190px;border:2px dashed #9bb;border-radius:10px;background:#fff;touch-action:none;display:block;cursor:crosshair}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+button{font-family:inherit;font-size:15px;border-radius:10px;border:1px solid var(--brd);background:#fff;color:var(--txt);padding:9px 14px;cursor:pointer}
+.go{width:100%;margin-top:16px;background:var(--acc);border-color:var(--acc);color:#fff;font-size:18px;font-weight:800;padding:14px}
+.go:hover{background:var(--acc-h)}.go:disabled{opacity:.6}
+.ok{background:var(--green-bg);color:var(--green);border-radius:12px;padding:14px;font-weight:700;font-size:16px}
+.ok img{display:block;max-width:260px;max-height:110px;background:#fff;border-radius:8px;margin-top:8px}
+.err{background:var(--red-bg);color:var(--red);border-radius:12px;padding:12px;font-weight:700;margin-top:10px}
+.hint{font-size:12px;color:var(--txt3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="ttl">✍ אישור קבלה</h1>
+  <div class="sub" id="sub">טוען…</div>
+  <div id="main"></div>
+</div>
+<script>
+const URL_FN='https://us-central1-textileops-aef4a.cloudfunctions.net/dnSign';
+const T=(new URLSearchParams(location.search).get('t')||'').toLowerCase();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const heD=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+const today=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');};
+let D=null;
+async function load(){
+  if(!/^[a-f0-9]{32}$/.test(T)){$('sub').textContent='הקישור לא תקין';return;}
+  try{
+    const r=await fetch(URL_FN+'?t='+T);
+    if(r.status===404){$('sub').textContent='התעודה לא נמצאה — ייתכן שהקישור בוטל';return;}
+    if(!r.ok)throw 0;
+    D=await r.json();
+  }catch(e){$('sub').textContent='שגיאה בטעינה — בדקו את החיבור ונסו שוב';return;}
+  const no=String(D.no||0).padStart(4,'0');
+  document.title='תעודת משלוח '+no+' — אישור קבלה';
+  $('ttl').textContent='📄 תעודת משלוח '+no;
+  $('sub').textContent=(D.custName?D.custName+' · ':'')+(D.name||'');
+  render();
+}
+function render(){
+  const signed=D.rcv;
+  $('main').innerHTML=`<div class="card"><iframe id="doc" sandbox="allow-same-origin allow-modals" title="תעודת משלוח"></iframe>
+    <div class="row"><span class="hint">זו התעודה שאתם מאשרים</span><button onclick="printDoc()">🖨 הדפסה</button></div></div>
+    <div class="card" id="act">${signed?okHtml(signed):formHtml()}</div>`;
+  const fr=$('doc');fr.srcdoc=D.html;
+  // התעודה בנויה לרוחב A4 (~794px) — בטלפון מקטינים אותה לרוחב המסך (zoom), בלי גלילה הצידה
+  fr.onload=()=>{try{const h=fr.contentDocument.documentElement,w=h.scrollWidth,k=Math.min(1,(fr.clientWidth-4)/Math.max(w,1));
+    if(k<1)h.style.zoom=k;fr.style.height=(h.scrollHeight*(k<1&&!('zoom' in h.style)?k:1)+24)+'px';}catch(e){fr.style.height='900px';}};
+  if(!signed)initPad();
+}
+const okHtml=r=>`<div class="ok">✅ הקבלה אושרה ונחתמה<div style="font-weight:400;font-size:14px;margin-top:4px">המקבל: <b>${esc(r.n)}</b> · תאריך קבלה: <b>${esc(heD(r.d))}</b></div>${/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.sig||'')?`<img src="${r.sig}" alt="חתימה"/>`:''}</div>`;
+const formHtml=()=>`<div style="font-size:16px;font-weight:800">✍ אישור קבלת הסחורה</div>
+  <div class="hint">בדקו את התעודה, מלאו את הפרטים וחתמו.</div>
+  <label for="nm">שם המקבל</label><input id="nm" autocomplete="name" maxlength="60" placeholder="שם מלא"/>
+  <label for="dt">תאריך קבלה</label><input id="dt" type="date" value="${today()}" max="${today()}"/>
+  <label>חתימה</label><canvas id="pad"></canvas>
+  <div class="row"><span class="hint">חתמו באצבע / בעכבר בתוך המסגרת</span><button onclick="clearPad()">🗑 נקה</button></div>
+  <div id="msg"></div>
+  <button class="go" id="go" onclick="send()">✍ אישור קבלה</button>`;
+let ctx=null,drawn=false,last=null;
+function initPad(){
+  const c=$('pad'),r=c.getBoundingClientRect(),k=Math.min(2,window.devicePixelRatio||1);
+  c.width=Math.round(r.width*k);c.height=Math.round(r.height*k);
+  ctx=c.getContext('2d');ctx.scale(k,k);ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0b2a6b';
+  const pt=e=>{const b=c.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top};};
+  c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);last=pt(e);ctx.beginPath();ctx.arc(last.x,last.y,1.1,0,7);ctx.fillStyle=ctx.strokeStyle;ctx.fill();drawn=true;};
+  c.onpointermove=e=>{if(!last)return;e.preventDefault();const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;};
+  c.onpointerup=c.onpointercancel=()=>{last=null;};
+}
+function clearPad(){const c=$('pad');ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.restore();drawn=false;}
+function err(t){$('msg').innerHTML=t?'<div class="err">'+esc(t)+'</div>':'';}
+async function send(){
+  const n=$('nm').value.trim(),d=$('dt').value;
+  if(n.length<2){err('נא למלא את שם המקבל');$('nm').focus();return;}
+  if(!d||d>today()){err('נא לבחור תאריך קבלה (לא עתידי)');return;}
+  if(!drawn){err('נא לחתום בתוך המסגרת');return;}
+  err('');const b=$('go');b.disabled=true;b.textContent='⏳ שולח…';
+  try{
+    const sig=$('pad').toDataURL('image/png');
+    const r=await fetch(URL_FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:T,n,d,sig})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){err(j.error==='date'?'תאריך הקבלה לפני תאריך התעודה':j.error==='gone'||j.error==='none'?'הקישור בוטל — פנו למפעל':'השליחה נכשלה — נסו שוב');b.disabled=false;b.textContent='✍ אישור קבלה';return;}
+    const g=await fetch(URL_FN+'?t='+T);if(g.ok)D=await g.json();else D.rcv={n,d,sig};
+    $('act').innerHTML=okHtml(D.rcv||{n,d,sig});
+  }catch(e){err('אין חיבור — נסו שוב');b.disabled=false;b.textContent='✍ אישור קבלה';}
+}
+function printDoc(){try{$('doc').contentWindow.focus();$('doc').contentWindow.print();}catch(e){window.print();}}
+load();
+</script>
+</body>
+</html>

@@ -54,6 +54,7 @@ const _isIOS=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platf
 async function printDeliveryNote(pid,idx){
   if(_isIOS()){await shareDeliveryNote(pid,idx,true);return;}
   const r=await dnEnsureNo(pid,idx);
+  if(r)await _dnRcvLoad(r.list[r.i]);
   if(r)printViaIframe(deliveryNoteHtml(r.p,r.list[r.i],r.i,r.list.length));
 }
 // ─── 💬 תעודת משלוח בוואטסאפ (13/10/2026) ─────────────────────────
@@ -124,6 +125,7 @@ async function _printPdfBlob(blob,name){
 async function shareDeliveryNote(pid,idx,forPrint){
   const r=await dnEnsureNo(pid,idx);if(!r)return;
   const p=r.p,sh=r.list[r.i];
+  await _dnRcvLoad(sh);
   let html=deliveryNoteHtml(p,sh,r.i,r.list.length);
   const slot='<span class="sig-slot"></span>';
   if(html.includes(slot)){ // ✍ חתימת העסק — אותה שאלה כמו בהדפסה (_sigPrint)
@@ -171,6 +173,7 @@ async function printDeliveryNotes(rows){
   // ברצף ולא במקביל — תעודות בלי מספר מקבלות מספרים עוקבים לפי הסדר
   for(const r of sorted){
     const x=await dnEnsureNo(r.p.id,r.i);
+    if(x)await _dnRcvLoad(x.list[x.i]);
     if(x)parts.push(deliveryNoteHtml(x.p,x.list[x.i],x.i,x.list.length));
   }
   if(!parts.length)return;
@@ -192,6 +195,7 @@ async function shareDeliveryNotes(rows){
   const got=[];
   for(const r of sorted){const x=await dnEnsureNo(r.p.id,r.i);if(x)got.push(x);}
   if(!got.length)return;
+  await _dnRcvLoad(got.map(x=>x.list[x.i]));
   let parts=got.map(x=>deliveryNoteHtml(x.p,x.list[x.i],x.i,x.list.length));
   const slot='<span class="sig-slot"></span>';
   if(parts.some(h=>h.includes(slot))){

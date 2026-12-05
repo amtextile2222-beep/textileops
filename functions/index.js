@@ -2437,3 +2437,64 @@ exports.sessionGuard = functions.firestore.document('workers/{id}').onWrite(asyn
   }
   return null;
 });
+
+// ✍ חתימת לקוח על תעודת משלוח (05/12/2026). המנהל/מפיק התעודות שולח קישור sign.html?t=<טוקן> ⇒
+// dnSign/{טוקן} = צילום התעודה (html, נוצר בלקוח — Rules: מפיקי תעודות בלבד, בלי rcv).
+// GET ?t= ⇒ {no, cust, html, rcv} · POST {t, n: שם המקבל, d: תאריך קבלה, sig: חתימה PNG} ⇒ נשמר בקישור
+// (עם התמונה) ועל המשלוח במוצר (shipments[i].rcv={n,d,at}, בלי התמונה — המסמך נטען לכל טלפון), פעם אחת.
+// בלי כניסה: הטוקן (128 ביט) הוא ההרשאה, והוא נותן רק את התעודה הזו. טלגרם על כל חתימה.
+const DNS_TOK = /^[a-f0-9]{32}$/, DNS_SIG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+exports.dnSign = functions.https.onRequest(async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') {
+    res.set('Access-Control-Allow-Methods', 'GET, POST');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    res.status(204).send(''); return;
+  }
+  try {
+    const b = (req.method === 'POST' && req.body && typeof req.body === 'object') ? req.body : {};
+    const t = String(req.method === 'POST' ? b.t || '' : req.query.t || '');
+    if (!DNS_TOK.test(t)) { res.status(400).json({ error: 'token' }); return; }
+    const ref = db.doc('dnSign/' + t);
+    if (req.method === 'GET') {
+      const d = (await ref.get()).data();
+      if (!d) { res.status(404).json({ error: 'none' }); return; }
+      const r = d.rcv || null;
+      res.json({ no: +d.no || 0, custName: String(d.custName || ''), name: String(d.name || d.prod || ''), html: String(d.html || ''),
+        rcv: r ? { n: String(r.n || ''), d: String(r.d || ''), at: +r.at || 0, sig: String(r.sig || '') } : null });
+      return;
+    }
+    if (req.method !== 'POST') { res.status(405).json({ error: 'method' }); return; }
+    const n = String(b.n || '').trim().replace(/\s+/g, ' ').slice(0, 60), dd = String(b.d || ''), sig = String(b.sig || '');
+    if (n.length < 2) { res.status(400).json({ error: 'name' }); return; }
+    if (!DNS_SIG.test(sig) || sig.length > 200000) { res.status(400).json({ error: 'sig' }); return; }
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dd) || dd > today) { res.status(400).json({ error: 'date' }); return; }
+    const out = await db.runTransaction(async tx => {
+      const ls = await tx.get(ref), L = ls.data();
+      if (!L) return { err: 'none' };
+      if (L.rcv) return { already: true, L };
+      const pref = db.doc('products/' + String(L.pid || '_')), P = (await tx.get(pref)).data();
+      const list = P && Array.isArray(P.shipments) ? P.shipments.map(x => ({ ...x })) : [];
+      const i = list.findIndex(s => s && s.sgn && s.sgn.t === t);
+      if (i < 0) return { err: 'gone' }; // התעודה נמחקה / הקישור בוטל
+      if (dd < String(list[i].date || '').slice(0, 10)) return { err: 'date' };
+      const at = Date.now();
+      list[i].rcv = { n, d: dd, at };
+      tx.update(pref, { shipments: list });
+      tx.update(ref, { rcv: { n, d: dd, at, sig } });
+      return { L };
+    });
+    if (out.err) { res.status(out.err === 'date' ? 400 : 404).json({ error: out.err }); return; }
+    if (!out.already) {
+      const { token: tgToken, chatId: tgChatId } = tgCfg();
+      const L = out.L, no = String(+L.no || 0).padStart(4, '0');
+      if (tgToken && tgChatId) await sendTelegram(tgToken, tgChatId, '✍ TextileOps — הלקוח אישר קבלה ✅\n👤 ' + escTg(L.custName || ('לקוח ' + L.cust)) + '\n📄 תעודה ' + no + ' · ' + escTg(L.name || L.prod || '') + '\n🖊 המקבל: ' + escTg(n) + ' · ' + dd.slice(8, 10) + '/' + dd.slice(5, 7) + '\n🕐 ' + ilTime()).catch(() => {});
+    }
+    res.json({ ok: true, already: !!out.already });
+  } catch (e) {
+    console.error('dnSign error:', e);
+    res.status(500).json({ error: 'server' });
+  }
+});

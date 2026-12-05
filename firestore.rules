@@ -192,6 +192,19 @@ service cloud.firestore {
       allow read, create, update: if canPricing();
       allow delete: if isMgr();
     }
+    // ✍ קישור לחתימת לקוח על תעודת משלוח (05/12/2026). מזהה המסמך = טוקן אקראי (הסוד שבקישור).
+    // מי שמפיק תעודות יוצר (צילום התעודה, בלי חתימה); את החתימה (rcv) כותב רק השרת (dnSign) — הלקוח
+    // לא מחובר ולא ניגש לכאן. עדכון — אף אחד מהלקוח; מחיקה (ביטול קישור) — מנהל
+    match /dnSign/{id} {
+      allow read: if canPricing();
+      allow create: if canPricing()
+        && request.resource.data.keys().hasOnly(['pid', 'no', 'date', 'cust', 'custName', 'prod', 'name', 'html', 'at', 'by', 'byName'])
+        && request.resource.data.pid is string
+        && request.resource.data.html is string
+        && request.resource.data.html.size() < 900000;
+      allow update: if false;
+      allow delete: if isMgr();
+    }
     match /productPricing/{id} {
       allow read, create, update: if canPricing();
       // כמו מחיקת מוצר — מנהל/אחראי (deleteProduct מוחק גם את התמחור, שלא יישאר יתום)
@@ -288,7 +301,8 @@ service cloud.firestore {
         && collection != 'workerMessages'
         && collection != 'mgrInbox'
         && collection != 'gateOverrides'
-        && collection != 'intake';
+        && collection != 'intake'
+        && collection != 'dnSign';
     }
   }
 }

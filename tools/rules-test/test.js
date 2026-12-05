@@ -258,6 +258,19 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
     await no(nm + ': רישום קליטה', setDoc(D(db, 'intake/x_' + nm.length), { id: 'x', sack: 1 }));
     await no(nm + ': מחיקת קליטה', deleteDoc(D(db, 'intake/i1')));
   }
+  // ✍ קישור חתימה לתעודה (05/12/2026): מפיקי תעודות יוצרים וקוראים; בלי rcv; עדכון — אף אחד; מחיקה — מנהל
+  const SG = { pid: 'p1', no: 769, date: '2026-12-05', cust: '01', custName: 'a', prod: '00001', name: 'x', html: '<b>x</b>', at: 1, by: 'm1', byName: 'm' };
+  await ok('מנהל: יצירת קישור חתימה', setDoc(D(mgr, 'dnSign/tok1'), SG));
+  await ok('עובד עם תעודות: יצירת קישור חתימה', setDoc(D(wdn, 'dnSign/tok2'), SG));
+  await ok('אחראי: יצירה + קריאת קישור חתימה', setDoc(D(sup, 'dnSign/tok3'), SG).then(() => getDoc(D(sup, 'dnSign/tok1'))));
+  await no('מנהל: יצירה עם חתימה מזויפת (rcv)', setDoc(D(mgr, 'dnSign/tok4'), { ...SG, rcv: { n: 'x' } }));
+  await no('מנהל: עדכון קישור (חתימה)', updateDoc(D(mgr, 'dnSign/tok1'), { rcv: { n: 'x' } }));
+  await no('אחראי: מחיקת קישור', deleteDoc(D(sup, 'dnSign/tok3')));
+  await ok('מנהל: מחיקת קישור', deleteDoc(D(mgr, 'dnSign/tok3')));
+  for (const [nm, db] of [['עובד', wrk], ['עוזר', hlp], ['לקוח', cust], ['לא מחובר', anon]]) {
+    await no(nm + ': קריאת קישור חתימה', getDoc(D(db, 'dnSign/tok1')));
+    await no(nm + ': יצירת קישור חתימה', setDoc(D(db, 'dnSign/x' + nm.length), SG));
+  }
   await no('אחראי: מחירון מובילים', getDoc(D(sup, 'adminSettings/transport')));
   await ok('מנהל: מחירון מובילים', setDoc(D(mgr, 'adminSettings/transport'), { p: { c1: { hang: 1.5, sack: 10 } } }, { merge: true }));
   await ok('מנהל: רשימת מובילים', setDoc(D(mgr, 'appSettings/carriers'), { list: [{ id: 'c1', name: 'א' }] }, { merge: true }));
