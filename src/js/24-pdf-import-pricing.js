@@ -520,10 +520,26 @@ function syncProfitFields(src){
   }
   renderProductPricing();
 }
+// ⏳ שורת "מותר לפי יעד הרווח" + כפתור החל (05/12/2026). pairs=[[ri,דקות]]
+let _pmAlwSets={},_pmAlwN=0;
+function _pmAlwLine(alw,cur,pairs){
+  const k=++_pmAlwN;_pmAlwSets[k]=pairs;const d=alw-cur,up=d>0;
+  return`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12px;font-weight:700;color:${up?'var(--green-txt)':'var(--red-txt)'}">
+    <span style="flex:1;min-width:180px">⏳ לפי יעד הרווח ${up?'אפשר עד':'המחיר מכסה רק'} ${alw.toFixed(1)} דק' ליחידה (${up?'+':'−'}${Math.abs(d).toFixed(1)})</span>
+    <button type="button" class="btn" style="font-size:12px;padding:4px 10px" onclick="_pmAlwApply(${k})">✔ החל על הדקות</button></div>`;
+}
+function _pmAlwApply(k){
+  const pairs=_pmAlwSets[k];if(!pairs)return;
+  if(!confirm(`לעדכן את הדקות של ${pairs.length} שלבים לזמן המותר לפי יעד הרווח?
+השינוי נשמר רק אחרי "שמור".`))return;
+  const rows=[...document.querySelectorAll('#pm-tasksteps-list .ts-row')];
+  pairs.forEach(([ri,m])=>{const el=rows[ri]?.querySelector('[data-f="manualMin"]');if(el&&m>0){el.value=m;el.dispatchEvent(new Event('input',{bubbles:true}));}});
+  renderProductPricing();
+}
 let _pmOrdMin=[]; // דקות ליחידה פר שלב מהחישוב האחרון — להדפסת השלבים (printWorkSteps)
 function renderProductPricing(){
   const box=document.getElementById('pm-pricing-result');if(!box)return;
-  _pmOrdMin=[];
+  _pmOrdMin=[];_pmAlwSets={};
   const price=parseFloat(document.getElementById('pm-price')?.value)||0;
   const profitPct=parseFloat(document.getElementById('pm-profit')?.value)||0;
   const materials=parseFloat(document.getElementById('pm-materials')?.value)||0;
@@ -593,6 +609,9 @@ function renderProductPricing(){
   const _ordMin=[]; // דקות ליחידה פר שלב — לבלוק "זמן להזמנה לפי מחלקה"
   // % לשלב = חלקו בסה"כ הדקות ליחידה (05/12/2026)
   const _rowMin=shownSteps.map((s,i)=>s.manualMin>0?+s.manualMin:bud[i].min),_sumMin=_rowMin.reduce((a,b)=>a+b,0);
+  // ⏳ מותר לפי יעד הרווח (05/12/2026): כשלכל השלבים דקות, bud[i].min = התקציב לשלב ÷ התעריף שלו — הזמן שהמחיר מכסה
+  // מעוגל למטה ל-0.1 — כדי שאחרי "החל" הרווח לא ירד מתחת ליעד; מוצג רק כשיש שלב ששונה מהמותר
+  const _alw=bud.map(b=>Math.floor(b.min*10+1e-6)/10),_alwSum=_alw.reduce((a,b)=>a+b,0),_alwShow=allManual&&_alw.some((a,i)=>Math.abs(a-_rowMin[i])>=0.05);
   const rows=shownSteps.map((s,i)=>{
     const rate=rates[i];
     const manual=s.manualMin>0;
@@ -608,7 +627,8 @@ function renderProductPricing(){
       <span style="flex:1;min-width:110px">${esc(s.name)}${tag}</span>
       <span style="color:var(--txt3)">₪${share.toFixed(2)}</span>
       <span style="color:var(--txt2);min-width:38px;text-align:center">${_sumMin>0?(min/_sumMin*100).toFixed(1):0}%</span>
-      <span style="font-weight:700">${tooShort?'⚠ ':''}${min.toFixed(1)} דק'</span>
+      <span style="font-weight:700">${tooShort?'⚠ ':''}${min.toFixed(1)} דק'</span>${_alwShow?`
+      <span style="font-size:11px;min-width:62px;color:${_alw[i]>=min?'var(--green-txt)':'var(--red-txt)'}">מותר ${_alw[i].toFixed(1)}</span>`:''}
     </div>`;
   }).join('');
   const shortWarn=tooShortCnt?`<div style="font-size:12px;color:var(--red-txt);font-weight:600;margin-top:6px;background:var(--red-bg,#fee2e2);padding:6px 10px;border-radius:8px">⚠ ${tooShortCnt} שלבים עם זמן לא ריאלי — המחיר כנראה לא מחזיק את יעד הרווח</div>`:'';
@@ -643,6 +663,7 @@ function renderProductPricing(){
     const cBud=splitStepBudget(cutPriced.map(s=>+s.manualMin>0?+s.manualMin:0),cutPriced.map(s=>s.level),cRates,cutBudget,weights);
     let cutMin=0;
     const _cMin=cutPriced.map((s,i)=>s.manualMin>0?+s.manualMin:cBud[i].min),_cSum=_cMin.reduce((a,b)=>a+b,0);
+    const _cAlw=cBud.map(b=>Math.floor(b.min*10+1e-6)/10),_cAlwSum=_cAlw.reduce((a,b)=>a+b,0),_cAlwShow=cutBudget>0&&cutPriced.length>0&&cutPriced.every(s=>s.manualMin>0)&&_cAlw.some((a,i)=>Math.abs(a-_cMin[i])>=0.05);
     const cutRows=cutPriced.map((s,i)=>{
       const manual=s.manualMin>0,min=manual?s.manualMin:cBud[i].min;
       cutMin+=min;_ordMin.push({ri:s.ri,station:s.station,min,cut:true});
@@ -650,7 +671,7 @@ function renderProductPricing(){
         <span style="flex:1;min-width:110px">✂ ${esc(s.name)}${manual?' <span style="font-size:10px;color:var(--txt3)">✎ ידני</span>':''}</span>
         <span style="color:var(--txt3)">₪${cBud[i].ils.toFixed(2)}</span>
         <span style="color:var(--txt2);min-width:38px;text-align:center">${_cSum>0?(min/_cSum*100).toFixed(1):0}%</span>
-        <span style="font-weight:700">${min.toFixed(1)} דק'</span></div>`;
+        <span style="font-weight:700">${min.toFixed(1)} דק'</span>${_cAlwShow?`<span style="font-size:11px;min-width:62px;color:${_cAlw[i]>=min?'var(--green-txt)':'var(--red-txt)'}">מותר ${_cAlw[i].toFixed(1)}</span>`:''}</div>`;
     }).join('');
     const warns=[
       cutPrice>0&&!cutSteps.length?'הוזן מחיר גזירה אך לא סומן אף שלב ✂ — לא יהיה מול מה למדוד':'',
@@ -661,6 +682,7 @@ function renderProductPricing(){
       <div style="font-size:12px;line-height:1.8">✂ גזירה ₪${cutPrice.toFixed(2)} ליח' − רווח <b${cutPctSet?'':' style="color:var(--red-txt)"'}>${cutPct}%</b>${cutPctSet?'':' (של התפירה)'} (₪${(cutPrice*cutPct/100).toFixed(2)}) = <b>תקציב גזירה: ₪${cutBudget.toFixed(2)} ליח'</b></div>
       ${cutRows||(cutSteps.length?`<div style="font-size:11px;color:var(--txt3);margin-top:2px">${cutSteps.length} שלבים מסומנים ללא רמת קושי/דקות: ${cutSteps.map(s=>esc(s.name)).join(' · ')}</div>`:'')}
       ${cutMin>0?`<div style="font-size:13px;font-weight:700;color:var(--green-txt);margin-top:6px">⏱ סה"כ זמן גזירה ליחידה: ${cutMin.toFixed(1)} דק'</div>`:''}
+      ${_cAlwShow?_pmAlwLine(_cAlwSum,_cSum,cutPriced.map((s,i)=>[s.ri,_cAlw[i]])):''}
       <div style="font-size:11px;color:var(--txt3);margin-top:2px">✂ נמדד בנפרד מהתפירה — שלבים אלה אינם מקבלים נתח מתקציב התפירה</div>
       <div style="font-size:11px;color:var(--txt3);margin-top:2px">הגזירה נסרקת ללא כמות — ההשוואה מתבצעת בדוח, אחרי שהכמות מוזנת</div>
       ${warns}</div>`;
@@ -669,6 +691,7 @@ function renderProductPricing(){
     <div style="font-size:11px;color:var(--txt3);margin:4px 0 2px">${headLine}</div>
     ${rows}
     <div style="font-size:13px;font-weight:700;color:var(--green-txt);margin-top:6px">⏱ סה"כ ${allManual?'זמן שהוזן':'זמן עבודה מתוקצב'} ליחידה${cutPriced.length?' <span style="font-size:11px;font-weight:400;color:var(--txt3)">(תפירה בלבד — הגזירה בנפרד למטה)</span>':''}: ${totalMin.toFixed(1)} דק'</div>
+    ${_alwShow?_pmAlwLine(_alwSum,_sumMin,shownSteps.map((s,i)=>[s.ri,_alw[i]])):''}
     ${derivedLine}
     ${actualLine}
     ${shortWarn}</div>${cutLine}${_orderDeptTimeHtml(_ordMin)}`;
