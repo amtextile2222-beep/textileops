@@ -591,6 +591,8 @@ function renderProductPricing(){
   const manualCheckCost=mins.reduce((t,m,i)=>m>0?t+m/60*rates[i]:t,0);
   let totalMin=0,totalCost=0,tooShortCnt=0,derivedMin=0;
   const _ordMin=[]; // דקות ליחידה פר שלב — לבלוק "זמן להזמנה לפי מחלקה"
+  // % לשלב = חלקו בסה"כ הדקות ליחידה (05/12/2026)
+  const _rowMin=shownSteps.map((s,i)=>s.manualMin>0?+s.manualMin:bud[i].min),_sumMin=_rowMin.reduce((a,b)=>a+b,0);
   const rows=shownSteps.map((s,i)=>{
     const rate=rates[i];
     const manual=s.manualMin>0;
@@ -605,6 +607,7 @@ function renderProductPricing(){
     return`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:0.5px solid var(--brd);font-size:12px${tooShort?';color:var(--red-txt)':''}">
       <span style="flex:1;min-width:110px">${esc(s.name)}${tag}</span>
       <span style="color:var(--txt3)">₪${share.toFixed(2)}</span>
+      <span style="color:var(--txt2);min-width:38px;text-align:center">${_sumMin>0?(min/_sumMin*100).toFixed(1):0}%</span>
       <span style="font-weight:700">${tooShort?'⚠ ':''}${min.toFixed(1)} דק'</span>
     </div>`;
   }).join('');
@@ -639,12 +642,14 @@ function renderProductPricing(){
     const cRates=cutPriced.map(s=>_pricingStepRate(s.station,s.level,avgAll)+oh);
     const cBud=splitStepBudget(cutPriced.map(s=>+s.manualMin>0?+s.manualMin:0),cutPriced.map(s=>s.level),cRates,cutBudget,weights);
     let cutMin=0;
+    const _cMin=cutPriced.map((s,i)=>s.manualMin>0?+s.manualMin:cBud[i].min),_cSum=_cMin.reduce((a,b)=>a+b,0);
     const cutRows=cutPriced.map((s,i)=>{
       const manual=s.manualMin>0,min=manual?s.manualMin:cBud[i].min;
       cutMin+=min;_ordMin.push({ri:s.ri,station:s.station,min,cut:true});
       return`<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:0.5px solid var(--brd);font-size:12px">
         <span style="flex:1;min-width:110px">✂ ${esc(s.name)}${manual?' <span style="font-size:10px;color:var(--txt3)">✎ ידני</span>':''}</span>
         <span style="color:var(--txt3)">₪${cBud[i].ils.toFixed(2)}</span>
+        <span style="color:var(--txt2);min-width:38px;text-align:center">${_cSum>0?(min/_cSum*100).toFixed(1):0}%</span>
         <span style="font-weight:700">${min.toFixed(1)} דק'</span></div>`;
     }).join('');
     const warns=[
