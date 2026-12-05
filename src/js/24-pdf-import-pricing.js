@@ -521,7 +521,7 @@ function syncProfitFields(src){
   renderProductPricing();
 }
 // ⏳ שורת "מותר לפי יעד הרווח" + כפתור החל (05/12/2026). pairs=[[ri,דקות]]
-let _pmAlwSets={},_pmAlwN=0;
+let _pmAlwSets={},_pmAlwN=0,_pmAlwUndo=[]; // ↩ ביטול: [[שדה הדקות, הערך הקודם]] לכל החלה — שדות ולא אינדקסים (שורה שנמחקה/הוזזה)
 function _pmAlwLine(alw,cur,pairs){
   const k=++_pmAlwN;_pmAlwSets[k]=pairs;const d=alw-cur,up=d>0;
   return`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12px;font-weight:700;color:${up?'var(--green-txt)':'var(--red-txt)'}">
@@ -532,8 +532,19 @@ function _pmAlwApply(k){
   const pairs=_pmAlwSets[k];if(!pairs)return;
   if(!confirm(`לעדכן את הדקות של ${pairs.length} שלבים לזמן המותר לפי יעד הרווח?
 השינוי נשמר רק אחרי "שמור".`))return;
-  const rows=[...document.querySelectorAll('#pm-tasksteps-list .ts-row')];
-  pairs.forEach(([ri,m])=>{const el=rows[ri]?.querySelector('[data-f="manualMin"]');if(el&&m>0){el.value=m;el.dispatchEvent(new Event('input',{bubbles:true}));}});
+  const rows=[...document.querySelectorAll('#pm-tasksteps-list .ts-row')],undo=[];
+  pairs.forEach(([ri,m])=>{const el=rows[ri]?.querySelector('[data-f="manualMin"]');if(el&&m>0){undo.push([el,el.value]);el.value=m;el.dispatchEvent(new Event('input',{bubbles:true}));}});
+  if(undo.length)_pmAlwUndo.push(undo);
+  renderProductPricing();
+}
+// ↩ מחזיר את הדקות שלפני ההחלה האחרונה (רק בחלון הפתוח; אחרי "שמור" ופתיחה מחדש השדות כבר אחרים)
+function _pmAlwUndoHtml(){
+  _pmAlwUndo=_pmAlwUndo.filter(u=>u.some(([el])=>el.isConnected));
+  return _pmAlwUndo.length?`<div style="margin-top:4px"><button type="button" class="btn" style="font-size:12px;padding:4px 10px" onclick="_pmAlwRevert()">↩ בטל החלה — החזר את הדקות הקודמות</button></div>`:'';
+}
+function _pmAlwRevert(){
+  const u=_pmAlwUndo.pop();if(!u)return;
+  u.forEach(([el,v])=>{if(el.isConnected){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}});
   renderProductPricing();
 }
 let _pmOrdMin=[]; // דקות ליחידה פר שלב מהחישוב האחרון — להדפסת השלבים (printWorkSteps)
@@ -691,7 +702,7 @@ function renderProductPricing(){
     <div style="font-size:11px;color:var(--txt3);margin:4px 0 2px">${headLine}</div>
     ${rows}
     <div style="font-size:13px;font-weight:700;color:var(--green-txt);margin-top:6px">⏱ סה"כ ${allManual?'זמן שהוזן':'זמן עבודה מתוקצב'} ליחידה${cutPriced.length?' <span style="font-size:11px;font-weight:400;color:var(--txt3)">(תפירה בלבד — הגזירה בנפרד למטה)</span>':''}: ${totalMin.toFixed(1)} דק'</div>
-    ${_alwShow?_pmAlwLine(_alwSum,_sumMin,shownSteps.map((s,i)=>[s.ri,_alw[i]])):''}
+    ${_alwShow?_pmAlwLine(_alwSum,_sumMin,shownSteps.map((s,i)=>[s.ri,_alw[i]])):''}${_pmAlwUndoHtml()}
     ${derivedLine}
     ${actualLine}
     ${shortWarn}</div>${cutLine}${_orderDeptTimeHtml(_ordMin)}`;
