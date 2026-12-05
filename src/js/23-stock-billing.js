@@ -736,8 +736,8 @@ function deliveryNoteHtml(p,sh,idx,count,vd){
   // 👕 (05/12/2026) בתעודה הרגילה האחרונה של ההזמנה — אזכור הדגמים שנשארו אצל הלקוח (תעודה, תאריך, כמות)
   let lastReg=-1;list.forEach((s,i)=>{if(!isSmpSh(s)&&!s.kept)lastReg=i;});
   const keptOth=!vd&&!smp&&!sh?.kept&&idx===lastReg?list.filter((s,i)=>i!==idx&&s.kept&&!isSmpSh(s)):[];
-  // 👕 וגם דגם מקורי שהוחזר ללקוח בתעודה אחרת (orig) — באותה תעודה אחרונה
-  const origOth=!vd&&!smp&&!sh?.kept&&idx===lastReg?list.filter((s,i)=>i!==idx&&+s.orig>0):[];
+  // 👕 וגם דגם מקורי שהוחזר ללקוח בתעודה אחרת (orig) — באותה תעודה אחרונה. יצא עם דגם לאישור שחזר למפעל ⇒ חזר איתו, לא נשאר אצל הלקוח
+  const origOth=!vd&&!smp&&!sh?.kept&&idx===lastReg?list.filter((s,i)=>i!==idx&&+s.orig>0&&!(isSmpSh(s)&&smpBack(s))):[];
   const balance=ordered?Math.max(0,ordered-upto):0;
   // יצא יותר ממה שהוזמן: "יתרה להשלמה: 0" הסתיר את העובדה. העודף מוצג במפורש,
   // ולפי המצב **באותו משלוח** — כמו כל שאר המספרים על התעודה.
