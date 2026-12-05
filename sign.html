@@ -77,7 +77,10 @@ function render(){
     <div class="card" id="act">${signed?okHtml(signed):formHtml()}</div>`;
   const fr=$('doc');fr.srcdoc=D.html;
   // התעודה בנויה לרוחב A4 (~794px) — בטלפון מקטינים אותה לרוחב המסך (zoom), בלי גלילה הצידה
-  fr.onload=()=>{try{const h=fr.contentDocument.documentElement,w=h.scrollWidth,k=Math.min(1,(fr.clientWidth-4)/Math.max(w,1));
+  // 📏 הרוחב = מהאלמנט הכי שמאלי עד הכי ימני — בעברית חריגה שמאלה לא נכנסת ל-scrollWidth (שורת החתימות בתעודה עם מידה אחת)
+  fr.onload=()=>{try{const h=fr.contentDocument.documentElement;let l=0,r=h.clientWidth;
+    fr.contentDocument.querySelectorAll('body *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width){if(b.left<l)l=b.left;if(b.right>r)r=b.right;}});
+    const w=Math.max(h.scrollWidth,r-l),k=Math.min(1,(fr.clientWidth-4)/Math.max(w,1));
     if(k<1)h.style.zoom=k;fr.style.height=(h.scrollHeight*(k<1&&!('zoom' in h.style)?k:1)+24)+'px';}catch(e){fr.style.height='900px';}};
   if(!signed)initPad();
 }

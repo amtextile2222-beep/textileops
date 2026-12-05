@@ -28,10 +28,28 @@ function _dnRcvHtml(sh,heDate){
   <div><b>תאריך קבלה</b> ${esc(heDate(String(r.d||'')))}</div>`;
 }
 // סטטוס בשורת התעודה (רשימת התעודות)
-function _dnSignCell(s,heDate){
-  if(s.rcv)return`<div style="font-size:10px;font-weight:700;color:var(--green-txt,#16a34a)" title="אושר בחתימה דיגיטלית">✍ נחתמה · ${esc(s.rcv.n||'')} · ${esc(heDate(String(s.rcv.d||'')))}</div>`;
-  if(s.sgn)return'<div style="font-size:10px;color:var(--amber-txt)" title="נשלח קישור לחתימה — הלקוח עוד לא חתם">✍ נשלחה לחתימה</div>';
-  return'';
+function _dnSignCell(s,heDate,pid,i){
+  if(!s.rcv&&!s.sgn)return'';
+  // ↺ ביטול (מנהל) — חתימה בטעות / קישור שנשלח לא נכון
+  const x=S.user?.role==='manager'&&pid!=null?` <a href="#" onclick="event.preventDefault();dnSignCancel('${escj(pid)}',${i})" title="${s.rcv?'בטל את החתימה':'בטל את הקישור'}" style="text-decoration:none">↺</a>`:'';
+  if(s.rcv)return`<div style="font-size:10px;font-weight:700;color:var(--green-txt,#16a34a)" title="אושר בחתימה דיגיטלית">✍ נחתמה · ${esc(s.rcv.n||'')} · ${esc(heDate(String(s.rcv.d||'')))}${x}</div>`;
+  return`<div style="font-size:10px;color:var(--amber-txt)" title="נשלח קישור לחתימה — הלקוח עוד לא חתם">✍ נשלחה לחתימה${x}</div>`;
+}
+// ↺ ביטול חתימה / קישור (מנהל): מוחק את מסמך הקישור (Rules: מחיקה — מנהל) ואת sgn/rcv מהמשלוח ⇒ הקישור הישן
+// מציג "לא נמצאה", ושליחה חוזרת ב-✍ יוצרת קישור חדש
+async function dnSignCancel(pid,idx){
+  if(S.user?.role!=='manager'){showToast('⚠ מנהל בלבד','var(--red-txt)');return;}
+  const p=(S.products||[]).find(x=>x.id===pid);if(!p)return;
+  const list=prodShipments(p).map(x=>({...x})),s=list[idx];if(!s||(!s.rcv&&!s.sgn))return;
+  const no=String(s.no||0).padStart(4,'0');
+  if(!await showConfirm('↺ תעודה '+no,s.rcv?'לבטל את החתימה של <b>'+esc(s.rcv.n||'')+'</b>?<br>התעודה תחזור להיות לא חתומה, והקישור שנשלח יפסיק לעבוד.':'לבטל את הקישור לחתימה?<br>הקישור שנשלח יפסיק לעבוד.','↺ בטל','חזור'))return;
+  const t=s.sgn&&s.sgn.t;
+  try{if(t)await fbDel('dnSign',t);}catch(e){alert('ביטול הקישור נכשל: '+(e?.message||e));return;}
+  delete s.rcv;delete s.sgn;if(t)delete _dnRcvImg[t];
+  p.shipments=list;saveLS();
+  try{await fbReplaceFields('products',p.id,{shipments:list});}catch(e){alert('השמירה נכשלה: '+(e?.message||e));return;}
+  try{renderDNotes();}catch(e){}
+  showToast('↺ '+(t?'החתימה/הקישור בוטלו':'בוטל')+' — תעודה '+no,'var(--green-txt)');
 }
 async function dnSignSend(pid,idx){
   if(!_canPricing()){showToast('⚠ אין הרשאה','var(--red-txt)');return;}
