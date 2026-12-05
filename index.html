@@ -17459,7 +17459,12 @@ async function calcCosts(){
 
   // הוצאות משתנות לפי יום
   const varByDay={};
+  // ↩ הוצאה שנזקפה לחודש אחר (e.month ≠ חודש התשלום) — לא ביום התשלום אלא על ימי העבודה של החודש
+  //    שאליו היא שייכת (למטה, אחרי _mDen). עד 05/12/2026 נספרה ביום התשלום ⇒ חשבונות נובמבר
+  //    ששולמו ב-05/12 לא הופיעו בטווח של נובמבר (וגם לא בפירוט ההוצאות).
+  const _vShift=e=>!!e.month&&e.month!==String(e.date||'').slice(0,7);
   (S.costs.variableExpenses||[]).forEach(e=>{
+    if(_vShift(e))return;
     if(e.date>=from&&e.date<=to){
       varByDay[e.date]=(varByDay[e.date]||0)+Number(e.amount);
     }
@@ -17491,7 +17496,16 @@ async function calcCosts(){
   // 🧾 פירוט ההוצאות ללשונית "פירוט הוצאות" — אותם כללים בדיוק כמו totalOverhead:
   // נזקף רק יום שיש בו משימות (ההוצאה מתחלקת על משימות היום); יום בלי משימות — מוצג בנפרד.
   const _expItems=[];
+  const _fm=from.slice(0,7),_tm=to.slice(0,7);
   (S.costs.variableExpenses||[]).forEach(e=>{
+    if(_vShift(e)){
+      // כמו הקבועות: הסכום ÷ ימי העבודה של החודש (_mDen), לכל יום עם משימות בטווח
+      const m=e.month;if(m<_fm||m>_tm)return;
+      const amt=Number(e.amount)||0,dn=_mDen[m];let alloc=0;
+      if(dn&&dn.den){const per=amt/dn.den;Object.keys(byDay).forEach(d=>{if(d.slice(0,7)===m){varByDay[d]=(varByDay[d]||0)+per;alloc+=per;}});}
+      _expItems.push({date:e.date,desc:(e.desc||'')+' ↩ '+m,amount:alloc>0?alloc:amt,src:'var',on:alloc>0});
+      return;
+    }
     if(e.date>=from&&e.date<=to)_expItems.push({date:e.date,desc:e.desc||'',amount:Number(e.amount)||0,src:'var',on:!!byDay[e.date]});
   });
   (S.workerExpenses||[]).forEach(e=>{
