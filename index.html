@@ -20636,6 +20636,9 @@ function deliveryNoteHtml(p,sh,idx,count,vd){
   const ordered=vd?0:(_prodQty(p)||0);
   const upto=list.slice(0,idx+1).filter(s=>!isSmpSh(s)).reduce((t,s)=>t+(+s.total||0)+shUnsewn(s),0); // ✂ לא תפור יצא — לא "יתרה להשלמה" · 👕 דגם חוזר — לא נספר
   const smp=isSmpSh(sh);
+  // 👕 (05/12/2026) בתעודה הרגילה האחרונה של ההזמנה — אזכור הדגמים שנשארו אצל הלקוח (תעודה, תאריך, כמות)
+  let lastReg=-1;list.forEach((s,i)=>{if(!isSmpSh(s)&&!s.kept)lastReg=i;});
+  const keptOth=!vd&&!smp&&!sh?.kept&&idx===lastReg?list.filter((s,i)=>i!==idx&&s.kept&&!isSmpSh(s)):[];
   const balance=ordered?Math.max(0,ordered-upto):0;
   // יצא יותר ממה שהוזמן: "יתרה להשלמה: 0" הסתיר את העובדה. העודף מוצג במפורש,
   // ולפי המצב **באותו משלוח** — כמו כל שאר המספרים על התעודה.
@@ -20735,6 +20738,7 @@ body{position:relative}
     ${unsewn?line('לא תפור:',unsewn+" יח' (לא לחיוב)"):''}
     ${+sh?.orig?line('דגם מקורי:',(+sh.orig)+" יח' הוחזר"):''}
     ${smp?line('דגם לאישור:','יוחזר למפעל אחרי הבדיקה'):''}
+    ${keptOth.map(s=>line('דגם שנשאר אצל הלקוח:',(+s.total||0)+" יח' · תעודה "+String(s.no||0).padStart(4,'0')+" מ-"+heDate(String(s.date||'').slice(0,10))+" — לחיוב")).join('')}
     ${!smp&&sh?.kept?line('דגם לאישור:','נשאר אצל הלקוח'+(sh.kept.at?' ('+new Date(sh.kept.at).toLocaleDateString('he-IL')+')':'')+' — לחיוב'):''}
     ${packCount?line('חבילות:',packCount+(outer?' '+outerIn(outer):'')):line('אריזה:',outer)}
     ${line('סוג אריזה:',packModeName(sh&&sh.packMode))}
