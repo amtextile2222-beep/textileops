@@ -194,6 +194,12 @@ function bcTakenUnits(raw,tt,stamp){
     const s=taskStampOf(t);if(s!=null&&s!==stamp)continue;
     const k=coverKey(t);if(seen.has(k))continue;seen.add(k);n+=+t.qty||0;
   }
+  // 👕 דגמים לאישור מאותה מידה+צבע בהזמנה (גם פעילים) — נלקחו מהיתרה של ברקוד המידה, בשלבי תפירה/אריזה
+  const r=String(raw),p=bcOrderProd(r),st=(p?.workSteps||[]).find(s=>stepName(s).trim()===String(tt||'').trim());
+  if(p&&!p.isSample&&st&&['sew','pack'].includes(pipeFamOfStep(st))){
+    const ts=[...S.activeTasks,...S.histTasks].filter(t=>t.cust===r.slice(0,2)&&t.prod===r.slice(2,7)&&isSmpUnitTask(t)&&(()=>{const s=taskStampOf(t);return s==null||s===stamp;})());
+    n+=smpUnitsBySz(ts,false)[r.slice(7,8)+'|'+r.slice(11,13)]||0;
+  }
   return n;
 }
 // הכמות שהוזנה בשדה של הסורק (pfx = bc/ts/mgr) ומנקה אותו. 0 = ריק

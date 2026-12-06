@@ -1216,5 +1216,12 @@ function stepDoneMap(tasks){
     const mk=stepDoneKey(t.cust,t.prod,t.taskType,ps);
     map[mk]=(map[mk]||0)+taskUnits(t);
   }
+  // 👕 דגמים לאישור שנתפרו מההזמנה (calc.js — isSmpUnitTask) — יחידות גמורות בכל שלבי התפירה/אריזה של ההזמנה
+  const sm={};for(const t of tasks){if(!(t.duration>0)||!isSmpUnitTask(t))continue;const ps=taskOrderStamp(t,oldCache),ok=t.cust+'|'+t.prod+'|'+ps;(sm[ok]=sm[ok]||{c:t.cust,pr:t.prod,ps,ts:[]}).ts.push(t);}
+  for(const{c,pr,ps,ts}of Object.values(sm)){
+    const p=prodByStamp(c,pr,ps);if(!p||p.isSample)continue;
+    const su=Object.values(smpUnitsBySz(ts,true)).reduce((a,b)=>a+b,0);if(!su)continue;
+    (p.workSteps||[]).forEach(s=>{const f=pipeFamOfStep(s);if(f!=='sew'&&f!=='pack')return;const mk=stepDoneKey(c,pr,stepName(s).trim(),ps);map[mk]=(map[mk]||0)+su;});
+  }
   return map;
 }

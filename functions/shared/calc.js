@@ -24,6 +24,12 @@ function orderNoOf(raw){
 const taskBc=t=>t.bc||String(t.cust)+String(t.prod)+String(t.size||'0')+String(t.qty).padStart(3,'0')+String(t.col);
 // אילו יחידות כוסו = ברקוד+שלב (+splitId). בלי היום — בכוונה (ראה stepDoneKey באפליקציה)
 const coverKey=t=>taskBc(t)+'|'+String(t.taskType||'').trim().toLowerCase()+(t.splitId?'|'+t.splitId:'');
+// 👕 דגם לאישור מהזמנה רגילה (06/12/2026, החלטת המשתמש): משימה על ברקוד הדגם (מידה 9 · צבע 88) **עם מידה+צבע**
+// (נבחרו בסריקה) = יחידות גמורות של ההזמנה — נספרות בכל שלבי התפירה והאריזה ומנוכות מהיתרה של ברקוד המידה.
+// משימות דגם ישנות (בלי מידה/צבע) ותיקון (77) — לא.
+const isSmpUnitTask=t=>{if(!t||t.isRepair)return false;const b=String(taskBc(t));return b.slice(7,8)==='9'&&b.slice(11,13)==='88'&&String(t.size??'')!==''&&String(t.col??'')!=='';};
+// מידה|צבע ⇒ יחידות. המקסימום בין המשימות — כמה עובדות (גזירה, תפירה, גיהוץ) על אותם דגמים = אותן יחידות
+function smpUnitsBySz(tasks,closedOnly){const m={};for(const t of tasks||[]){if(!isSmpUnitTask(t)||(closedOnly&&!(t.duration>0)))continue;const k=String(t.size)+'|'+String(t.col);m[k]=Math.max(m[k]||0,+t.qty||0);}return m;}
 function stepName(s){return typeof s==='string'?s:(s?.name||'');}
 function stepStation(s){return(s&&typeof s==='object'&&s.station)?s.station:'';}
 
@@ -125,6 +131,8 @@ function pipeCore(p,tasks,units){
     const nm=String(t.taskType||'').trim();done[nm]=(done[nm]||0)+units(t);
   }
   // ✔ שלב שסומן ידנית כגמור (products.stepMarks) = כל הכמות
+  // 👕 דגמים לאישור שנתפרו מההזמנה — יחידות גמורות בכל שלבי התפירה והאריזה
+  if(!p.isSample){const su=Object.values(smpUnitsBySz(tasks,true)).reduce((a,b)=>a+b,0);if(su)for(const nm of [...steps.sew,...steps.pack])done[nm]=(done[nm]||0)+su;}
   for(const m of (p.stepMarks||[]))if(m&&m.n)done[m.n]=Math.max(done[m.n]||0,qty);
   // full/of קובעים את המצב; pct = יחידות שבוצעו מתוך כמות×שלבים (לתצוגת הלקוח)
   const fam=f=>{const ss=steps[f];if(!ss.length)return null;
