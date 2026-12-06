@@ -868,6 +868,7 @@ function compressImage(dataUrl, maxW, maxH, quality){
       c.getContext('2d').drawImage(img,0,0,w,h);
       res(c.toDataURL('image/jpeg',quality||0.7));
     };
+    img.onerror=()=>res(null); // לא תמונה (למשל PDF) — קודם נתקע בלי הודעה
     img.src=dataUrl;
   });
 }

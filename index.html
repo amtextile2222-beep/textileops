@@ -15133,7 +15133,7 @@ function renderInvChecks(){
       <button type="button" class="btn" style="font-size:12px" onclick="document.getElementById('chk-cam').click()">📷 צלם שיק</button>
       <button type="button" class="btn" style="font-size:12px" onclick="document.getElementById('chk-file').click()">📁 העלה צילום</button>
       <input id="chk-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="chkAddImgs(this)">
-      <input id="chk-file" type="file" accept="image/*" multiple class="hidden" onchange="chkAddImgs(this)">
+      <input id="chk-file" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="chkAddImgs(this)">
     </div>
     <div id="chk-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
     <div style="display:flex;gap:8px;margin-top:12px">
@@ -15174,7 +15174,7 @@ function renderTaxInvs(){
   const chkNo=id=>(d.checks||[]).find(c=>c.id===id)?.chk||'';
   const open=(d.checks||[]).filter(c=>!chkTaxOf(d,c));
   const inp='font-size:14px;padding:7px;border-radius:8px;border:1px solid var(--brd);background:var(--card);color:var(--txt);width:100%';
-  box.innerHTML=`<input id="tx-att" type="file" accept="image/*" multiple class="hidden" onchange="taxAttach(this)">
+  box.innerHTML=`<input id="tx-att" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="taxAttach(this)">
     <div class="sec" style="margin-top:16px;margin-bottom:6px">🧾 חשבוניות מס</div>
     <div style="font-size:12px;margin-bottom:6px;color:${!list.length?'var(--txt3)':left<=0.009?'var(--green-txt,#16a34a)':'var(--amber-txt)'};font-weight:${list.length?700:400}">${!list.length?'עדיין לא נרשמה חשבונית מס':left<=0.009?'✅ הוצאה חשבונית מס על כל הסכום':'הוצאה על '+dnMoney(taxSum(d))+' · נשאר '+dnMoney(left)}</div>
     ${list.length?`<div class="tbl-wrap"><table>
@@ -15206,7 +15206,7 @@ function renderTaxInvs(){
         <button type="button" class="btn" style="font-size:12px" onclick="document.getElementById('tx-cam').click()">📷 צלם חשבונית</button>
         <button type="button" class="btn" style="font-size:12px" onclick="document.getElementById('tx-file').click()">📁 העלה צילום</button>
         <input id="tx-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="taxAddImgs(this)">
-        <input id="tx-file" type="file" accept="image/*" multiple class="hidden" onchange="taxAddImgs(this)">
+        <input id="tx-file" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="taxAddImgs(this)">
       </div>
       <div id="tax-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
       <button class="btn primary" style="width:100%;margin-top:8px" onclick="saveTaxInv()">💾 רשום חשבונית מס</button>
@@ -15215,12 +15215,31 @@ function renderTaxInvs(){
 }
 // 📷 צילום חשבונית המס — בטופס הרישום (_taxImgs), או 📎 לרשומה קיימת (_taxAttId)
 let _taxImgs=[],_taxAttId='';
+// 📄 (06/12/2026) גם PDF (חשבונית שנסרקה/הורדה) — כל עמוד הופך לתמונה (pdf.js), עד max
+async function _fileToImgs(file,max){
+  if(max<=0)return[];
+  if(/pdf$/i.test(file.type)||/.pdf$/i.test(file.name)){
+    await _lib('pdfjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];
+    for(let i=1;i<=Math.min(pdf.numPages,max);i++){
+      const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v0.width,v0.height)),v=pg.getViewport({scale:sc});
+      const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
+      const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:cx,viewport:v}).promise;out.push(c.toDataURL('image/jpeg',0.6));
+    }
+    return out;
+  }
+  const raw=await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=()=>res(null);r.readAsDataURL(file);});
+  const im=raw&&await compressImage(raw,1600,1600,0.6);
+  return im?[im]:[];
+}
 async function _taxReadImgs(input,max){
   const out=[];
   for(const file of input.files){
     if(out.length>=max)break;
-    const raw=await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(file);});
-    out.push(await compressImage(raw,1600,1600,0.6));
+    try{const got=await _fileToImgs(file,max-out.length);if(!got.length)showToast('⚠ '+file.name+' — לא תמונה ולא PDF','var(--red-txt)');out.push(...got);}
+    catch(e){showToast('⚠ '+file.name+' — לא נקרא: '+(e.message||''),'var(--red-txt)',6000);}
   }
   input.value='';
   return out;
@@ -15293,13 +15312,9 @@ function renderChkThumbs(){
     <button type="button" onclick="_chkImgs.splice(${i},1);renderChkThumbs()" style="position:absolute;top:2px;left:2px;background:var(--red);color:#fff;border:none;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:12px">✕</button></div>`).join('');
 }
 async function chkAddImgs(input){
-  for(const file of input.files){
-    if(_chkImgs.length>=CHK_IMG_MAX){showToast('⚠ עד '+CHK_IMG_MAX+' צילומים לשיק','var(--amber-txt)');break;}
-    const raw=await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(file);});
-    // 1600px — מספיק לקרוא מספר שיק/חשבון; ~200KB לצילום
-    _chkImgs.push(await compressImage(raw,1600,1600,0.6));
-  }
-  input.value='';
+  if(_chkImgs.length>=CHK_IMG_MAX){showToast('⚠ עד '+CHK_IMG_MAX+' צילומים לשיק','var(--amber-txt)');input.value='';return;}
+  // 1600px — מספיק לקרוא מספר שיק/חשבון; ~200KB לצילום. גם PDF (_fileToImgs)
+  _chkImgs=_chkImgs.concat(await _taxReadImgs(input,CHK_IMG_MAX-_chkImgs.length));
   renderChkThumbs();
 }
 // 🔒 הוספה/מחיקה של שיק בטרנזקציה — קוראים את המערך העדכני מהשרת, לא את מה שנטען בפתיחת הרשימה
@@ -22018,6 +22033,7 @@ function compressImage(dataUrl, maxW, maxH, quality){
       c.getContext('2d').drawImage(img,0,0,w,h);
       res(c.toDataURL('image/jpeg',quality||0.7));
     };
+    img.onerror=()=>res(null); // לא תמונה (למשל PDF) — קודם נתקע בלי הודעה
     img.src=dataUrl;
   });
 }
