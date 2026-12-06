@@ -382,7 +382,37 @@ function bcGenerate(){
     new QRCode(qrWrap,{text:bcQr(code),width:150,height:150,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
     _qrOne(qrWrap);
   });
+  _bcApprCard(printArea,cust,prod,sfx);
   _bcRepairCard(printArea,cust,prod,sfx);
+}
+// 👕 כרטיס "דגם לאישור" בהזמנה רגילה (06/12/2026, בקשת המשתמש): הדגם הראשון שנתפר לאישור לא נסרק ⇒ הזמן שלו לא נכנס לעלות.
+// אותו ברקוד דגם (size 9 · col 88, כמות 1) ⇒ מסלול הדגם בסריקה (בלי שלבים/שערים, כל עובדת סורקת בתורה), המשימה
+// `👕 דגם ראשון` על חותמת ההזמנה ⇒ שעות בפועל בעלות/רווח של ההזמנה; לא מקדם שלבים ולא נספר ביחידות.
+// מסומן להדפסה רק אצל לקוח שמחייב דגם (customerInfo.smpReq/smpSer) — אחרת אפשר לסמן ידנית.
+function _bcApprCard(area,cust,prod,sfx){
+  if(!area)return;
+  const code=cust+prod+'9'+'001'+'88'+(sfx||'');
+  if(window._bcLastGen)window._bcLastGen.appr={code};
+  const div=document.createElement('div');
+  div.className='bc-card';div.dataset.col='appr';div.dataset.idx='appr';
+  div.style.cssText='background:#fff;border:3px solid #1d4ed8;border-radius:6px;padding:10px;display:flex;align-items:center;gap:12px;break-inside:avoid;grid-column:1/-1;position:relative';
+  const qrWrap=document.createElement('div');
+  qrWrap.style.cssText='flex-shrink:0;width:150px;height:150px;overflow:hidden';
+  const info=document.createElement('div');
+  info.style.cssText='text-align:right;line-height:2;flex:1';
+  info.innerHTML=`
+    <div style="font-size:15px;font-weight:800;color:#1d4ed8;margin-bottom:4px">👕 דגם לאישור</div>
+    <div style="font-size:13px;font-weight:700;color:#000">לקוח: ${cust}</div>
+    <div style="font-size:13px;font-weight:700;color:#000">מוצר: ${prod}</div>
+    ${bcOrderLbl(code)}
+    <div style="font-size:12px;color:#555">כל מי שעובדת על הדגם סורקת — הזמן נכנס לעלות ההזמנה</div>
+    <div style="font-size:11px;color:#555;margin-top:4px">${code}</div>`;
+  const cb=_bcSelCheckbox();const ci=(S.customerInfo||{})[cust]||{};cb.checked=!!(ci.smpReq||ci.smpSer);
+  div.appendChild(qrWrap);div.appendChild(info);div.appendChild(cb);
+  _bcNfcBtn(div,code,'👕 דגם לאישור');
+  area.appendChild(div);
+  new QRCode(qrWrap,{text:bcQr(code),width:150,height:150,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  _qrOne(qrWrap);
 }
 // 🔧 כרטיס ברקוד תיקון — בכל הזמנה (רגילה ודגם). מסומן כברירת מחדל כמו השאר; bcPrint מדפיס מה-DOM,
 // bcDownloadPDF מ-_bcLastGen.repair. בלי מידה/צבע/כמות — נבחרים בסריקה (repairPick).

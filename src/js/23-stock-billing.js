@@ -901,7 +901,7 @@ function _bcToggleSel(containerId,cls,check){
 // קורא את מצב הסימון הנוכחי מה-DOM (bc-print-area) — total/sample + אילו אינדקסים ב-items נבחרו
 function _bcSelSet(){
   const area=document.getElementById('bc-print-area');
-  const sel={total:true,sample:true,repair:true,items:new Set()};
+  const sel={total:true,sample:true,repair:true,appr:false,items:new Set()};
   if(!area)return sel;
   const totalCb=area.querySelector('.bc-card[data-idx="total"] .bc-sel');
   if(totalCb)sel.total=totalCb.checked;
@@ -909,9 +909,11 @@ function _bcSelSet(){
   if(sampleCb)sel.sample=sampleCb.checked;
   const repairCb=area.querySelector('.bc-card[data-idx="repair"] .bc-sel'); // 🔧
   if(repairCb)sel.repair=repairCb.checked;
+  const apprCb=area.querySelector('.bc-card[data-idx="appr"] .bc-sel'); // 👕 דגם לאישור
+  if(apprCb)sel.appr=apprCb.checked;
   area.querySelectorAll('.bc-card[data-idx]').forEach(c=>{
     const idx=c.dataset.idx;
-    if(idx==='total'||idx==='sample'||idx==='repair')return;
+    if(idx==='total'||idx==='sample'||idx==='repair'||idx==='appr')return;
     const cb=c.querySelector('.bc-sel');
     if(!cb||cb.checked)sel.items.add(parseInt(idx));
   });
@@ -978,7 +980,7 @@ function bcPrint(mode){
     const items=[]; // כל פריט = שורה שלמה, כדי שלעולם לא ייחתך באמצע
     [...byColor.entries()].forEach(([col,cards])=>{
       const colName=(COLORS_AR[col]||COLORS[col]||col);
-      const wide=col==='total'||col==='sample'||col==='repair'; // "כל הכמות" / 👕 דגם / 🔧 תיקון — בלי כותרת צבע, שורה שלמה
+      const wide=col==='total'||col==='sample'||col==='repair'||col==='appr'; // "כל הכמות" / 👕 דגם / 🔧 תיקון — בלי כותרת צבע, שורה שלמה
       const hdr=wide?'':`<div class="colhdr">צבע: ${col} · ${colName} — ${cards.length} יחידות</div>`;
       const per=wide?1:2; // כרטיס "כל הכמות" תופס שורה שלמה
       for(let i=0;i<cards.length;i+=per){
@@ -1101,6 +1103,13 @@ async function bcDownloadPDF(share){
       {t:'צבע: '+it.col+' · '+colName,mm:3.6,bold:true,color:'#000'},
       {t:code,mm:2.8,bold:false,color:'#555'}]});
   });
+  if(g.appr&&sel.appr)cards.push({qr:g.appr.code,lines:[ // 👕 דגם לאישור
+    {t:'👕 דגם לאישור',mm:4,bold:true,color:'#1d4ed8'},
+    {t:'לקוח: '+cust,mm:3.6,bold:true,color:'#000'},
+    {t:'מוצר: '+prod,mm:3.6,bold:true,color:'#000'},
+    ...(sfx?[{t:'🔢 הזמנה #'+sfx,mm:3.6,bold:true,color:'#059669'}]:[]),
+    {t:'הזמן נכנס לעלות ההזמנה',mm:3,bold:false,color:'#555'},
+    {t:g.appr.code,mm:2.8,bold:false,color:'#555'}]});
   if(g.repair&&sel.repair)cards.push({qr:g.repair.code,lines:[ // 🔧 תיקון
     {t:REPAIR_STEP,mm:4,bold:true,color:'#b45309'},
     {t:'לקוח: '+cust,mm:3.6,bold:true,color:'#000'},
