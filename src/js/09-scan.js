@@ -394,10 +394,10 @@ function _closeMeta(why){
 const CLOSE_LBL={
   he:{manual_end:'סיום ידני',new_task:'נפתחה משימה חדשה',swap_new:'הוחלפה במשימה חדשה',resume_paused:'חזרה למשימה מושהית',
     paused_new:'מושהית — נפתחה חדשה',paused_done:'מושהית — סומנה כהושלמה',station_handover:'המכונה נמסרה ל־',
-    station_stale:'מישהו אחר סרק את המכונה',station_overlap:'חפיפת מכונה — שוחרר/ה',station_audit:'ניקוי חפיפות',edit_end:'זמן סיום בעריכה',other:'לא ידוע'},
+    station_stale:'מישהו אחר סרק את המכונה',station_overlap:'חפיפת מכונה — שוחרר/ה',station_audit:'ניקוי חפיפות',edit_end:'זמן סיום בעריכה',order_shipped:'ההזמנה נשלחה במלואה',other:'לא ידוע'},
   ar:{manual_end:'إنهاء يدوي',new_task:'فُتحت مهمة جديدة',swap_new:'استُبدلت بمهمة جديدة',resume_paused:'عودة لمهمة موقوفة',
     paused_new:'موقوفة — فُتحت جديدة',paused_done:'موقوفة — اكتملت',station_handover:'سُلّمت الماكينة لـ',
-    station_stale:'شخص آخر مسح الماكينة',station_overlap:'تداخل ماكينة — تم التحرير',station_audit:'تنظيف التداخلات',edit_end:'وقت انتهاء بالتعديل',other:'غير معروف'}
+    station_stale:'شخص آخر مسح الماكينة',station_overlap:'تداخل ماكينة — تم التحرير',station_audit:'تنظيف التداخلات',edit_end:'وقت انتهاء بالتعديل',order_shipped:'الطلبية أُرسلت بالكامل',other:'غير معروف'}
 };
 function closeInfoHtml(t){
   if(!t||!t.closeReason)return'';

@@ -590,6 +590,8 @@ async function confirmShip(){
         '✅ נשארו אצל הלקוח — לחיוב','↩ חזרו למפעל (היום)','לא לשנות עכשיו');
     }
   }
+  // 🏁 (06/12/2026) משלוח שמשלים את ההזמנה ⇒ אחרי השמירה נשאל על משימות שעדיין פתוחות עליה (רهام 00246 נשארה רצה)
+  const _ordQ=_prodQty(p),_fullShip=!smp&&!rs&&_ordQ>0&&shipsReal(p).reduce((t,s)=>t+(+s.total||0)+shUnsewn(s),0)+qty+_shipUnsewnSum()>=_ordQ;
   const matNoPrice=mats.filter(m=>!m.price&&!m.own&&!packIncl(m.k)).map(m=>packMatName(m.k));
   if(matNoPrice.length&&canSeePackPrice()&&!await showConfirm('חומר בלי מחיר','אין מחיר במחירון ל: '+matNoPrice.join(', ')+'. הכמות תירשם אבל תסומן בדוח כחסרת מחיר. להמשיך?','המשך','חזור'))return;
   // 🚚 **כל אישור יוצר משלוח חדש עם תעודה משלו** — לא דורס את הקודם.
@@ -654,6 +656,28 @@ async function confirmShip(){
   // 🖨 הדפסה מיד אחרי האישור — עד כאן היה צריך לחזור לכרטיס המוצר וללחוץ על
   // הכפתור. ההשהיה נותנת לרינדור ול-toast להסתיים לפני שגיליון ההדפסה חוטף מיקוד.
   if(autoPrint)setTimeout(()=>{try{printDeliveryNote(p.id,list.length-1);}catch(e){}},400);
+  if(_fullShip)setTimeout(()=>_shipCloseOpenTasks(p),autoPrint?1500:300);
+}
+// 🏁 משימות פתוחות (רצות/מושהות) על הזמנה שנשלחה במלואה — שואלים ולא סוגרים לבד (ייתכן שעוד עובדים עליה)
+function _ordOpenTasks(p){
+  const st=prodStampOf(p);
+  return (S.activeTasks||[]).filter(t=>t&&t.cust===p.cust&&t.prod===p.prod&&!_isClosedTask(t.id)&&(()=>{const s=taskStampOf(t);return s==null?findProd(p.cust,p.prod)===p:+s===st;})());
+}
+async function _shipCloseOpenTasks(p){
+  const ts=_ordOpenTasks(p);if(!ts.length)return;
+  const ln=ts.map(t=>'• <b>'+esc(t.workerName||'')+'</b> · '+esc(t.taskType||'')+(t.paused?' ⏸':'')+(t.qty?' · '+t.qty+" יח'":'')).join('<br>');
+  if(!await showConfirm('🏁 משימות פתוחות על ההזמנה','ההזמנה נשלחה במלואה, אבל עדיין פתוחות עליה '+ts.length+' משימות:<br>'+ln+'<br><br>לסיים אותן עכשיו?','🏁 סיים','השאר פתוחות'))return;
+  const endTime=srvNow(),groups={};
+  ts.forEach(t=>{const k=t.batchId?t.workerId+'|'+t.batchId:'s|'+t.id;(groups[k]=groups[k]||[]).push(t);});
+  let n=0;
+  for(const g of Object.values(groups)){try{
+    // משימה מצביר (עבדה במקביל על עוד הזמנה) — רק החלק היחסי שלה, השאר ממשיכות לרוץ
+    if(g[0].batchId&&S.activeTasks.filter(x=>x.batchId===g[0].batchId&&x.workerId===g[0].workerId).length>1)await closeBatchProportional(g,endTime,'order_shipped');
+    else await closeTasksBatchAware(g,endTime,'order_shipped');
+    n+=g.length;
+  }catch(e){console.warn('close shipped:',e);}}
+  saveLS();try{renderTasks();renderMgrTasks();}catch(e){}
+  showToast('🏁 '+n+' משימות נסגרו','var(--green-txt)');
 }
 function addStation(d,btn){
   const inp=btn.previousElementSibling;const v=(inp?.value||'').trim();

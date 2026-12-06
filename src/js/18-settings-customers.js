@@ -419,6 +419,12 @@ function editCustomerInfo(code){
     ${fld('cinfo-contact','איש קשר',ci.contact)}
     ${fld('cinfo-phone','טלפון',ci.phone)}
     ${fld('cinfo-taxid','ח.פ. / ע.מ.',ci.taxId)}
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">👕 דגם לאישור</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="cinfo-smpreq" style="width:auto" ${ci.smpReq?'checked':''}/> חובה לשלוח דגם לאישור בתחילת העבודה</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-top:4px"><input type="checkbox" id="cinfo-smpser" style="width:auto" ${ci.smpSer?'checked':''}/> חובה לשלוח סדרת מידות לאישור — לפחות <input type="number" id="cinfo-smpsern" min="2" max="8" value="${+ci.smpSerN||3}" style="width:48px;font-size:13px;padding:2px 4px"/> מידות</label>
+      <div style="font-size:11px;color:var(--txt3);margin-top:4px">תזכורת בלוח מצב הזמנות ובטלגרם: דגם — כשמתחילה תפירה ועוד לא נשלחה תעודת "דגם לאישור"; סדרה — כשנתפרו מספיק מידות ועוד לא נשלחה תעודת דגם עם המידות האלה</div>
+    </div>
     ${S.user?.role==='manager'?`<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">🚚 בדף המעקב של הלקוח</div>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="cinfo-showdue" style="width:auto" ${ci.showDue?'checked':''}/> 📅 להציג את תאריך האספקה שביקש</label>
@@ -636,7 +642,10 @@ function saveCustomerInfo(code){
   const _shChg=!!sd&&(!!old.showDue!==ci.showDue||!!old.showEta!==ci.showEta||(+old.etaRes||0)!==ci.etaRes);
   // ⚠️ השרת לא מאזין ל-customerInfo ⇒ שינוי בתצוגה מרענן את המטמון של דף הלקוח (adminSettings/trackBump — מנהל)
   if(_shChg&&S.fbConnected&&db){try{const{doc,setDoc}=window._fb;setDoc(doc(db,'adminSettings','trackBump'),{[code]:Date.now()},{merge:true}).catch(()=>{});}catch(e){}}
-  for(const k of ['showDue','showEta','etaRes'])if(!ci[k])delete ci[k];
+  // 👕 (06/12/2026) לקוח שמחייב דגם / סדרת מידות לאישור — 34-smp-req.js
+  const _sr=document.getElementById('cinfo-smpreq');
+  if(_sr){ci.smpReq=_sr.checked;ci.smpSer=!!document.getElementById('cinfo-smpser')?.checked;ci.smpSerN=ci.smpSer?Math.max(2,Math.min(8,parseInt(document.getElementById('cinfo-smpsern')?.value,10)||3)):0;}
+  for(const k of ['showDue','showEta','etaRes','smpReq','smpSer','smpSerN'])if(!ci[k])delete ci[k];
   // ✏️ שם הלקוח נערך מכאן — עד כאן הייתה רק הוספה ומחיקה, ותיקון שם (או הוספת
   // מילה לשם קיים) חייב מחיקה והקמה מחדש. שם ריק **לא מוחק** את השם הקיים:
   // מחיקה היא פעולה נפרדת ומכוונת, לא תופעת לוואי של שדה שהתרוקן.

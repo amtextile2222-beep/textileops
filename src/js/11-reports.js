@@ -553,8 +553,8 @@ async function _pipeCompute(){
     const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,oldCache);
     (byOrder[k]||(byOrder[k]=[])).push(t);
   }
-  return _pipeRows=prods.map(p=>({p,st:pipeStateOf(p,byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[]),
-                            entry:pipeEntryDate(p),ship:pipeShipDate(p)}));
+  return _pipeRows=prods.map(p=>{const ts=byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[],st=pipeStateOf(p,ts);
+    return{p,st,entry:pipeEntryDate(p),ship:pipeShipDate(p),req:smpReqOf(p,ts,st)};}); // 👕 req — לקוח שמחייב דגם לאישור (34)
 }
 async function buildPipelineReport(){
   const el=document.getElementById('rp-pipe-body');if(!el)return;
@@ -624,6 +624,7 @@ async function buildPipelineReport(){
             if(!f||!f.low||!f.low.length||f.low.length===f.of)return '';
             return `<div style="width:100%;font-size:10px;color:var(--amber-txt,#b45309)">⏳ ${esc(f.low.slice(0,3).join(' · '))}${f.low.length>3?' · +'+(f.low.length-3):''}</div>`;})()}
           ${shipHere?`<span class="badge blue" style="font-size:9px" title="${esc('הופקה תעודת משלוח '+(pipeDnDate(p)||'')+' — ממתין לסימון יציאה')}">🧾 תעודה הופקה</span>`:''}
+          ${spSew?'':smpReqBadges(r.req)}
         </div>
         ${(()=>{ // ⚠ חוסרים פתוחים — על הכרטיס, וכפתור לחלון החוסרים (מנהל/אחראי)
           const op=shortOpen(p);

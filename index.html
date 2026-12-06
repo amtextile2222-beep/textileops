@@ -7861,10 +7861,10 @@ function _closeMeta(why){
 const CLOSE_LBL={
   he:{manual_end:'סיום ידני',new_task:'נפתחה משימה חדשה',swap_new:'הוחלפה במשימה חדשה',resume_paused:'חזרה למשימה מושהית',
     paused_new:'מושהית — נפתחה חדשה',paused_done:'מושהית — סומנה כהושלמה',station_handover:'המכונה נמסרה ל־',
-    station_stale:'מישהו אחר סרק את המכונה',station_overlap:'חפיפת מכונה — שוחרר/ה',station_audit:'ניקוי חפיפות',edit_end:'זמן סיום בעריכה',other:'לא ידוע'},
+    station_stale:'מישהו אחר סרק את המכונה',station_overlap:'חפיפת מכונה — שוחרר/ה',station_audit:'ניקוי חפיפות',edit_end:'זמן סיום בעריכה',order_shipped:'ההזמנה נשלחה במלואה',other:'לא ידוע'},
   ar:{manual_end:'إنهاء يدوي',new_task:'فُتحت مهمة جديدة',swap_new:'استُبدلت بمهمة جديدة',resume_paused:'عودة لمهمة موقوفة',
     paused_new:'موقوفة — فُتحت جديدة',paused_done:'موقوفة — اكتملت',station_handover:'سُلّمت الماكينة لـ',
-    station_stale:'شخص آخر مسح الماكينة',station_overlap:'تداخل ماكينة — تم التحرير',station_audit:'تنظيف التداخلات',edit_end:'وقت انتهاء بالتعديل',other:'غير معروف'}
+    station_stale:'شخص آخر مسح الماكينة',station_overlap:'تداخل ماكينة — تم التحرير',station_audit:'تنظيف التداخلات',edit_end:'وقت انتهاء بالتعديل',order_shipped:'الطلبية أُرسلت بالكامل',other:'غير معروف'}
 };
 function closeInfoHtml(t){
   if(!t||!t.closeReason)return'';
@@ -9857,8 +9857,8 @@ async function _pipeCompute(){
     const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,oldCache);
     (byOrder[k]||(byOrder[k]=[])).push(t);
   }
-  return _pipeRows=prods.map(p=>({p,st:pipeStateOf(p,byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[]),
-                            entry:pipeEntryDate(p),ship:pipeShipDate(p)}));
+  return _pipeRows=prods.map(p=>{const ts=byOrder[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[],st=pipeStateOf(p,ts);
+    return{p,st,entry:pipeEntryDate(p),ship:pipeShipDate(p),req:smpReqOf(p,ts,st)};}); // 👕 req — לקוח שמחייב דגם לאישור (34)
 }
 async function buildPipelineReport(){
   const el=document.getElementById('rp-pipe-body');if(!el)return;
@@ -9928,6 +9928,7 @@ async function buildPipelineReport(){
             if(!f||!f.low||!f.low.length||f.low.length===f.of)return '';
             return `<div style="width:100%;font-size:10px;color:var(--amber-txt,#b45309)">⏳ ${esc(f.low.slice(0,3).join(' · '))}${f.low.length>3?' · +'+(f.low.length-3):''}</div>`;})()}
           ${shipHere?`<span class="badge blue" style="font-size:9px" title="${esc('הופקה תעודת משלוח '+(pipeDnDate(p)||'')+' — ממתין לסימון יציאה')}">🧾 תעודה הופקה</span>`:''}
+          ${spSew?'':smpReqBadges(r.req)}
         </div>
         ${(()=>{ // ⚠ חוסרים פתוחים — על הכרטיס, וכפתור לחלון החוסרים (מנהל/אחראי)
           const op=shortOpen(p);
@@ -15614,6 +15615,8 @@ async function confirmShip(){
         '✅ נשארו אצל הלקוח — לחיוב','↩ חזרו למפעל (היום)','לא לשנות עכשיו');
     }
   }
+  // 🏁 (06/12/2026) משלוח שמשלים את ההזמנה ⇒ אחרי השמירה נשאל על משימות שעדיין פתוחות עליה (רهام 00246 נשארה רצה)
+  const _ordQ=_prodQty(p),_fullShip=!smp&&!rs&&_ordQ>0&&shipsReal(p).reduce((t,s)=>t+(+s.total||0)+shUnsewn(s),0)+qty+_shipUnsewnSum()>=_ordQ;
   const matNoPrice=mats.filter(m=>!m.price&&!m.own&&!packIncl(m.k)).map(m=>packMatName(m.k));
   if(matNoPrice.length&&canSeePackPrice()&&!await showConfirm('חומר בלי מחיר','אין מחיר במחירון ל: '+matNoPrice.join(', ')+'. הכמות תירשם אבל תסומן בדוח כחסרת מחיר. להמשיך?','המשך','חזור'))return;
   // 🚚 **כל אישור יוצר משלוח חדש עם תעודה משלו** — לא דורס את הקודם.
@@ -15678,6 +15681,28 @@ async function confirmShip(){
   // 🖨 הדפסה מיד אחרי האישור — עד כאן היה צריך לחזור לכרטיס המוצר וללחוץ על
   // הכפתור. ההשהיה נותנת לרינדור ול-toast להסתיים לפני שגיליון ההדפסה חוטף מיקוד.
   if(autoPrint)setTimeout(()=>{try{printDeliveryNote(p.id,list.length-1);}catch(e){}},400);
+  if(_fullShip)setTimeout(()=>_shipCloseOpenTasks(p),autoPrint?1500:300);
+}
+// 🏁 משימות פתוחות (רצות/מושהות) על הזמנה שנשלחה במלואה — שואלים ולא סוגרים לבד (ייתכן שעוד עובדים עליה)
+function _ordOpenTasks(p){
+  const st=prodStampOf(p);
+  return (S.activeTasks||[]).filter(t=>t&&t.cust===p.cust&&t.prod===p.prod&&!_isClosedTask(t.id)&&(()=>{const s=taskStampOf(t);return s==null?findProd(p.cust,p.prod)===p:+s===st;})());
+}
+async function _shipCloseOpenTasks(p){
+  const ts=_ordOpenTasks(p);if(!ts.length)return;
+  const ln=ts.map(t=>'• <b>'+esc(t.workerName||'')+'</b> · '+esc(t.taskType||'')+(t.paused?' ⏸':'')+(t.qty?' · '+t.qty+" יח'":'')).join('<br>');
+  if(!await showConfirm('🏁 משימות פתוחות על ההזמנה','ההזמנה נשלחה במלואה, אבל עדיין פתוחות עליה '+ts.length+' משימות:<br>'+ln+'<br><br>לסיים אותן עכשיו?','🏁 סיים','השאר פתוחות'))return;
+  const endTime=srvNow(),groups={};
+  ts.forEach(t=>{const k=t.batchId?t.workerId+'|'+t.batchId:'s|'+t.id;(groups[k]=groups[k]||[]).push(t);});
+  let n=0;
+  for(const g of Object.values(groups)){try{
+    // משימה מצביר (עבדה במקביל על עוד הזמנה) — רק החלק היחסי שלה, השאר ממשיכות לרוץ
+    if(g[0].batchId&&S.activeTasks.filter(x=>x.batchId===g[0].batchId&&x.workerId===g[0].workerId).length>1)await closeBatchProportional(g,endTime,'order_shipped');
+    else await closeTasksBatchAware(g,endTime,'order_shipped');
+    n+=g.length;
+  }catch(e){console.warn('close shipped:',e);}}
+  saveLS();try{renderTasks();renderMgrTasks();}catch(e){}
+  showToast('🏁 '+n+' משימות נסגרו','var(--green-txt)');
 }
 function addStation(d,btn){
   const inp=btn.previousElementSibling;const v=(inp?.value||'').trim();
@@ -16115,6 +16140,12 @@ function editCustomerInfo(code){
     ${fld('cinfo-contact','איש קשר',ci.contact)}
     ${fld('cinfo-phone','טלפון',ci.phone)}
     ${fld('cinfo-taxid','ח.פ. / ע.מ.',ci.taxId)}
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">👕 דגם לאישור</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="cinfo-smpreq" style="width:auto" ${ci.smpReq?'checked':''}/> חובה לשלוח דגם לאישור בתחילת העבודה</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-top:4px"><input type="checkbox" id="cinfo-smpser" style="width:auto" ${ci.smpSer?'checked':''}/> חובה לשלוח סדרת מידות לאישור — לפחות <input type="number" id="cinfo-smpsern" min="2" max="8" value="${+ci.smpSerN||3}" style="width:48px;font-size:13px;padding:2px 4px"/> מידות</label>
+      <div style="font-size:11px;color:var(--txt3);margin-top:4px">תזכורת בלוח מצב הזמנות ובטלגרם: דגם — כשמתחילה תפירה ועוד לא נשלחה תעודת "דגם לאישור"; סדרה — כשנתפרו מספיק מידות ועוד לא נשלחה תעודת דגם עם המידות האלה</div>
+    </div>
     ${S.user?.role==='manager'?`<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">🚚 בדף המעקב של הלקוח</div>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="cinfo-showdue" style="width:auto" ${ci.showDue?'checked':''}/> 📅 להציג את תאריך האספקה שביקש</label>
@@ -16332,7 +16363,10 @@ function saveCustomerInfo(code){
   const _shChg=!!sd&&(!!old.showDue!==ci.showDue||!!old.showEta!==ci.showEta||(+old.etaRes||0)!==ci.etaRes);
   // ⚠️ השרת לא מאזין ל-customerInfo ⇒ שינוי בתצוגה מרענן את המטמון של דף הלקוח (adminSettings/trackBump — מנהל)
   if(_shChg&&S.fbConnected&&db){try{const{doc,setDoc}=window._fb;setDoc(doc(db,'adminSettings','trackBump'),{[code]:Date.now()},{merge:true}).catch(()=>{});}catch(e){}}
-  for(const k of ['showDue','showEta','etaRes'])if(!ci[k])delete ci[k];
+  // 👕 (06/12/2026) לקוח שמחייב דגם / סדרת מידות לאישור — 34-smp-req.js
+  const _sr=document.getElementById('cinfo-smpreq');
+  if(_sr){ci.smpReq=_sr.checked;ci.smpSer=!!document.getElementById('cinfo-smpser')?.checked;ci.smpSerN=ci.smpSer?Math.max(2,Math.min(8,parseInt(document.getElementById('cinfo-smpsern')?.value,10)||3)):0;}
+  for(const k of ['showDue','showEta','etaRes','smpReq','smpSer','smpSerN'])if(!ci[k])delete ci[k];
   // ✏️ שם הלקוח נערך מכאן — עד כאן הייתה רק הוספה ומחיקה, ותיקון שם (או הוספת
   // מילה לשם קיים) חייב מחיקה והקמה מחדש. שם ריק **לא מוחק** את השם הקיים:
   // מחיקה היא פעולה נפרדת ומכוונת, לא תופעת לוואי של שדה שהתרוקן.
@@ -24555,6 +24589,80 @@ async function dnSignSend(pid,idx){
     try{await navigator.clipboard.writeText(url);showToast('📋 הקישור הועתק','var(--green-txt)');}catch(e){prompt('העתק את הקישור:',url);}
   }
 }
+// ─── 👕 לקוח שמחייב דגם לאישור (06/12/2026, החלטת המשתמש) ─────────────────────────────
+// customerInfo[c].smpReq = דגם לאישור בתחילת העבודה · smpSer = סדרת מידות לאישור (smpSerN מידות, ברירת מחדל 3).
+// תזכורת בלבד — לא חוסם: תג על כרטיס ההזמנה בלוח מצב הזמנות + טלגרם (רישום משותף tgAlertLog, כל 3 ימים עד שנשלח).
+// • דגם ראשון — חסר כשהתחילה תפירה (נסרקה משימה במחלקת תפירה/אריזה) ואין אף תעודת דגם לאישור (או דגם שנשאר אצל הלקוח).
+// • סדרה — חסרה כשיש לפחות N מידות שסיימו את כל שלבי התפירה (יחידה אחת לפחות), ואין תעודת דגם עם N מידות שונות.
+// • נשלח ועוד לא אושר / לא אושר — תג בלבד (smpState).
+function _smpReqCfg(c){const ci=(S.customerInfo||{})[c]||{};return{first:!!ci.smpReq,ser:!!ci.smpSer,n:Math.max(2,Math.min(8,+ci.smpSerN||3))};}
+const _smpShs=p=>prodShipments(p).filter(s=>isSmpSh(s)||s.kept);
+const _shSizes=s=>new Set((s.rows||[]).filter(r=>!isUnsewn(r)&&(parseInt(r.qty)||0)>0).map(r=>String(r.size??'')));
+// מידות שסיימו את כל שלבי התפירה של המוצר (לפחות יחידה) — מהמשימות שנסגרו
+function _sewnSizes(p,tasks){
+  const sewSt=(p.workSteps||[]).filter(s=>pipeFamOfStep(s)==='sew').map(s=>stepName(s).trim()).filter(Boolean);
+  const seen=new Set(),d={};
+  for(const t of tasks||[]){
+    if(!(t.duration>0)||pipeFamOfDept(t.dept)!=='sew')continue;
+    const k=coverKey(t);if(seen.has(k))continue;seen.add(k);
+    const z=String(t.size??''),nm=String(t.taskType||'').trim();(d[z]=d[z]||{})[nm]=1;
+  }
+  return Object.keys(d).filter(z=>!sewSt.length||sewSt.every(nm=>d[z][nm]));
+}
+// null = אין דרישה / אין מה להציג. a = התראות לשליחה (first/ser), w = מצב הדגם שנשלח (תג בלבד)
+function smpReqOf(p,tasks,st){
+  if(!p||p.isSample)return null;
+  const c=_smpReqCfg(p.cust);if(!c.first&&!c.ser)return null;
+  if(st&&st.shipped)return null; // כבר יצאה תעודה רגילה
+  const shs=_smpShs(p),a=[];
+  const started=!!st&&(st.scans.sew>0||st.scans.pack>0);
+  if(c.first&&started&&!shs.length)a.push({k:'first',txt:'👕 צריך לשלוח דגם לאישור'});
+  if(c.ser&&!shs.some(s=>_shSizes(s).size>=c.n)){
+    const z=_sewnSizes(p,tasks);
+    if(z.length>=c.n)a.push({k:'ser',txt:'📏 צריך לשלוח סדרה של '+c.n+' מידות לאישור',sz:z.map(x=>szLbl(x,p))});
+  }
+  let w=null;
+  if(shs.length){const ss=smpState(p);
+    if(ss.dec&&ss.dec.k==='no'&&!ss.open)w={k:'no',txt:'✖ הדגם לא אושר'};
+    else if(ss.open)w={k:'wait',txt:'⏳ דגם ממתין לאישור'};}
+  return a.length||w?{a,w,n:c.n}:null;
+}
+// תגים על כרטיס ההזמנה בלוח
+function smpReqBadges(r){
+  if(!r)return'';
+  const sz=x=>x.sz?' (נתפרו מידות '+x.sz.join(', ')+')':'';
+  return r.a.map(x=>`<div style="width:100%;font-size:10px;font-weight:700;color:var(--red-txt)" title="${esc('הלקוח מחייב דגם לאישור — ראה פרטי לקוח'+sz(x))}">${esc(x.txt)}</div>`).join('')
+    +(r.w?`<div style="width:100%;font-size:10px;font-weight:700;color:${r.w.k==='no'?'var(--red-txt)':'var(--amber-txt,#b45309)'}">${esc(r.w.txt)}</div>`:'');
+}
+// 📨 בדיקה תקופתית לטלגרם — כל 10 דק' במכשיר מחובר, בשעות העבודה, אחרי שהמשימות הגיעו מהשרת.
+// המשימות = החלון שבזיכרון (14 יום) + הפעילות — מספיק כדי לזהות תחילת תפירה / מידות שנתפרו לאחרונה
+let _smpReqBusy=false;
+async function _smpReqTick(){
+  if(_smpReqBusy||!S.user||!db||!S.fbConnected||!_activeTasksReady||!S.settings?.waEnabled||!waInWorkingHours())return;
+  const prods=(S.products||[]).filter(p=>{const c=_smpReqCfg(p.cust);return(c.first||c.ser)&&!p.isSample;});
+  if(!prods.length)return;
+  _smpReqBusy=true;
+  try{
+    const by={},cache={};
+    for(const t of [...(S.histTasks||[]),...(S.activeTasks||[])]){const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,cache);(by[k]||(by[k]=[])).push(t);}
+    const items=[];
+    for(const p of prods){
+      const ts=by[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[];if(!ts.length)continue;
+      const r=smpReqOf(p,ts,pipeStateOf(p,ts));if(!r)continue;
+      r.a.forEach(x=>items.push({key:'smp'+x.k+':'+p.id,p,x}));
+    }
+    const fresh=items.filter(i=>!S.tgSentAlerts?.[i.key]);if(!fresh.length)return;
+    if(!S.tgSentAlerts)S.tgSentAlerts={};fresh.forEach(i=>{S.tgSentAlerts[i.key]=true;});
+    const got=await _tgClaimAlerts(fresh.map(i=>i.key),null);
+    const send=fresh.filter(i=>got.keys.includes(i.key));if(!send.length)return;
+    const lines=send.map(i=>i.x.txt+' — '+(S.customerNames?.[i.p.cust]||i.p.cust)+' · '+i.p.prod+(i.p.name?' '+i.p.name:'')+((parseInt(i.p.orderNo,10)||0)?' #'+String(i.p.orderNo).padStart(3,'0'):'')
+      +(i.x.sz?' (נתפרו מידות '+i.x.sz.join(', ')+')':''));
+    const ok=await sendTelegram('TextileOps — דגם לאישור:\n'+lines.join('\n'));
+    if(!ok)_tgReleaseAlerts(send.map(i=>i.key),false);
+  }catch(e){console.warn('smpReq:',e?.message||e);}
+  finally{_smpReqBusy=false;}
+}
+setInterval(_smpReqTick,10*60e3);setTimeout(_smpReqTick,90e3);
 </script>
 </body>
 </html>
