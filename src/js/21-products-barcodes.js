@@ -405,7 +405,7 @@ function _bcApprCard(area,cust,prod,sfx){
     <div style="font-size:13px;font-weight:700;color:#000">לקוח: ${cust}</div>
     <div style="font-size:13px;font-weight:700;color:#000">מוצר: ${prod}</div>
     ${bcOrderLbl(code)}
-    <div style="font-size:12px;color:#555">כל מי שעובדת על הדגם סורקת — הזמן נכנס לעלות ההזמנה</div>
+    <div style="font-size:12px;color:#555">מידה, צבע וכמות — בסריקה · הזמן נכנס לעלות ההזמנה</div>
     <div style="font-size:11px;color:#555;margin-top:4px">${code}</div>`;
   const cb=_bcSelCheckbox();const ci=(S.customerInfo||{})[cust]||{};cb.checked=!!(ci.smpReq||ci.smpSer);
   div.appendChild(qrWrap);div.appendChild(info);div.appendChild(cb);

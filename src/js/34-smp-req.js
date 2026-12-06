@@ -12,7 +12,7 @@ function _sewnSizes(p,tasks){
   const sewSt=(p.workSteps||[]).filter(s=>pipeFamOfStep(s)==='sew').map(s=>stepName(s).trim()).filter(Boolean);
   const seen=new Set(),d={};
   for(const t of tasks||[]){
-    if(!(t.duration>0)||pipeFamOfDept(t.dept)!=='sew')continue;
+    if(!(t.duration>0)||t.isSample||pipeFamOfDept(t.dept)!=='sew')continue; // 👕 משימת דגם — לא "מידה שנתפרה"
     const k=coverKey(t);if(seen.has(k))continue;seen.add(k);
     const z=String(t.size??''),nm=String(t.taskType||'').trim();(d[z]=d[z]||{})[nm]=1;
   }

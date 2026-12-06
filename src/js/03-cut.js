@@ -6,6 +6,8 @@
 // 🛑 נשארת חסימה אחת: אותו עובד שכבר פתוח על אותו דגם — זו כפילות אמיתית, לא עבודה.
 const SAMPLE_STEP='👕 דגם ראשון';
 const SAMPLE_UNIT_PRICE=100;
+// 👕 דגם לאישור = ברקוד הדגם על הזמנה רגילה (לא מסומנת "דגם ראשון") ⇒ בוחרים מידה/צבע/כמות בסריקה
+function isApprSmpBc(raw){return isSampleBc(raw)&&!bcOrderProd(raw)?.isSample;}
 function isSampleBc(raw){return !!raw&&isBcLen(raw.length)&&raw.slice(7,8)==='9'&&raw.slice(11,13)==='88';}
 // רשומת ההזמנה של ברקוד — לפי מספר ההזמנה כשיש (16 ספרות), אחרת העדכנית.
 function bcOrderProd(raw){
@@ -29,6 +31,7 @@ function sampleQtyOf(raw){
 function sampleBase(raw,taskDept,rp){
   const p=bcOrderProd(raw),sb=isSampleBc(raw),cust=raw.slice(0,2),prod=raw.slice(2,7);
   const stamp=p?prodStampOf(p):prodStampFor(cust,prod);
+  if(rp&&rp.smp)return{raw,cust,prod,size:rp.size,qty:rp.qty,col:rp.col,isTotal:false,taskDept:taskDept||'',taskType:SAMPLE_STEP,isSample:true,prodStamp:stamp}; // 👕 דגם לאישור
   if(rp)return{raw,cust,prod,size:rp.size,qty:rp.qty,col:rp.col,isTotal:false,taskDept:taskDept||'',
     taskType:repairType(rp),isSample:true,isRepair:true,prodStamp:stamp};
   return{raw,cust,prod,size:sb?'':raw.slice(7,8),qty:sampleQtyOf(raw),col:sb?'':raw.slice(11,13),
@@ -39,7 +42,7 @@ function sampleBase(raw,taskDept,rp){
 // 🔧 תיקון — כפילות = אותו ברקוד **ואותה מידה+צבע** (תיקון של כמה מידות באותו סל — מותר)
 function sampleDupFor(workerId,raw,cart,rp){
   const T=LANGS[currentLang];
-  const step=rp?repairType(rp):SAMPLE_STEP,same=x=>!rp||(String(x.size||'')===rp.size&&String(x.col||'')===rp.col);
+  const step=rp&&!rp.smp?repairType(rp):SAMPLE_STEP,same=x=>!rp||(String(x.size||'')===rp.size&&String(x.col||'')===rp.col);
   if((cart||[]).some(b=>b.raw===raw&&b.taskType===step&&same(b)))return T.scan_dup_in_cart||'כבר בסל';
   if(S.activeTasks.some(t=>t.workerId===workerId&&taskBc(t)===raw&&t.taskType===step&&same(t)&&!t.paused))return T.scan_dup_active||'פעיל כעת';
   return '';
@@ -61,8 +64,9 @@ function repairType(rp){const n=String(rp?.note||'').trim();return REPAIR_STEP+(
 function isRepairTask(t){return !!t&&(!!t.isRepair||String(t.taskType||'').startsWith(REPAIR_STEP));}
 function repairNoteOf(t){const s=String(t?.taskType||'');return s.startsWith(REPAIR_STEP+' — ')?s.slice(REPAIR_STEP.length+3):'';}
 // חלון בחירה: שורות טבלת הכמויות (מידה · צבע · כמות) + כמות לעריכה. null = בוטל
-function repairPick(raw){
-  const L=LANGS[currentLang]||{},H=LANGS.he||{},t=k=>L[k]||H[k]||k;
+// smp=true ⇒ 👕 דגם לאישור בהזמנה רגילה (06/12/2026): אותו חלון בלי שדה "מה מתקנים", כמות ברירת מחדל 1
+function repairPick(raw,smp){
+  const L=LANGS[currentLang]||{},H=LANGS.he||{},t0=k=>L[k]||H[k]||k,t=k=>smp&&{rp_label:1,rp_none:1}[k]?t0(k.replace('rp_','sp_')):t0(k);
   const colNm=c=>(currentLang==='ar'&&COLORS_AR[c])||COLORS[c]||c||'—';
   return new Promise(res=>{
     const p=bcOrderProd(raw),rows=(p?.quantities||[]).filter(q=>(parseInt(q.qty)||0)>0);
@@ -80,10 +84,10 @@ function repairPick(raw){
       ${rows.length?`<div style="font-size:13px;font-weight:600;margin-bottom:6px">${t('rp_pick')}</div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">${rows.map(row).join('')}</div>`
         :'<div style="font-size:12px;color:var(--txt3);margin-bottom:12px">'+t('rp_none')+'</div>'}
-      <div class="field" style="margin:0 0 10px"><label>${t('rp_note')} <span style="font-size:11px;color:var(--txt3)">${t('rp_opt')}</span></label>
+      <div class="field" style="margin:0 0 10px${smp?';display:none':''}"><label>${t('rp_note')} <span style="font-size:11px;color:var(--txt3)">${t('rp_opt')}</span></label>
         <input id="rp-note" type="text" maxlength="60" placeholder="${esc(t('rp_note_ph'))}" style="font-size:15px"></div>
       <div class="field" style="margin:0"><label>${t('rp_qty')}</label>
-        <input id="rp-qty" type="number" min="1" step="1" inputmode="numeric" value="${rows.length===1?parseInt(rows[0].qty):(rows.length?'':1)}" style="font-size:16px"></div>
+        <input id="rp-qty" type="number" min="1" step="1" inputmode="numeric" value="${smp?1:rows.length===1?parseInt(rows[0].qty):(rows.length?'':1)}" style="font-size:16px"></div>
       <div id="rp-err" style="color:var(--red-txt);font-size:12px;min-height:16px;margin-top:6px"></div>
       <div style="display:flex;gap:8px;margin-top:6px">
         <button class="btn primary" style="flex:1;justify-content:center;font-size:15px" id="rp-ok">${t('rp_add')}</button>
@@ -91,7 +95,7 @@ function repairPick(raw){
     document.body.appendChild(ov);
     const qEl=ov.querySelector('#rp-qty'),err=ov.querySelector('#rp-err');
     // בחירת שורה ממלאת את הכמות שלה — ואפשר לשנות אחר כך
-    ov.querySelectorAll('input[name="rp-row"]').forEach(r=>r.onchange=()=>{qEl.value=parseInt(rows[+r.value].qty)||1;err.textContent='';});
+    ov.querySelectorAll('input[name="rp-row"]').forEach(r=>r.onchange=()=>{if(!smp)qEl.value=parseInt(rows[+r.value].qty)||1;err.textContent='';});
     if(rows.length===1)ov.querySelector('input[name="rp-row"]').checked=true;
     const done=v=>{ov.remove();res(v);};
     ov.querySelector('#rp-cancel').onclick=()=>done(null);
@@ -103,7 +107,7 @@ function repairPick(raw){
       if(qty<1||qty>9999){err.textContent=t('rp_err_qty');return;}
       const q=sel?rows[+sel.value]:null;
       const note=String(ov.querySelector('#rp-note').value||'').replace(/\s+/g,' ').trim().slice(0,60);
-      done({size:q?String(q.size??''):'',col:q?String(q.color??''):'',qty,note});
+      done({size:q?String(q.size??''):'',col:q?String(q.color??''):'',qty,note:smp?'':note,...(smp?{smp:true}:{})});
     };
   });
 }
@@ -124,8 +128,9 @@ async function repairStationGate(workerId,raw){
 async function openScanItem(workerId,raw,cart,taskDept){
   let rp=null;
   if(isRepairBc(raw)){if(!await repairStationGate(workerId,raw))return null;rp=await repairPick(raw);if(!rp)return null;}
+  else if(isApprSmpBc(raw)){rp=await repairPick(raw,true);if(!rp)return null;} // 👕 דגם לאישור — מידה/צבע/כמות
   const dup=sampleDupFor(workerId,raw,cart,rp);
-  if(dup){showToast((rp?(LANGS[currentLang]?.rp_label||REPAIR_STEP):SAMPLE_STEP)+' — '+dup,'var(--red-txt)',6000);return false;}
+  if(dup){showToast((rp&&!rp.smp?(LANGS[currentLang]?.rp_label||REPAIR_STEP):SAMPLE_STEP)+' — '+dup,'var(--red-txt)',6000);return false;}
   return sampleBase(raw,taskDept,rp);
 }
 function sampleScanPreview(v){
@@ -136,12 +141,13 @@ function sampleScanPreview(v){
       <span class="bc-seg" style="background:var(--amber-bg,#fef3c7);color:var(--amber-txt,#b45309);font-weight:700">${T.rp_label||REPAIR_STEP}</span>
     </div>
     <div style="font-size:11px;color:var(--txt3);margin-top:4px">${T.rp_hint||''}</div>`;
+  const ap=isApprSmpBc(v);
   return `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:8px;background:var(--bg2);border-radius:var(--r)">
       <span class="bc-seg bc-c">לקוח: ${esc(v.slice(0,2))}</span>
       <span class="bc-seg bc-p">מוצר: ${esc(v.slice(2,7))}</span>${bcOrderChip(v)}
-      <span class="bc-seg" style="background:var(--blue-bg,#dbeafe);color:var(--blue-txt,#1d4ed8);font-weight:700">${T.smp_label||SAMPLE_STEP} — ${sampleQtyOf(v)} יח׳</span>
+      <span class="bc-seg" style="background:var(--blue-bg,#dbeafe);color:var(--blue-txt,#1d4ed8);font-weight:700">${ap?(T.sp_label||'👕 דגם לאישור'):(T.smp_label||SAMPLE_STEP)+' — '+sampleQtyOf(v)+' יח׳'}</span>
     </div>
-    <div style="font-size:11px;color:var(--txt3);margin-top:4px">${T.smp_hint||'בלי שלבים · פתוח לכל המחלקות והתחנות · אפשר לצרף לסל עוד דגם'}</div>`;
+    <div style="font-size:11px;color:var(--txt3);margin-top:4px">${ap?(T.sp_hint||''):(T.smp_hint||'בלי שלבים · פתוח לכל המחלקות והתחנות · אפשר לצרף לסל עוד דגם')}</div>`;
 }
 // מצב דגם בסורק: מסתיר גם את רשימת השלבים וגם את שדה סוג המשימה החופשי
 function showSampleMode(prefix){

@@ -11,7 +11,7 @@ const LANGS={
     smp_label:'👕 דגם ראשון',
     smp_hint:'בלי שלבים · פתוח לכל המחלקות והתחנות · אפשר לצרף לסל עוד דגם',
     // 🔧 תיקון (14/11/2026)
-    rp_label:'🔧 תיקון',
+    sp_label:'👕 דגם לאישור',sp_hint:'בלי שלבים · פתוח לכל המחלקות · מידה, צבע וכמות — בחלון שייפתח',sp_none:'אין טבלת כמויות להזמנה — דגם בלי מידה/צבע',rp_label:'🔧 תיקון',
     rp_hint:'בלי שלבים · פתוח לכל המחלקות והתחנות · מידה, צבע וכמות — בחלון שייפתח',
     rp_cust:'לקוח',
     rp_prod:'מוצר',
@@ -311,7 +311,7 @@ const LANGS={
     smp_label:'👕 عينة أولى',
     smp_hint:'بدون مراحل · مفتوح لكل الأقسام والمحطات · يمكن إضافة عينة أخرى إلى السلة',
     // 🔧 תיקון (14/11/2026)
-    rp_label:'🔧 إصلاح',
+    sp_label:'👕 عينة للموافقة',sp_hint:'بدون مراحل · مفتوح لكل الأقسام · المقاس واللون والكمية — في النافذة التالية',sp_none:'لا يوجد جدول كميات للطلبية — عينة بدون مقاس/لون',rp_label:'🔧 إصلاح',
     rp_hint:'بدون مراحل · مفتوح لكل الأقسام والمحطات · المقاس واللون والكمية — في النافذة التالية',
     rp_cust:'زبون',
     rp_prod:'منتج',
@@ -611,7 +611,7 @@ const LANGS={
     smp_label:'👕 First sample',
     smp_hint:'No steps · open to all departments and stations · you can add another sample to the cart',
     // 🔧 תיקון (14/11/2026)
-    rp_label:'🔧 Repair',
+    sp_label:'👕 Approval sample',sp_hint:'No steps · open to all departments · size, color and quantity — in the next window',sp_none:'No quantity table for this order — sample without size/color',rp_label:'🔧 Repair',
     rp_hint:'No steps · open to all departments and stations · size, color and quantity — in the next window',
     rp_cust:'Customer',
     rp_prod:'Product',

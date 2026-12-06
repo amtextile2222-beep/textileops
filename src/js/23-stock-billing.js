@@ -1108,7 +1108,7 @@ async function bcDownloadPDF(share){
     {t:'לקוח: '+cust,mm:3.6,bold:true,color:'#000'},
     {t:'מוצר: '+prod,mm:3.6,bold:true,color:'#000'},
     ...(sfx?[{t:'🔢 הזמנה #'+sfx,mm:3.6,bold:true,color:'#059669'}]:[]),
-    {t:'הזמן נכנס לעלות ההזמנה',mm:3,bold:false,color:'#555'},
+    {t:'מידה/צבע/כמות — בסריקה',mm:3,bold:false,color:'#555'},
     {t:g.appr.code,mm:2.8,bold:false,color:'#555'}]});
   if(g.repair&&sel.repair)cards.push({qr:g.repair.code,lines:[ // 🔧 תיקון
     {t:REPAIR_STEP,mm:4,bold:true,color:'#b45309'},
