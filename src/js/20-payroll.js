@@ -11,7 +11,7 @@ async function _payLoad(m,force){
   if(db&&S.fbConnected){
     try{const{doc,getDoc}=window._fb;const s=await getDoc(doc(db,'adminSettings','payroll_'+m));
       if(s.exists()){const x=s.data();d.adv=x.adv||{};d.add=x.add||{};d.manual=x.manual||[];}}
-    catch(e){showToast('⚠️ טעינת המפרעות נכשלה','var(--red-txt)');}
+    catch(e){showToast('⚠️ טעינת התשלומים נכשלה','var(--red-txt)');}
   }
   _payData[m]=d;return d;
 }
@@ -36,13 +36,13 @@ function payAdvModal(i){
   wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:10000;padding:16px;overflow-y:auto';
   wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
   wrap.innerHTML=`<div style="background:var(--card);border-radius:14px;padding:18px;max-width:420px;width:100%;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)">
-    <div style="font-size:16px;font-weight:800;margin-bottom:8px">💵 ${i===''?'מפרעות לכולם':'מפרעה — '+esc(list[0].name)}</div>
+    <div style="font-size:16px;font-weight:800;margin-bottom:8px">💵 ${i===''?'תשלומים לכולם':'תשלום — '+esc(list[0].name)}</div>
     <label style="font-size:12px;color:var(--txt3)">תאריך התשלום <span id="padv-dlbl" style="font-weight:700;color:var(--txt)"></span></label>
     <input type="date" id="padv-date" value="${t}" max="${t}" style="width:100%;font-size:14px;margin:4px 0 10px"/>
     <div style="max-height:55vh;overflow-y:auto">${list.map((r,j)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
       <span style="flex:1;font-size:13px">${esc(r.name)}</span>
       <input type="number" min="0" step="any" inputmode="decimal" data-j="${j}" class="padv-a" placeholder="₪" style="width:110px;font-size:14px;padding:6px"/></div>`).join('')}</div>
-    <div style="font-size:11px;color:var(--txt3);margin:4px 0 10px">שדה ריק = בלי מפרעה. סכום חדש מתווסף למפרעות הקיימות.</div>
+    <div style="font-size:11px;color:var(--txt3);margin:4px 0 10px">שדה ריק = בלי תשלום. סכום חדש מתווסף לתשלומים הקיימים.</div>
     <div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" id="padv-ok">💾 שמור</button>
       <button class="btn" style="flex:1" onclick="document.getElementById('padv-wrap').remove()">ביטול</button></div></div>`;
   document.body.appendChild(wrap);
@@ -55,12 +55,12 @@ function payAdvModal(i){
     const items=[...wrap.querySelectorAll('.padv-a')].map(x=>({k:list[+x.dataset.j].key,a:+x.value||0})).filter(x=>x.a>0);
     if(!items.length){alert('לא הוזן אף סכום');return;}
     if(await _payMutate(pd=>{items.forEach(x=>{(pd.adv[x.k]||(pd.adv[x.k]=[])).push({id:_payId(),d,a:x.a});});})){
-      wrap.remove();showToast('✅ נרשמו '+items.length+' מפרעות');}
+      wrap.remove();showToast('✅ נרשמו '+items.length+' תשלומים');}
   };
 }
 async function payAdvDel(i,id){
   const key=_payRowsCur[i]?.key;if(!key)return;
-  if(!await showConfirm('מחיקת מפרעה','למחוק את המפרעה?','מחק','ביטול'))return;
+  if(!await showConfirm('מחיקת תשלום','למחוק את התשלום?','מחק','ביטול'))return;
   await _payMutate(pd=>{const l=(pd.adv[key]||[]).filter(x=>x.id!==id);if(l.length)pd.adv[key]=l;else delete pd.adv[key];});
 }
 // ➕ תוספת לשכר (הסעות, עבודה בבית, בונוס...) — סכום + תיאור, כמה לכל עובד
@@ -141,7 +141,7 @@ function printPayLabels(sel,mode,skip){
     :`<div class="lb"><div class="nm" style="font-size:${fs(r.name,false)}pt">${esc(r.name)}</div>
        <div class="ln">حساب <span dir="ltr" class="num">${esc(sal(r))}</span></div>
        ${rng?`<div class="ln sm">من <span dir="ltr">${esc(rng)}</span></div>`:''}
-       ${(r.adv||[]).map(x=>`<div class="ln sm">سلفة <span dir="ltr" class="num">${esc(n(x.a))}</span> · <span dir="ltr">${esc(dmy(x.d))}</span></div>`).join('')}
+       ${(r.adv||[]).map(x=>`<div class="ln sm">دفعة <span dir="ltr" class="num">${esc(n(x.a))}</span> · <span dir="ltr">${esc(dmy(x.d))}</span></div>`).join('')}
        ${(r.addSum||r.advSum)?`<div class="ln">الباقي <span dir="ltr" class="num">${esc(n(r.remain))}</span></div>`:''}</div>`;
   const cells=[...Array(skip).fill('<div class="lb"></div>'),...sel.map(cell)];
   const pages=[];for(let i=0;i<cells.length;i+=32)pages.push(cells.slice(i,i+32));
@@ -184,7 +184,7 @@ function payManualModal(mid){
     if(await _payMutate(pd=>{if(cur){const x=pd.manual.find(y=>y.id===cur.id);if(x)Object.assign(x,{name,a,note});}else pd.manual.push({id:_payId(),name,a,note});}))wrap.remove();
   };
   if(cur)document.getElementById('pman-del').onclick=async()=>{
-    if(!await showConfirm('מחיקת שורה','למחוק את "'+cur.name+'" ואת המפרעות שלה?','מחק','ביטול'))return;
+    if(!await showConfirm('מחיקת שורה','למחוק את "'+cur.name+'" ואת התשלומים שלה?','מחק','ביטול'))return;
     if(await _payMutate(pd=>{pd.manual=pd.manual.filter(y=>y.id!==cur.id);delete pd.adv['m_'+cur.id];if(pd.add)delete pd.add['m_'+cur.id];}))wrap.remove();
   };
 }

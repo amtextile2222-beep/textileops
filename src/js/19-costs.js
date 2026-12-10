@@ -1688,7 +1688,7 @@ function renderCostTab(){
     }).sort((a,b)=>(!a.dept-!b.dept)||String(a.dept).localeCompare(String(b.dept),'he')||String(a.name).localeCompare(String(b.name),'he'));
     // 💵 מפרעות + שורות ידניות — נשמרים לפי חודש ה-"מ-" (adminSettings/payroll_YYYY-MM, מנהל בלבד)
     const pm=_payKey(from),pd=_payData[pm];
-    if(pm&&!pd){el.innerHTML='<div style="color:var(--txt3);font-size:13px;padding:12px">⏳ טוען מפרעות…</div>';_payLoad(pm).then(()=>{if(S.costTab==='payroll')renderCostTab();});return;}
+    if(pm&&!pd){el.innerHTML='<div style="color:var(--txt3);font-size:13px;padding:12px">⏳ טוען תשלומים…</div>';_payLoad(pm).then(()=>{if(S.costTab==='payroll')renderCostTab();});return;}
     (pd?.manual||[]).forEach(x=>rows.push({key:'m_'+x.id,mid:x.id,name:x.name,note:x.note||'',manual:true,days:'',hours:null,dailyRate:0,salary:Math.round(+x.a||0)}));
     const advOf=k=>(pd?.adv?.[k]||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d)));
     // ➕ תוספות (הסעות, עבודה בבית...) — מתווספות לשכר; מפרעות — יורדות ממנו
@@ -1708,14 +1708,14 @@ function renderCostTab(){
         <div style="font-size:13px;font-weight:700;color:var(--txt)">💰 תשלום משכורות — ${from||'—'} עד ${to||'—'}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <div style="background:var(--green);color:#fff;padding:6px 14px;border-radius:10px;font-size:14px;font-weight:700">נשאר לתשלום: ₪${totalRemain.toLocaleString()}</div>
-          <button class="btn" onclick="payAdvModal('')" style="font-size:12px">➕ מפרעות</button>
+          <button class="btn" onclick="payAdvModal('')" style="font-size:12px">➕ תשלומים</button>
           <button class="btn" onclick="payManualModal('')" style="font-size:12px">➕ שורה ידנית</button>
           <button class="btn" onclick="printPayroll()" style="font-size:12px">🖨 הדפס</button>
           <button class="btn" onclick="payLabelsModal()" style="font-size:12px">🏷 מדבקות</button>
         </div>
       </div>
-      ${multiMonth?`<div style="font-size:12px;color:var(--amber-txt);margin-bottom:8px">⚠️ הטווח חוצה חודשים — המפרעות והשורות הידניות שייכות לחודש ${pm}</div>`:''}
-      ${Object.keys(byDate).length?`<div style="font-size:12px;color:var(--txt2);margin-bottom:8px">💵 מפרעות לפי תאריך: ${Object.keys(byDate).sort().map(d=>`<b>${dm(d)}</b> ₪${byDate[d].toLocaleString()}`).join(' · ')}</div>`:''}
+      ${multiMonth?`<div style="font-size:12px;color:var(--amber-txt);margin-bottom:8px">⚠️ הטווח חוצה חודשים — התשלומים והשורות הידניות שייכים לחודש ${pm}</div>`:''}
+      ${Object.keys(byDate).length?`<div style="font-size:12px;color:var(--txt2);margin-bottom:8px">💵 תשלומים לפי תאריך: ${Object.keys(byDate).sort().map(d=>`<b>${dm(d)}</b> ₪${byDate[d].toLocaleString()}`).join(' · ')}</div>`:''}
       <div style="overflow-x:auto">
       <table style="width:100%;border-collapse:collapse;font-size:13px" id="payroll-table">
       <thead><tr style="border-bottom:1.5px solid var(--b);text-align:right;background:var(--bg2)">
@@ -1726,7 +1726,7 @@ function renderCostTab(){
         <th style="padding:9px 8px">תעריף יומי</th>
         <th style="padding:9px 8px">שכר</th>
         <th style="padding:9px 8px">תוספות</th>
-        <th style="padding:9px 8px">מפרעות</th>
+        <th style="padding:9px 8px">תשלומים</th>
         <th style="padding:9px 8px;color:var(--green-txt)">נשאר לתשלום</th>
         <th style="padding:9px 8px">אישור תשלום</th>
       </tr></thead>
@@ -1738,7 +1738,7 @@ function renderCostTab(){
         <td style="padding:8px 8px;color:var(--txt3)">${r.dailyRate?'₪'+r.dailyRate.toLocaleString():'—'}</td>
         <td style="padding:8px 8px;font-weight:600">₪${r.salary.toLocaleString()}</td>
         <td style="padding:6px 8px;font-size:12px">${r.add.map(x=>`<div style="white-space:nowrap">₪${(+x.a).toLocaleString()}${x.note?` · ${esc(x.note)}`:''} <a href="#" class="np" title="מחק תוספת" onclick="payAddDel(${i},'${escj(x.id)}');return false" style="color:var(--red-txt);text-decoration:none">✕</a></div>`).join('')}<a href="#" class="np" onclick="payAddModal(${i});return false" style="font-size:11px">➕</a></td>
-        <td style="padding:6px 8px;font-size:12px">${r.adv.map(x=>`<div style="white-space:nowrap">${dm(x.d)} · ₪${(+x.a).toLocaleString()} <a href="#" class="np" title="מחק מפרעה" onclick="payAdvDel(${i},'${escj(x.id)}');return false" style="color:var(--red-txt);text-decoration:none">✕</a></div>`).join('')}<a href="#" class="np" onclick="payAdvModal(${i});return false" style="font-size:11px">➕</a></td>
+        <td style="padding:6px 8px;font-size:12px">${r.adv.map(x=>`<div style="white-space:nowrap">${dm(x.d)} · ₪${(+x.a).toLocaleString()} <a href="#" class="np" title="מחק תשלום" onclick="payAdvDel(${i},'${escj(x.id)}');return false" style="color:var(--red-txt);text-decoration:none">✕</a></div>`).join('')}<a href="#" class="np" onclick="payAdvModal(${i});return false" style="font-size:11px">➕</a></td>
         <td style="padding:8px 8px;font-weight:700;font-size:15px;color:${r.remain<0?'var(--red-txt)':'var(--green-txt)'}">₪${r.remain.toLocaleString()}</td>
         <td style="padding:8px 8px"><label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" style="width:16px;height:16px"> שולם</label></td>
       </tr>`).join('')}
@@ -1751,7 +1751,7 @@ function renderCostTab(){
         <td></td>
       </tr></tbody>
       </table></div>
-      <div style="font-size:11px;color:var(--txt3);margin-top:8px">⚡ שכר: שעות נוכחות נטו × (תעריף יומי ÷ 8) · נשאר לתשלום = שכר + תוספות − מפרעות</div>
+      <div style="font-size:11px;color:var(--txt3);margin-top:8px">⚡ שכר: שעות נוכחות נטו × (תעריף יומי ÷ 8) · נשאר לתשלום = שכר + תוספות − תשלומים</div>
     </div>`;
   }
 }
