@@ -1,7 +1,7 @@
 // ─── 📦 מלאי חומרים — אריזה / תפירה / גזירה (23/10/2026) ─────────
-// 📦 (10/12/2026) הזמנה של אריזה בלבד (products.packOnly — בגדים שהגיעו תפורים): בחיוב העבודה = 'קיפול ואריזה'.
-// כותרת העמודה לפי השורות: כולן אריזה ⇒ 'קיפול ואריזה' (לא 'אריזה' — זו עמודת חומר האריזה), מעורב ⇒ 'עבודה' + תווית בשורה, אחרת 'תפירה' כמו קודם.
-function _workHdr(rows){const n=rows.filter(r=>r.p?.packOnly).length;return !n?'תפירה':n===rows.length?'קיפול ואריזה':'עבודה';}
+// 📦 (10/12/2026) הזמנה של אריזה בלבד (products.packOnly — בגדים שהגיעו תפורים): בחיוב העבודה = 'אריזה'.
+// כותרת העמודה לפי השורות: כולן אריזה ⇒ 'אריזה' (החלטת המשתמש: גם תלייה — 'אריזה' מספיק), מעורב ⇒ 'עבודה' + תווית בשורה, אחרת 'תפירה' כמו קודם.
+function _workHdr(rows){const n=rows.filter(r=>r.p?.packOnly).length;return !n?'תפירה':n===rows.length?'אריזה':'עבודה';}
 // appSettings/packStock = {moves:[{id,at,pool,k,t,n,note,by,byName,edits}], min:{'pool|k':n},
 //   items:[{id,name,dept,unit,own,cust}]}.
 // k = חומר אריזה מובנה (PACK_MATS: hanger/clip/nylon/cello/paper) או מזהה פריט שהמנהל הגדיר (items).
@@ -516,7 +516,7 @@ function renderDNotes(){
       // מדוח שצועק. הסכום שלו גם לא נכנס לסה"כ.
       const work=r.pr.missing
         ? `<td colspan="2" style="text-align:center;color:var(--red-txt);font-weight:700">⚠ חסר מחיר בכרטיס המוצר</td>`
-        : `<td style="text-align:center;white-space:nowrap">${dnMoney(r.pr.sew)}${r.p.packOnly?'<div style="font-size:10px;color:var(--txt3)">📦 קיפול ואריזה</div>':''}${r.p.isSample&&!(+r.p.unitPrice)?'<span title="👕 דגם ראשון — מחיר קבוע" style="font-size:10px;color:var(--txt3)"> 👕</span>':''}${r.pr.mat?`<div style="font-size:10px;color:var(--txt3)">+🧵 חומרים ${dnMoney(r.pr.mat)}</div>`:''}</td>
+        : `<td style="text-align:center;white-space:nowrap">${dnMoney(r.pr.sew)}${r.p.packOnly?'<div style="font-size:10px;color:var(--txt3)">📦 אריזה</div>':''}${r.p.isSample&&!(+r.p.unitPrice)?'<span title="👕 דגם ראשון — מחיר קבוע" style="font-size:10px;color:var(--txt3)"> 👕</span>':''}${r.pr.mat?`<div style="font-size:10px;color:var(--txt3)">+🧵 חומרים ${dnMoney(r.pr.mat)}</div>`:''}</td>
            <td style="text-align:center;white-space:nowrap;color:var(--txt3)">${r.pr.cut?dnMoney(r.pr.cut):'—'}</td>`;
       // מצב האריזה + החומרים בטולטיפ — הטבלה צרה מכדי לפרט קולב/ניילון בעמודה,
       // אבל בלי הפירוט אי אפשר לבדוק סכום שנראה מוזר בלי לפתוח את התעודה
@@ -588,7 +588,7 @@ function printSettlement(onlySel,noPrice,inv,wa){ // wa = 💬 שליחה בוו
     ${noPrice?`<td class="c">${packsCount(r.s.packs)||'—'}</td><td class="c">${esc(packModeName(r.s.packMode))||'—'}</td><td>${esc(r.s.note||'')}</td>`
     :`${r.pr.missing
       ? `<td class="c miss" colspan="2">⚠ חסר מחיר</td>`
-      : `<td class="c">${dnMoney(r.pr.sew)}${r.p.packOnly&&_workHdr(f.rows)!=='קיפול ואריזה'?'<div class="pm">קיפול ואריזה</div>':''}${r.pr.mat?`<div class="pm">+ חומרים ${dnMoney(r.pr.mat)}</div>`:''}</td><td class="c">${r.pr.cut?dnMoney(r.pr.cut):'—'}</td>`}
+      : `<td class="c">${dnMoney(r.pr.sew)}${r.p.packOnly&&_workHdr(f.rows)!=='אריזה'?'<div class="pm">אריזה</div>':''}${r.pr.mat?`<div class="pm">+ חומרים ${dnMoney(r.pr.mat)}</div>`:''}</td><td class="c">${r.pr.cut?dnMoney(r.pr.cut):'—'}</td>`}
     <td class="c">${r.pack?dnMoney(r.pack):'—'}${r.s.packMode?`<div class="pm">${esc(packModeName(r.s.packMode))}</div>`:''}</td>
     <td class="n">${dnMoney(r.amount)}</td>`}
   </tr>`).join('');

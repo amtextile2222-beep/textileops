@@ -320,7 +320,7 @@ async function saveProduct(){
   const cutProfitPct=(_cpv!=null&&_cpv!==''&&isFinite(+_cpv))?Math.max(0,Math.min(99,+_cpv)):null;
   const isSample=!!document.getElementById('pm-sample')?.checked;
   const estQty=Math.max(0,parseInt(document.getElementById('pm-estqty')?.value)||0); // 📏 לצפי בלבד (estQtyOf)
-  const packOnly=!!document.getElementById('pm-packonly')?.checked; // 📦 עבודת אריזה בלבד — בחיוב 'קיפול ואריזה' (10/12/2026)
+  const packOnly=!!document.getElementById('pm-packonly')?.checked; // 📦 עבודת אריזה בלבד — בחיוב 'אריזה' (10/12/2026)
   const dueDate=(document.getElementById('pm-due')?.value||'').slice(0,10); // 📅 תאריך אספקה שהלקוח ביקש (02/12/2026)
   const cons=pmConsCollect(); // 🧵 צריכה ליחידה — מלאי תפירה/גזירה (pstkCalc)
   if(_editProdId){
