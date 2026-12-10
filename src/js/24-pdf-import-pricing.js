@@ -242,6 +242,7 @@ function openProductModal(id){
     </table>
     <button type="button" class="btn" onclick="addQtyRow()" style="font-size:12px">+ הוסף שורה</button>
     <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-right:10px;flex-wrap:wrap"><input type="checkbox" id="pm-szlet" ${p?.szLetters?'checked':''}> 👕 מידות באותיות <span style="color:var(--txt3)">XS=0 · S=1 · M=2 · L=3 · XL=4 · XXL=5 · 3XL=6 — אפשר להקליד את האות בטבלה</span></label>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-right:10px;flex-wrap:wrap" title="בגדים שהגיעו תפורים — בחשבונית ובהתחשבנות העבודה תופיע כ'קיפול ואריזה' ולא כתפירה"><input type="checkbox" id="pm-packonly" ${p?.packOnly?'checked':''}> 📦 עבודת אריזה בלבד (בלי תפירה)</label>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
       <label for="pm-estqty" style="font-size:12px;font-weight:600">📏 כמות משוערת</label>
       <input id="pm-estqty" type="number" min="0" step="1" value="${p?.estQty||''}" placeholder="למשל 200" oninput="renderProductPricing()" style="width:90px;font-size:13px;padding:4px 8px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)"/>
