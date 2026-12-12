@@ -763,8 +763,9 @@ async function confirmModal(){
       }
       // גם כאן החלון הידני הוא של הצביר כולו, לא של שורה בודדת — ראה _batchShare
       // 🛑 לא endTime-startTime: חלון שחוצה ימים ספר לילות (12/12/2026: محمد فرد قماش 09/12⇒12/12 = 4,357 דק').
-      // כמו edit-task — קטע לא חוצה את סוף יום ההתחלה (calcTaskDurSec) + תקרת נוכחות.
-      t.endTime=newEnd;t.duration=Math.round(_capByAttendance(t,calcTaskDurSec(t.startTime,newEnd,t.workerId))*_batchShare(t));
+      // חלון של כמה ימים = המנהל קובע שעבד עליה כל הימים (מושהית שהעובד המשיך בה בלי חידוש) ⇒
+      // החיתוך של החלון עם הנוכחות בפועל בכל יום, פחות הפסקה. יום אחד — כמו קודם.
+      t.endTime=newEnd;t.duration=Math.round(_histWinSec(t,newEnd)*_batchShare(t));
       // elapsed נגרר לחלון הידני — אחרת הסוגר הלילי מחזיר את הערך הישן ב-23:30 (ראה edit-task)
       t.elapsed=t.duration;
     }
@@ -874,4 +875,37 @@ async function autoStampStage(cust,prod,dept){
   p.stageLog.sort((a,b)=>PROD_STAGES.findIndex(x=>x.id===a.id)-PROD_STAGES.findIndex(x=>x.id===b.id));
   saveLS();
   if(S.fbConnected)try{await fbSet('products',p.id,{...p});}catch(e){}
+}
+// ⏱ משך משימה מחלון ידני (התחלה⇒סיום) בעריכת היסטוריה. יום אחד ⇒ (סיום−התחלה) כמו תמיד.
+// כמה ימים ⇒ סכום החפיפה של החלון עם הכניסות/יציאות של העובד בכל יום, פחות ההפסקה של אותו יום
+// (12/12/2026: محمد — מושהית מ-09/12, המשיך בה ב-12/12 בלי חידוש; קודם נספרו 3 לילות).
+// אין נתוני נוכחות לכל הימים ⇒ רק היום הראשון עד היציאה (calcTaskDurSec) + תקרה — לא מנפחים.
+function _histWinSec(t,end){
+  const st=new Date(t.startTime),et=new Date(end);
+  if(isNaN(st)||isNaN(et)||et<=st)return 0;
+  if(st.toDateString()===et.toDateString())return Math.round((et-st)/1000);
+  const fromDate=st.getFullYear()+'-'+pad2(st.getMonth()+1)+'-'+pad2(st.getDate());
+  if(!_attHave(t.workerId,fromDate))return _capByAttendance(t,calcTaskDurSec(st,et,t.workerId));
+  const w=S.workers.find(x=>x.id===t.workerId),recs=_attRecs().filter(r=>r.workerId===t.workerId);
+  let tot=0;
+  for(const d=new Date(st.getFullYear(),st.getMonth(),st.getDate());d<=et;d.setDate(d.getDate()+1)){
+    const ds=d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+    const r=recs.find(x=>x.date===ds);
+    let ss=r?(r.sessions&&r.sessions.length?r.sessions:(r.checkin?[{in:r.checkin,out:r.checkout}]:[])):[],src=r;
+    // היום — עדיין לא בהיסטוריה, הנוכחות על העובד
+    if(!ss.length&&w){const ws=w.sessions&&w.sessions.length?w.sessions:(w.checkin?[{in:w.checkin,out:w.checkout||null}]:[]);
+      if(ws.length&&new Date(ws[0].in).toDateString()===d.toDateString()){ss=ws;src=w;}}
+    ss.forEach(s=>{
+      if(!s||!s.in)return;
+      const a=Math.max(new Date(s.in).getTime(),st.getTime()),b=Math.min(s.out?new Date(s.out).getTime():Date.now(),et.getTime());
+      if(!(b>a))return;
+      let ms=b-a;
+      if(src&&src.breakActive&&src.breakStart&&src.breakEnd){
+        const bs=new Date(d.toDateString()+' '+src.breakStart).getTime(),be=new Date(d.toDateString()+' '+src.breakEnd).getTime();
+        if(be>bs){const os=Math.max(a,bs),oe=Math.min(b,be);if(oe>os)ms-=oe-os;}
+      }
+      tot+=ms;
+    });
+  }
+  return Math.round(tot/1000);
 }
