@@ -14169,7 +14169,9 @@ async function confirmModal(){
         if(!await showConfirm('⚠ זמן סיום עתידי','זמן הסיום שהזנת (' +pad2(newEnd.getHours())+':'+pad2(newEnd.getMinutes())+ ') רחוק מהשעה הנוכחית ביותר משעה. להמשיך בכל זאת?','כן, שמור','בטל'))return;
       }
       // גם כאן החלון הידני הוא של הצביר כולו, לא של שורה בודדת — ראה _batchShare
-      t.endTime=newEnd;t.duration=Math.round(((t.endTime-new Date(t.startTime))/1000)*_batchShare(t));
+      // 🛑 לא endTime-startTime: חלון שחוצה ימים ספר לילות (12/12/2026: محمد فرد قماش 09/12⇒12/12 = 4,357 דק').
+      // כמו edit-task — קטע לא חוצה את סוף יום ההתחלה (calcTaskDurSec) + תקרת נוכחות.
+      t.endTime=newEnd;t.duration=Math.round(_capByAttendance(t,calcTaskDurSec(t.startTime,newEnd,t.workerId))*_batchShare(t));
       // elapsed נגרר לחלון הידני — אחרת הסוגר הלילי מחזיר את הערך הישן ב-23:30 (ראה edit-task)
       t.elapsed=t.duration;
     }
