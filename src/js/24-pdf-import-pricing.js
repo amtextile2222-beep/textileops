@@ -813,8 +813,11 @@ async function _printQuote(share){
   const rate=parseFloat(v('pm-quoterate'))||0;
   if(!(rate>0)){alert('הזן "מחיר דקה להצעת מחיר" בתמחור המוצר');document.getElementById('pm-quoterate')?.focus();return;}
   const steps=[...document.querySelectorAll('#pm-tasksteps-list .ts-row')].map((r,ri)=>({ri,
-    name:r.querySelector('[data-f="name"]')?.value.trim()||'',nameAr:r.querySelector('[data-f="nameAr"]')?.value.trim()||''})).filter(s=>s.name);
-  if(!steps.length){showToast('⚠ אין שלבי עבודה','var(--red-txt)');return;}
+    name:r.querySelector('[data-f="name"]')?.value.trim()||'',nameAr:r.querySelector('[data-f="nameAr"]')?.value.trim()||'',
+    cut:!!r.querySelector('[data-f="cut"]')?.checked})).filter(s=>s.name&&!s.cut);
+  // ✂ (13/12/2026, החלטת המשתמש) לגזירה מחיר משלה מראש ⇒ שלבי ✂ לא בדקות ההצעה; "עלות גזירה" = שורה נפרדת
+  const cutP=parseFloat(v('pm-cutprice'))||0;
+  if(!steps.length){showToast('⚠ אין שלבי עבודה (חוץ מגזירה)','var(--red-txt)');return;}
   const minOf={};for(const x of _pmOrdMin)if(x.ri!=null)minOf[x.ri]=x.min;
   const miss=steps.filter(s=>!(minOf[s.ri]>0));
   if(miss.length){alert('חסר זמן ל-'+miss.length+' שלבים — הזן "דק\' ידני" (או מחיר מכירה + רמת קושי):\n'+miss.slice(0,8).map(s=>'• '+s.name).join('\n'));return;}
@@ -827,10 +830,14 @@ async function _printQuote(share){
   const sum=`<table class="d">
     <tr><td>זמן עבודה מוערך ליחידה</td><td class="t">${+perUnit.toFixed(2)} דק'</td></tr>
     <tr><td>מחיר דקה</td><td class="t">₪${rate.toFixed(2)}</td></tr>
-    <tr class="tot"><td>הצעת מחיר ליחידה</td><td class="t">₪${price.toFixed(2)}</td></tr>
+    ${cutP>0?`<tr><td>עבודה ליחידה (דקות × מחיר דקה)</td><td class="t">₪${price.toFixed(2)}</td></tr>
+    <tr><td>✂ גזירה ליחידה</td><td class="t">₪${cutP.toFixed(2)}</td></tr>`:''}
+    <tr class="tot"><td>הצעת מחיר ליחידה${cutP>0?' (כולל גזירה)':''}</td><td class="t">₪${(price+cutP).toFixed(2)}</td></tr>
     ${units?`<tr><td>כמות${est?' משוערת':''}</td><td class="t">${est?'~':''}${units} יח'</td></tr>
-    <tr><td>זמן עבודה מוערך להזמנה</td><td class="t">${fmtExpMin(perUnit*units)}</td></tr>
-    <tr class="tot"><td>סה"כ להזמנה</td><td class="t">₪${(price*units).toFixed(2)}</td></tr>`:''}</table>`;
+    <tr><td>זמן עבודה מוערך להזמנה${cutP>0?' (בלי גזירה)':''}</td><td class="t">${fmtExpMin(perUnit*units)}</td></tr>
+    ${cutP>0?`<tr><td>עבודה להזמנה</td><td class="t">₪${(price*units).toFixed(2)}</td></tr>
+    <tr><td>✂ גזירה להזמנה</td><td class="t">₪${(cutP*units).toFixed(2)}</td></tr>`:''}
+    <tr class="tot"><td>סה"כ להזמנה</td><td class="t">₪${((price+cutP)*units).toFixed(2)}</td></tr>`:''}</table>`;
   const html=`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     @page{size:A4;margin:0}body{font-family:Arial,sans-serif;color:#000;margin:0;padding:12mm;font-size:13px}
     h2{margin:0 0 2px;font-size:19px}h3{font-size:15px;margin:18px 0 6px}.sub{color:#444;font-size:12px;margin-bottom:10px}
