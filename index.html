@@ -9102,6 +9102,7 @@ function renderKiosk(){
   kioskTick();
 }
 // ─── כמות שהושלמה לפי שלב עבודה — במסך התצוגה ────────────────
+// (13/12/2026: כבר לא — ראה _kOldLoad למטה; ההערה הישנה נשארת להיסטוריה)
 // ⚠️ מבוסס על S.histTasks בלבד = החלון החי בזיכרון (HIST_WINDOW_DAYS=14 יום), אפס קריאות
 // Firestore נוספות. מכוון: הלוח רץ כל היום ומתרנדר בכל שינוי נתונים — שליפת היסטוריה מלאה
 // כאן (כמו בדוח buildStepQtyReport) הייתה עולה מאות אלפי קריאות ביום. אותה החלטה שהתקבלה
@@ -9109,7 +9110,33 @@ function renderKiosk(){
 // ⚠️ המפה **פר-הזמנה** (לקוח|מוצר|שלב|חותמת) — כל קריאה חייבת את חותמת ההזמנה של המשימה.
 // stepDoneKey בן 3 ארגומנטים מחזיר undefined לכל שלב ומאפס את הלוח כולו בלי שום שגיאה.
 // עד 15/09 הלוח כיווץ לרמת הדגם ("ההזמנה החדשה ביותר") — ולכן לא חשף את באג bcOrderStamp.
-function _kioskStepDone(){return stepDoneMap(S.histTasks);}
+// 🗂 (13/12/2026, בקשת המשתמש) הזמנה שרצה מעל 14 יום הציגה 0 בגזירה/ספירה (51436: קص 0/237 מול 237 בדוח).
+// עכשיו: לכל דגם עם משימה פעילה — טעינה אחת של כל ההיסטוריה שלו (שאילתה על prod, כמו בדוח), מתחדשת
+// רק כל 6 שעות (לא בכל רינדור) ⇒ קריאות בודדות ביום לדגם. איחוד לפי id — הגרסה החיה מ-S.histTasks קודמת.
+const _kOld={},K_OLD_MS=6*3600e3;
+function _kOldLoad(prods){
+  if(!db||!S.fbConnected||!window._fb)return;
+  prods.forEach(pr=>{const c=_kOld[pr];if(c&&(c.busy||Date.now()-c.ts<K_OLD_MS))return;
+    _kOld[pr]={ts:c?.ts||0,data:c?.data||[],busy:true};
+    (async()=>{
+      try{const{collection,query,where,getDocs}=window._fb;
+        const snap=await getDocs(query(collection(db,'histTasks'),where('prod','==',pr)));
+        const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+        _kOld[pr]={ts:Date.now(),data};
+        if(_kioskOpen)renderKiosk();
+      }catch(e){console.warn('kiosk hist:',pr,e);_kOld[pr]={ts:Date.now(),data:c?.data||[]};}
+    })();
+  });
+}
+function _kioskStepDone(){
+  const prods=[...new Set(S.activeTasks.map(t=>t.prod).filter(Boolean))];
+  _kOldLoad(prods);
+  const ids=new Set(S.histTasks.map(t=>t.id)),old=[];
+  prods.forEach(pr=>(_kOld[pr]?.data||[]).forEach(t=>{if(!ids.has(t.id))old.push(t);}));
+  return stepDoneMap(old.length?S.histTasks.concat(old):S.histTasks);
+}
+// ✔ שלב שסומן ידנית כגמור (stepMarks) ⇒ כל הכמות — כמו בדוח "כמות שהושלמה לפי שלב"
+const _kDone=(dm,c,pr,nm,stamp,p,total)=>(total&&p&&stepMarkOf(p,nm))?total:(dm[stepDoneKey(c,pr,nm,stamp)]||0);
 // רשומת ההזמנה לפי חותמת. אין התאמה ⇒ החדשה ביותר, כמו קודם.
 function prodByStamp(cust,prod,stamp){
   return (S.products||[]).find(p=>p&&p.cust===cust&&p.prod===prod&&prodStampOf(p)===stamp)||findProd(cust,prod);
@@ -9121,8 +9148,8 @@ function _kProgHtml(done,total){
 }
 function _kStepRow(t,dm){
   const stamp=taskOrderStamp(t),p=prodByStamp(t.cust,t.prod,stamp);
-  const done=dm[stepDoneKey(t.cust,t.prod,t.taskType,stamp)]||0;
   const total=(p&&_prodQty(p))||getTotalQty(t.cust,t.prod,orderNoOf(t.bc||''));
+  const done=_kDone(dm,t.cust,t.prod,t.taskType,stamp,p,total);
   return `<div class="k-steprow"><span class="k-step">📋 ${esc(t.taskType||'—')}</span>${_kProgHtml(done,total)}</div>`;
 }
 // רשימת שלבי מוצר לתצוגה = איחוד של שלבי התמחור (כולל כאלה שטרם התחילו) עם כל שלב שנסרק
@@ -9158,7 +9185,7 @@ function _kioskProdPanel(dm){
     blocks.push(`<div class="k-pp-card">
       <div class="k-pp-head"><span class="k-chip">${T.kiosk_cust||'לקוח'} ${esc(t.cust)}</span><span class="k-chip k-p">${esc(t.prod)}</span>${p?.name?`<span class="k-pp-nm">${esc(p.name)}</span>`:''}${total?`<span class="k-pp-tot">${total} ${T.kiosk_units||"יח'"}</span>`:''}</div>
       <div class="k-pp-steps">${steps.map(nm=>{
-        const done=dm[stepDoneKey(t.cust,t.prod,nm,stamp)]||0;
+        const done=_kDone(dm,t.cust,t.prod,nm,stamp,p,total);
         return `<div class="k-pp-row"><span class="k-pp-step">${esc(nm)}</span>${_kProgHtml(done,total)}</div>`;
       }).join('')}</div>
       ${(()=>{ // ⏱ מוקצב מול בפועל לפי מחלקה — אותו חישוב כמו בלשונית משימות (בלי קריאות שרת)
@@ -9170,7 +9197,7 @@ function _kioskProdPanel(dm){
   }
   if(!blocks.length)return '';
   return `<div class="kiosk-prodpanel">
-    <div class="k-pp-title">📊 ${T.kiosk_prod_progress||'התקדמות מוצרים פעילים'}<span class="k-pp-note">${T.kiosk_prog_note||'14 הימים האחרונים'}</span></div>
+    <div class="k-pp-title">📊 ${T.kiosk_prod_progress||'התקדמות מוצרים פעילים'}</div>
     <div class="k-pp-grid">${blocks.join('')}</div>
   </div>`;
 }
