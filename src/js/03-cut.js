@@ -614,6 +614,7 @@ function renderCutReport(){
     <div style="display:flex;gap:6px;margin-top:10px">
       <button class="btn primary" style="flex:1;font-size:15px" onclick="saveCutReport()">💾 שמור · حفظ</button>
       <button class="btn" style="font-size:14px" onclick="printCutReport()">🖨 הדפס · طباعة</button>
+      <button class="btn" style="font-size:14px" onclick="printCutReport(true)">💬 וואטסאפ</button>
     </div>
   </div>`;
   crCalcView();
@@ -722,13 +723,17 @@ function crCalcView(){
     <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div></div>`:'';
 }
 // 🖨 הדפסת הדוח (27/10/2026) — מהחלון הפתוח, כולל שינויים שלא נשמרו. A4; באייפון PDF ⇒ שיתוף, כמו דף השלבים
-async function printCutReport(){
+// 💬 (13/12/2026) share ⇒ אותו דף כ-PDF לוואטסאפ, לטלפון שב"פרטי לקוח"
+async function printCutReport(share){
   const p=(S.products||[]).find(x=>String(x.id)===String(document.getElementById('cr-wrap')?.dataset.pid));if(!p||!_cr)return;
   const html=_crHtml(p,'הודפס '+new Date().toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));
-  if(!_isIOS()){printViaIframe(html);return;}
+  if(!share&&!_isIOS()){printViaIframe(html);return;}
   showToast('⏳ מכין PDF…','var(--txt3)',4000);
   let blob;try{blob=await _dnPdfBlob(html);}catch(e){alert('הכנת ה-PDF נכשלה: '+(e?.message||e));return;}
-  await _printPdfBlob(blob,'cut-report-'+(p.prod||'0')+'.pdf');
+  const fname='cut-report-'+(p.prod||'0')+'.pdf';
+  if(share){const no=parseInt(p.orderNo,10)||0;
+    await _waSharePdf(blob,fname,'✂ דוח גזירה · מוצר '+p.prod+(p.name?' · '+p.name:'')+(no?' · הזמנה #'+String(no).padStart(3,'0'):''),_waPhone((S.customerInfo||{})[p.cust]?.phone));return;}
+  await _printPdfBlob(blob,fname);
 }
 // דף ההדפסה מ-_cr (החלון הפתוח, או מצב שמור ב-_crPublish). sub = "הודפס …" / "עודכן …"
 function _crHtml(p,sub){
