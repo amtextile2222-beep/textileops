@@ -688,7 +688,7 @@ function crCalcView(){
   const cols=[...new Set(Object.keys(c.units).map(k=>k.split('|')[1]))];
   const sizes=[...new Set(Object.keys(c.units).map(k=>k.split('|')[0]))].sort();
   const used=c.rolls.reduce((a,x)=>a+x.used,0),tot=Object.values(c.units).reduce((a,b)=>a+b,0);
-  const left=_cr.rolls.reduce((a,o,i)=>a+(o.m!==''&&+o.m>0?c.rolls[i].left:0),0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0);
+  const left=_cr.rolls.reduce((a,o,i)=>a+(o.m!==''&&+o.m>0?c.rolls[i].left:0),0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
   const pl=document.getElementById('cr-plan');
   if(pl){const cols=_crCols().filter(col=>_cr.sizes.some(s=>_crNeed(col,s)>0));
     pl.innerHTML=cols.map(col=>{const{rows,rem}=_crPlan(col,c);
@@ -719,7 +719,7 @@ function crCalcView(){
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">📊 סיכום · الملخص</div>
     <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><tr><th style="text-align:right;${th}">צבע</th>${sizes.map(s=>`<th style="${th}">${esc(s)}</th>`).join('')}<th style="${th}">סה"כ</th></tr>
     ${cols.map(col=>{let t=0;return`<tr style="border-top:1px solid var(--brd)"><td style="${th};white-space:nowrap">${_crColName(col)}</td>${sizes.map(s=>{const n=c.units[s+'|'+col]||0;t+=n;return`<td style="text-align:center;${th}">${n||'—'}</td>`;}).join('')}<td style="text-align:center;${th}"><b>${t}</b></td></tr>`;}).join('')}</table></div>
-    <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${short?` · חסר מהמדבקות <b style="color:var(--red-txt)">${_crM(short)} מ'</b>`:''}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div></div>`:'';
+    <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div></div>`:'';
 }
 // 🖨 הדפסת הדוח (27/10/2026) — מהחלון הפתוח, כולל שינויים שלא נשמרו. A4; באייפון PDF ⇒ שיתוף, כמו דף השלבים
 async function printCutReport(){
@@ -751,7 +751,7 @@ function _crHtml(p,sub){
     ${cols.map(col=>{let t=0,tn=0;const tds=sizes.map(s=>{const n=c.units[s+'|'+col]||0,nd=_crNeed(col,s);t+=n;tn+=nd;
       return`<td${nd&&n<nd?' class="neg"':''}>${n}${nd?`<span class="s"> / ${nd}</span>`:''}</td>`;}).join('');gt+=t;gn+=tn;
       return`<tr><td>${cn(col)}</td>${tds}<td><b>${t}</b>${tn?`<span class="s"> / ${tn}</span>`:''}</td></tr>`;}).join('')}</table>`:'';
-  const used=c.rolls.reduce((a,x)=>a+x.used,0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0);
+  const used=c.rolls.reduce((a,x)=>a+x.used,0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
   const left=_cr.rolls.reduce((a,o,i)=>a+(o.m!==''&&+o.m>0?c.rolls[i].left:0),0);
   const plan=cols.map(col=>({col,rows:_crPlan(col,c).rows})).filter(x=>x.rows.some(r=>r.n));
   const ex=Object.entries(_cr.extra).filter(([,m])=>+m>0).map(([col,m])=>({col,m:+m,r:_crExtra(col,+m)}));
@@ -764,7 +764,7 @@ function _crHtml(p,sub){
     tr{page-break-inside:avoid}</style></head><body>
     <h2>${esc(title)}</h2><div class="sub">${p.name?esc(p.name)+' · ':''}${sub}${p.cutReport?.byName?' · נשמר ע"י '+esc(p.cutReport.byName):''}</div>
     ${stepTbl}${stripTxt}${rollTbl}${sumTbl}
-    <div class="tot">סה"כ ${Object.values(c.units).reduce((a,b)=>a+b,0)} יח'${gn?' מתוך '+gn:''} · נוצל ${_crM(used)} מ'${gt?' · '+_crM(used/gt)+" מ' ליחידה":''}${left?' · שארית '+_crM(left)+" מ'":''}${bad?' · סוג ב '+_crM(bad)+" מ'":''}${short?' · חסר מהמדבקות '+_crM(short)+" מ'":''}${(k=>k?` · משקל${k.fin?' (גלילים שנגמרו)':''} ${_crM(k.kg)} ק"ג · ק"ג ליח' ${k.kpu} · מ' לק"ג ${k.mpk}`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>
+    <div class="tot">סה"כ ${Object.values(c.units).reduce((a,b)=>a+b,0)} יח'${gn?' מתוך '+gn:''} · נוצל ${_crM(used)} מ'${gt?' · '+_crM(used/gt)+" מ' ליחידה":''}${left?' · שארית '+_crM(left)+" מ'":''}${bad?' · סוג ב '+_crM(bad)+" מ'":''}${_crShortTxt(short,over)}${(k=>k?` · משקל${k.fin?' (גלילים שנגמרו)':''} ${_crM(k.kg)} ק"ג · ק"ג ליח' ${k.kpu} · מ' לק"ג ${k.mpk}`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>
     ${exTbl}
     ${plan.length?`<h3>נשאר לפרוס (פרסות)</h3><table><tr><th>צבע</th>${steps.map(m=>`<th>${_crM(+m.len)}</th>`).join('')}<th>בד נדרש (מ')</th></tr>${plan.map(x=>`<tr><td>${cn(x.col)}</td>${steps.map(m=>{const r=x.rows.find(y=>y.m.id===m.id);return`<td>${r&&r.n?'<b>'+r.n+'</b>':''}</td>`;}).join('')}<td><b>${_crM(_crNeedM(x.rows))}</b></td></tr>`).join('')}</table>`:''}
     </body></html>`;
@@ -1224,4 +1224,15 @@ function stepDoneMap(tasks){
     (p.workSteps||[]).forEach(s=>{const f=pipeFamOfStep(s);if(f!=='sew'&&f!=='pack')return;const mk=stepDoneKey(c,pr,stepName(s).trim(),ps);map[mk]=(map[mk]||0)+su;});
   }
   return map;
+}
+
+// ✂ (13/12/2026, בקשת המשתמש) סיכום מול המדבקות: חוסר (גלילים שנגמרו לפני) + עודף (יצא יותר) + נטו.
+// קודם רק החוסר — 14783: 19.84 מ' כשגליל 3 נתן 10.12 מ' יותר ⇒ נטו 9.72.
+function _crShortTxt(short,over,html){
+  if(!(short>0.0005)&&!(over>0.0005))return'';
+  const b=(t,c)=>html?`<b style="color:var(--${c}-txt)">${t}</b>`:t;
+  let o=short>0.0005?" · חסר מהמדבקות "+b(_crM(short)+" מ'",'red'):'';
+  if(over>0.0005)o+=" · יותר מהמדבקות "+b(_crM(over)+" מ'",'amber');
+  if(short>0.0005&&over>0.0005){const n=short-over;o+=' · '+(Math.abs(n)<0.0005?'נטו מאוזן':n>0?"נטו חסר "+b(_crM(n)+" מ'",'red'):"נטו יותר "+b(_crM(-n)+" מ'",'amber'));}
+  return o;
 }
