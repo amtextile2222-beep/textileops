@@ -744,7 +744,16 @@ function _orderDeptTimeHtml(list){
   return`<div style="background:var(--bg2);border-radius:8px;padding:8px 10px;margin-top:8px;border:1px solid var(--brd)">
     <div style="font-size:12px;font-weight:700;margin-bottom:4px">⏱ זמן עבודה להזמנה כולה (${est?'~':''}${units} יח'${est?' משוער':''}) — לפי מחלקה</div>
     ${rows}
-    <div style="font-size:13px;font-weight:700;color:var(--green-txt);margin-top:6px">סה"כ להזמנה: ${fmtExpMin(tot)}</div></div>`;
+    <div style="font-size:13px;font-weight:700;color:var(--green-txt);margin-top:6px">סה"כ להזמנה: ${fmtExpMin(tot)}</div>
+    ${_orderTypeTimeHtml(list,units)}</div>`;
+}
+// 🧰 (16/12/2026, בקשת המשתמש) אותו זמן — לפי **סוג תחנה** (درزه 1..7 ⇒ درزه) + המחלקה. אותו מקור כמו בתוכנית העבודה (32)
+function _orderTypeTimeHtml(list,units){
+  const by={},order=[];
+  for(const x of list){const t=stTypeOf(x.station),k=t.dept+'|'+t.type;if(!(k in by)){by[k]={...t,min:0};order.push(k);}by[k].min+=x.min;}
+  if(order.length<2&&!order.some(k=>by[k].type))return'';
+  return`<div style="font-size:12px;font-weight:700;margin:8px 0 4px">🧰 לפי סוג תחנה</div>`+order.map(k=>{const o=by[k];return`<div style="display:flex;gap:8px;padding:3px 0;border-bottom:0.5px solid var(--brd);font-size:12px">
+      <span style="flex:1">${esc(o.type||'ללא תחנה')} <span style="color:var(--txt3);font-size:10px">· ${esc(o.dept||'—')}</span></span><span style="color:var(--txt3)">${o.min.toFixed(1)} דק' ליח'</span><b>${fmtExpMin(o.min*units)}</b></div>`;}).join('');
 }
 // 🖨 דף שלבי עבודה לרצפה (19/10/2026 — בקשת המשתמש): שלב + תחנה (ראשית, ונוספות בקטן),
 // **בלי זמן לשלב**. למטה — הזמן להזמנה כולה לפי מחלקה, אותו חישוב בדיוק כמו בבלוק שבחלון

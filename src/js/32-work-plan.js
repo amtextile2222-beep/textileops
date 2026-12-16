@@ -10,6 +10,13 @@
 // 🌐 (02/12/2026) עברית/ערבית — גם תגי האספקה בלוח (11) והשדה בחלון המוצר (24) לוקחים מכאן
 // ✅ (16/12/2026, בקשת המשתמש) טבלת "הושלמו" — מוכן ליציאה + יצא ב-WP_DONE_DAYS ימים, בזמן/באיחור מול dueDate (כמו התג בלוח)
 const WP_DONE_DAYS=30;
+// 🧰 (16/12/2026) סוג תחנה = שם התחנה בלי מספרים ("درزه 4" ⇒ "درزه", "حبكي 5خيطان 6" ⇒ "حبكي خيطان"); מחלקה בלי המספר (الخياطة 1/2 ⇒ الخياطة)
+function stTypeOf(key){
+  const k=String(key||''),i=k.indexOf('::'),dep=i<0?'':k.slice(0,i),st=i<0?k:k.slice(i+2);
+  return{dept:dep.replace(/\s*\d+\s*$/,'').trim(),type:st.replace(/\d+/g,' ').replace(/\s+/g,' ').trim()};
+}
+// כמה תחנות (מכונות) מכל סוג מוגדרות בניהול — S.deptStations
+function _stTypeCount(){const c={};for(const[d,a]of Object.entries(S.deptStations||{}))for(const st of(a||[])){const t=stTypeOf(d+'::'+st),k=t.dept+'|'+t.type;c[k]=(c[k]||0)+1;}return c;}
 const WP_TX={
   he:{title:'🗓 תוכנית עבודה',print:'🖨 הדפס',close:'✕ סגור',cap:'👥 עובדות וקיבולת לפי מחלקה',avg:n=>'— ממוצע '+n+' ימי עבודה אחרונים (נוכחות בפועל)',wdays:'ימי עבודה',
     dept:'מחלקה',wpd:'עובדות ביום',hpw:'שעות נטו לעובדת',mpd:'זמן עבודה ביום',need:'עבודה שנותרה',days:'ימי עבודה',
@@ -25,6 +32,8 @@ const WP_TX={
     btn:'🗓 תוכנית עבודה',btn_t:'זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה',
     bDue:'📅 אספקה',bToday:' — היום',bIn:n=>' — עוד '+n+' ימים',bLate:n=>'⏰ באיחור '+n+' ימים',bShipLate:n=>'⏰ יצא באיחור '+n+' ימים',bOk:'✓ בזמן',colLate:n=>'⏰ '+n+' באיחור',
     fDue:'📅 תאריך אספקה',fDueH:'מה שהלקוח ביקש — בלוח מצב הזמנות: מיון לפי הדחיפות וסימון ⏰ באיחור',
+    tyT:'🧰 עבודה שנותרה לפי סוג תחנה — כל ההזמנות הפתוחות',ty:'סוג תחנה',tyN:'תחנות',tyOrd:'הזמנות',tyDays:'ימי עבודה לתחנה',tyNone:'ללא תחנה',
+    tyNote:'ימי עבודה לתחנה = העבודה שנותרה ÷ מספר התחנות מהסוג ÷ שעות נטו לעובדת במחלקה. מעט ימים = חסרה עבודה מהסוג הזה — כדאי לבקש מהלקוחות הזמנות שצריכות אותו.',
     dT:'✅ הושלמו — מוכנות ליציאה ושיצאו ב-'+WP_DONE_DAYS+' הימים האחרונים',dSum:(a,b)=>a+' מתוך '+b+' יצאו בזמן',dReady:'🚚 מוכן ליציאה',dShip:'✅ יצא',
     dWait:'ממתין ליציאה',dLateNow:n=>'⏰ באיחור '+n+' ימים (עדיין במפעל)',dNone:'אין הזמנות שהושלמו בתקופה'},
   ar:{title:'🗓 خطة العمل',print:'🖨 طباعة',close:'✕ إغلاق',cap:'👥 العاملات والقدرة حسب القسم',avg:n=>'— معدل آخر '+n+' أيام عمل (الحضور الفعلي)',wdays:'أيام العمل',
@@ -41,6 +50,8 @@ const WP_TX={
     btn:'🗓 خطة العمل',btn_t:'الوقت المتبقي لكل طلبية، العاملات حسب القسم والانتهاء المتوقع مقابل تاريخ التسليم',
     bDue:'📅 تسليم',bToday:' — اليوم',bIn:n=>' — بعد '+n+' أيام',bLate:n=>'⏰ متأخرة '+n+' أيام',bShipLate:n=>'⏰ خرجت متأخرة '+n+' أيام',bOk:'✓ في الموعد',colLate:n=>'⏰ '+n+' متأخرة',
     fDue:'📅 تاريخ التسليم',fDueH:'ما طلبه الزبون — في لوحة حالة الطلبيات: ترتيب حسب الأولوية وإشارة ⏰ للمتأخرة',
+    tyT:'🧰 العمل المتبقي حسب نوع المحطة — كل الطلبيات المفتوحة',ty:'نوع المحطة',tyN:'محطات',tyOrd:'طلبيات',tyDays:'أيام عمل للمحطة',tyNone:'بدون محطة',
+    tyNote:'أيام عمل للمحطة = العمل المتبقي ÷ عدد المحطات من هذا النوع ÷ ساعات صافية للعاملة في القسم. أيام قليلة = ينقص عمل من هذا النوع — يُفضّل طلب طلبيات تحتاجه من الزبائن.',
     dT:'✅ المنتهية — جاهزة للخروج وخرجت في آخر '+WP_DONE_DAYS+' يومًا',dSum:(a,b)=>a+' من '+b+' خرجت في الموعد',dReady:'🚚 جاهز للخروج',dShip:'✅ خرج',
     dWait:'بانتظار الخروج',dLateNow:n=>'⏰ متأخرة '+n+' أيام (ما زالت في المصنع)',dNone:'لا توجد طلبيات منتهية في الفترة'}
 };
@@ -104,12 +115,12 @@ function _wpOrders(){
     const p=r.p,st=r.st;
     if(['ready_ship','shipped'].includes(st.id)||p.isSample)continue;
     const qty=st.qty||estQtyOf(p),done=st.done||{};
-    const o={p,st,qty,est:!st.qty&&qty>0,entry:r.entry,min:{recv:0,sew:0,pack:0},miss:0,steps:0};
+    const o={p,st,qty,est:!st.qty&&qty>0,entry:r.entry,min:{recv:0,sew:0,pack:0},ty:{},miss:0,steps:0};
     for(const s of (p.workSteps||[])){
       const nm=stepName(s);if(!nm)continue;const f=pipeFamOfStep(s);if(!f)continue;
       const left=Math.max(0,qty-(done[nm]||0));if(!left)continue;
       o.steps++;const m=stepManualMin(s);
-      if(m>0)o.min[f]+=m*left;else o.miss++;
+      if(m>0){o.min[f]+=m*left;const t=stTypeOf(stepStation(s)),k=t.dept+'|'+t.type;(o.ty[k]||(o.ty[k]={...t,f,min:0})).min+=m*left;}else o.miss++;
     }
     out.push(o);
   }
@@ -193,8 +204,19 @@ function _wpHtml(forPrint){
       <br>${esc(T('n2'))}
       <br>${esc(T('n3'))}
     </div>
+    ${_wpTypeHtml(list,cap)}
     ${_wpDoneHtml()}
   </div>`;
+}
+function _wpTypeHtml(list,cap){
+  const T=_wpT,by={},cnt=_stTypeCount();
+  for(const o of list)for(const[k,v]of Object.entries(o.ty)){const b=by[k]||(by[k]={...v,min:0,n:0});b.min+=v.min;b.n++;}
+  const ks=Object.keys(by).sort((a,b)=>WP_FAM.findIndex(x=>x.f===by[a].f)-WP_FAM.findIndex(x=>x.f===by[b].f)||by[b].min-by[a].min);
+  if(!ks.length)return'';
+  const tr=ks.map(k=>{const b=by[k],n=cnt[k]||0,hpw=cap[b.f]?.hours||0,d=n&&hpw?b.min/n/(hpw*60):0;
+    return`<tr><td><b>${esc(b.type||T('tyNone'))}</b></td><td class="s">${esc(b.dept||'—')}</td><td class="n">${n||'—'}</td><td class="n">${b.n}</td><td class="n"><b>${_wpMin(b.min)}</b></td><td class="n">${d?d.toFixed(1):'—'}</td></tr>`;}).join('');
+  return`<h3>${T('tyT')}</h3><table><thead><tr><th>${T('ty')}</th><th>${T('dept')}</th><th class="n">${T('tyN')}</th><th class="n">${T('tyOrd')}</th><th class="n">${T('need')}</th><th class="n">${T('tyDays')}</th></tr></thead><tbody>${tr}</tbody></table>
+    <div class="s" style="margin-top:6px">${esc(T('tyNote'))}</div>`;
 }
 function _wpDoneHtml(){
   const T=_wpT,today=todayStr(),from=new Date(Date.now()-WP_DONE_DAYS*864e5).toISOString().slice(0,10);
