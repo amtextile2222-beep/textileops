@@ -805,9 +805,30 @@ async function pipeDepart(pid,on){
         :`לבטל את סימון היציאה של ${p.cust}/${p.prod}? ההזמנה תחזור ל"מוכן ליציאה".`);
     if(!ok)return;
   }
-  if(!await _pipeDepApply(p,on,cut,depL,pend))return;
-  showToast(on?'🚚 סומן: יצא ללקוח':'↺ סימון היציאה בוטל','var(--green-txt)',3000);
+  if(on)await _depPfReady();
+  const res=await _pipeDepApply(p,on,cut,depL,pend);if(!res)return;
+  showToast(on?'🚚 סומן: יצא ללקוח':'↺ סימון היציאה בוטל'+(res.back?' · תאריך התעודה חזר':''),'var(--green-txt)',3000);
   await buildPipelineReport();
+  if(on)await _depReprint([{p,moved:res.moved}]);
+}
+// 📅 (16/12/2026, החלטת המשתמש) התעודה מופקת כשהסחורה מוכנה, אבל יוצאת לפעמים ביום אחר ⇒ ב"🚚 יצא ללקוח"
+// התאריך של התעודות שיצאו עכשיו = היום (המספר לא משתנה). date0 = התאריך המקורי ⇒ ביטול יציאה מחזיר אותו.
+// לא זז: תעודה בחשבונית עסקה (ההתחשבנות כבר נעשתה לפיה), בדיעבד/משוחזרת (_shipAtMs לפי התאריך שלהן), דגם לאישור.
+async function _depPfReady(){try{if(typeof _pfLoad==='function'&&_canPricing()&&db&&S.fbConnected&&Date.now()-(_pfAt||0)>60000){await _pfLoad();_pfAt=Date.now();}}catch(e){console.warn('pf:',e.message);}}
+function _dnDateMovable(p,s,i){
+  const d=String(s.date||'').slice(0,10);
+  if(!d||d>=todayStr()||s.backdatedAt||s.restoredAt||isSmpSh(s))return false;
+  try{if(typeof dnInvOf==='function'&&dnInvOf({p,s,i}))return false;}catch(e){}
+  return true;
+}
+// אחרי יציאה שהזיזה תאריך — הצעה להדפיס מחדש (הנייר שהודפס בהפקה נושא את התאריך הישן)
+async function _depReprint(items){
+  const rows=[];items.forEach(x=>(x.moved||[]).forEach(i=>{const s=prodShipments(x.p)[i];if(s)rows.push({p:x.p,i,s});}));
+  if(!rows.length)return;
+  const nos=rows.map(r=>String(r.s.no||0).padStart(4,'0')).join(', ');
+  const sg=rows.filter(r=>r.s.sgn&&!r.s.rcv).map(r=>String(r.s.no||0).padStart(4,'0'));
+  if(await showConfirm('📅 תאריך התעודה עודכן','התאריך של '+(rows.length>1?'התעודות ':'תעודה ')+nos+' עודכן להיום — יום היציאה.\nאם הודפסה קודם, הנייר נושא את התאריך הישן.'+(sg.length?'\n\n⚠ קישור לחתימה כבר נשלח ל-'+sg.join(', ')+' עם התאריך הישן — כדי שהלקוח יחתום על התעודה המעודכנת: ↺ בטל קישור ושלח ✍ מחדש.':''),'🖨 הדפס מחדש','לא עכשיו'))
+    await printDeliveryNotes(rows);
 }
 // הכתיבה עצמה — משותפת לסימון בודד ולמרובה. false = נכשל (כבר הוצגה הודעה)
 async function _pipeDepApply(p,on,cut,depL,pend){
@@ -815,17 +836,24 @@ async function _pipeDepApply(p,on,cut,depL,pend){
   // ביציאה הבאה, וההובלות צריכות את היום שבו כל תעודה עזבה את המפעל. ביטול ⇒ dep נמחק מכולן
   const _depKey=s=>String(s.no||'')+'|'+String(s.at||'')+'|'+String(s.date||'');
   const _depSet=new Set((on?(depL||pend):[]).map(_depKey));
-  const _dl=prodShipments(p).map(s=>{const x={...s};if(!on)delete x.dep;else if(_depSet.has(_depKey(s)))x.dep=todayStr();return x;});
+  const moved=[];let back=false;
+  const _dl=prodShipments(p).map((s,i)=>{const x={...s};
+    if(!on){delete x.dep;if(x.date0){x.date=x.date0;delete x.date0;back=true;}}
+    else if(_depSet.has(_depKey(s))){x.dep=todayStr();if(_dnDateMovable(p,s,i)){x.date0=x.date0||s.date;x.date=todayStr();moved.push(i);}}
+    return x;});
+  // p.dnDate = התאריך של התעודה האחרונה (ברירת מחדל בהדפסה ישנה)
+  const _dnD=(moved.length||back)?_dl.filter(x=>!isSmpSh(x)).map(x=>String(x.date||'')).sort().pop()||p.dnDate:p.dnDate;
   const _depChg=Array.isArray(p.shipments)&&p.shipments.length&&JSON.stringify(_dl)!==JSON.stringify(p.shipments);
   if(_depChg)p.shipments=_dl;
+  const _dnChg=_dnD!==p.dnDate;if(_dnChg)p.dnDate=_dnD;
   p.departedAt=cut;
   p.departedBy=on?(S.user?.name||''):null;
   saveLS();
   if(S.fbConnected){
-    try{await fbSet('products',p.id,{departedAt:p.departedAt,departedBy:p.departedBy,...(_depChg?{shipments:_dl}:{})});}
+    try{await fbSet('products',p.id,{departedAt:p.departedAt,departedBy:p.departedBy,...(_depChg?{shipments:_dl}:{}),...(_dnChg?{dnDate:_dnD}:{})});}
     catch(e){showToast('שמירה נכשלה: '+(p.cust+'/'+p.prod)+' — '+e.message,'var(--red-txt)',6000);return false;}
   }
-  return true;
+  return{moved,back};
 }
 // ☑ (01/12/2026, בקשת המשתמש) כמה הזמנות ב"מוכן ליציאה" ⇒ "יצא ללקוח" בלחיצה אחת, רענון אחד בסוף.
 // כל הזמנה — כל התעודות הממתינות שלה (בלי השאלה "רק הישנה"; לזה — הכפתור בכרטיס).
@@ -852,12 +880,14 @@ async function pipeDepartMany(){
   const lines=items.map(x=>'• '+x.p.cust+'/'+x.p.prod+' '+(x.p.name||'')+(x.u?' ('+x.u+" יח'"+(x.pend.length>1?', '+x.pend.length+' תעודות':'')+')':'')).join('\n');
   if(!await showConfirm('יצא ללקוח — '+items.length+' הזמנות','לסמן שכל אלה יצאו מהמפעל?\n\n'+lines+'\n\nהלקוחות יראו "נשלח" בדף המעקב.','🚚 כן, יצאו'))return;
   showToast('⏳ מסמן '+items.length+' הזמנות…','var(--txt3)',4000);
+  await _depPfReady();
   const now=new Date().toISOString();
   const res=await Promise.all(items.map(x=>_pipeDepApply(x.p,true,now,null,x.pend).catch(()=>false)));
   const ok=res.filter(Boolean).length;
   res.forEach((r,i)=>{if(r)_pipeSel.delete(String(items[i].p.id));});
   showToast(ok===items.length?'🚚 סומנו '+ok+' הזמנות: יצא ללקוח':'⚠ סומנו '+ok+' מתוך '+items.length+' — השאר נשארו מסומנות לניסיון חוזר',ok===items.length?'var(--green-txt)':'var(--red-txt)',6000);
   await buildPipelineReport();
+  await _depReprint(res.map((r,i)=>r?{p:items[i].p,moved:r.moved}:null).filter(Boolean));
 }
 // ✔ סימון ידני "השלב גמור" (18/10/2026) — כשלא כל הברקודים של השלב נסרקו וההזמנה נתקעת בלוח.
 // products.stepMarks = [{n:שם שלב, by, at}] — רשומת ההזמנה בלבד. נחשב כ"כל הכמות" בלוח מצב הזמנות,

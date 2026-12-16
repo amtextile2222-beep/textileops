@@ -58,6 +58,9 @@ async function dnSignSend(pid,idx){
   const p=r.p,list=r.list.map(x=>({...x})),sh=list[r.i];
   if(!sh.no){alert('לתעודה אין מספר — נסה שוב');return;}
   let t=sh.sgn&&sh.sgn.t;
+  // 📅 (16/12/2026) הקישור שומר צילום של התעודה, ו"🚚 יצא ללקוח" מעדכן את התאריך ליום היציאה ⇒ לפני יציאה — שאלה
+  if(!t&&!isSmpSh(sh)&&!sh.dep&&String(sh.date||'')>=PIPE_DEPART_FROM&&!(p.departedAt&&_shipAtMs(sh)<=Date.parse(p.departedAt))
+    &&!await showConfirm('✍ התעודה עוד לא יצאה','תעודה '+String(sh.no).padStart(4,'0')+' עוד לא סומנה "🚚 יצא ללקוח".\nביציאה התאריך שלה יתעדכן ליום היציאה — אבל הקישור ישמור את התאריך של היום.\n\nמומלץ לשלוח את הקישור אחרי היציאה.','שלח בכל זאת','חזור'))return;
   if(!t){
     t=_dnTok();
     // אותו דף כמו בהדפסה, עם חתימת העסק אם קיימת (ללא שאלה — המסמך שהלקוח חותם עליו)
