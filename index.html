@@ -24476,6 +24476,8 @@ async function showStepPin(pid,name){
 //   תפירה לא מסתיימת לפני הגזירה של אותה הזמנה, אריזה — לא לפני התפירה. הערכה גסה, לא לוח זמנים מדויק.
 // מנהל/אחראי בלבד — אצל עובד הנוכחות נטענת רק שלו (_attScope), אז הקיבולת הייתה יוצאת שגויה.
 // 🌐 (02/12/2026) עברית/ערבית — גם תגי האספקה בלוח (11) והשדה בחלון המוצר (24) לוקחים מכאן
+// ✅ (16/12/2026, בקשת המשתמש) טבלת "הושלמו" — מוכן ליציאה + יצא ב-WP_DONE_DAYS ימים, בזמן/באיחור מול dueDate (כמו התג בלוח)
+const WP_DONE_DAYS=30;
 const WP_TX={
   he:{title:'🗓 תוכנית עבודה',print:'🖨 הדפס',close:'✕ סגור',cap:'👥 עובדות וקיבולת לפי מחלקה',avg:n=>'— ממוצע '+n+' ימי עבודה אחרונים (נוכחות בפועל)',wdays:'ימי עבודה',
     dept:'מחלקה',wpd:'עובדות ביום',hpw:'שעות נטו לעובדת',mpd:'זמן עבודה ביום',need:'עבודה שנותרה',days:'ימי עבודה',
@@ -24490,7 +24492,9 @@ const WP_TX={
     onlyMgr:'⚠ תוכנית העבודה — למנהל/אחראי',loading:'⏳ הלוח עוד נטען',dow:['א','ב','ג','ד','ה','ו','ש'],h:"שע'",m:"דק'",
     btn:'🗓 תוכנית עבודה',btn_t:'זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה',
     bDue:'📅 אספקה',bToday:' — היום',bIn:n=>' — עוד '+n+' ימים',bLate:n=>'⏰ באיחור '+n+' ימים',bShipLate:n=>'⏰ יצא באיחור '+n+' ימים',bOk:'✓ בזמן',colLate:n=>'⏰ '+n+' באיחור',
-    fDue:'📅 תאריך אספקה',fDueH:'מה שהלקוח ביקש — בלוח מצב הזמנות: מיון לפי הדחיפות וסימון ⏰ באיחור'},
+    fDue:'📅 תאריך אספקה',fDueH:'מה שהלקוח ביקש — בלוח מצב הזמנות: מיון לפי הדחיפות וסימון ⏰ באיחור',
+    dT:'✅ הושלמו — מוכנות ליציאה ושיצאו ב-'+WP_DONE_DAYS+' הימים האחרונים',dSum:(a,b)=>a+' מתוך '+b+' יצאו בזמן',dReady:'🚚 מוכן ליציאה',dShip:'✅ יצא',
+    dWait:'ממתין ליציאה',dLateNow:n=>'⏰ באיחור '+n+' ימים (עדיין במפעל)',dNone:'אין הזמנות שהושלמו בתקופה'},
   ar:{title:'🗓 خطة العمل',print:'🖨 طباعة',close:'✕ إغلاق',cap:'👥 العاملات والقدرة حسب القسم',avg:n=>'— معدل آخر '+n+' أيام عمل (الحضور الفعلي)',wdays:'أيام العمل',
     dept:'القسم',wpd:'عاملات في اليوم',hpw:'ساعات صافية للعاملة',mpd:'وقت العمل في اليوم',need:'العمل المتبقي',days:'أيام عمل',
     f:{recv:'✂ استقبال وقص',sew:'🧵 خياطة',pack:'📦 تغليف'},fs:{recv:'✂ قص',sew:'🧵 خياطة',pack:'📦 تغليف'},
@@ -24504,7 +24508,9 @@ const WP_TX={
     onlyMgr:'⚠ خطة العمل — للمدير/المسؤول',loading:'⏳ اللوحة ما زالت تُحمَّل',dow:['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],h:'س',m:'د',
     btn:'🗓 خطة العمل',btn_t:'الوقت المتبقي لكل طلبية، العاملات حسب القسم والانتهاء المتوقع مقابل تاريخ التسليم',
     bDue:'📅 تسليم',bToday:' — اليوم',bIn:n=>' — بعد '+n+' أيام',bLate:n=>'⏰ متأخرة '+n+' أيام',bShipLate:n=>'⏰ خرجت متأخرة '+n+' أيام',bOk:'✓ في الموعد',colLate:n=>'⏰ '+n+' متأخرة',
-    fDue:'📅 تاريخ التسليم',fDueH:'ما طلبه الزبون — في لوحة حالة الطلبيات: ترتيب حسب الأولوية وإشارة ⏰ للمتأخرة'}
+    fDue:'📅 تاريخ التسليم',fDueH:'ما طلبه الزبون — في لوحة حالة الطلبيات: ترتيب حسب الأولوية وإشارة ⏰ للمتأخرة',
+    dT:'✅ المنتهية — جاهزة للخروج وخرجت في آخر '+WP_DONE_DAYS+' يومًا',dSum:(a,b)=>a+' من '+b+' خرجت في الموعد',dReady:'🚚 جاهز للخروج',dShip:'✅ خرج',
+    dWait:'بانتظار الخروج',dLateNow:n=>'⏰ متأخرة '+n+' أيام (ما زالت في المصنع)',dNone:'لا توجد طلبيات منتهية في الفترة'}
 };
 const _wpT=k=>{const L=WP_TX[typeof currentLang!=='undefined'&&WP_TX[currentLang]?currentLang:'he'];return L[k]??WP_TX.he[k];};
 const _wpMin=min=>{const h=_wpT('h'),m=_wpT('m');return min>=60?Math.floor(min/60)+' '+h+' '+Math.round(min%60)+' '+m:Math.round(min)+' '+m;};
@@ -24655,7 +24661,25 @@ function _wpHtml(forPrint){
       <br>${esc(T('n2'))}
       <br>${esc(T('n3'))}
     </div>
+    ${_wpDoneHtml()}
   </div>`;
+}
+function _wpDoneHtml(){
+  const T=_wpT,today=todayStr(),from=new Date(Date.now()-WP_DONE_DAYS*864e5).toISOString().slice(0,10);
+  const dd=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5),dm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'—';
+  const rows=(_pipeRows||[]).filter(r=>!r.p.isSample&&(r.st.id==='ready_ship'||(r.st.id==='shipped'&&r.ship&&r.ship>=from)))
+    .map(r=>{const sh=r.st.id==='shipped',due=r.p.dueDate||'',late=due?(sh?dd(r.ship,due):dd(today,due)):0;return{r,sh,due,late};})
+    .sort((a,b)=>(a.sh-b.sh)||(a.sh?String(b.r.ship).localeCompare(String(a.r.ship)):String(a.due||'9999').localeCompare(String(b.due||'9999')))); // מוכן ליציאה (לפי אספקה) ⇐ יצא (החדש קודם)
+  const shD=rows.filter(x=>x.sh&&x.due),okN=shD.filter(x=>x.late<=0).length;
+  const st=x=>!x.due?`<span class="wp-b gray">${T('noDue')}</span>`
+    :x.sh?(x.late>0?`<span class="wp-b red">${T('bShipLate')(x.late)}</span>`:`<span class="wp-b green">${T('bOk')}</span>`)
+    :(x.late>0?`<span class="wp-b red">${T('dLateNow')(x.late)}</span>`:`<span class="wp-b amber">${T('dWait')}</span>`);
+  const tr=rows.map((x,i)=>{const p=x.r.p;return`<tr${x.late>0?' class="late"':''}><td class="n">${i+1}</td>
+    <td><b>${esc(p.cust+'-'+p.prod)}</b>${(parseInt(p.orderNo,10)||0)?' #'+String(p.orderNo).padStart(3,'0'):''}<div class="s">${esc(p.name||'')}</div></td>
+    <td class="n">${x.r.st.qty||'—'}</td><td class="n">${dm(x.due)}</td><td class="n">${x.sh?T('dShip')+' '+dm(x.r.ship):T('dReady')}</td><td>${st(x)}</td></tr>`;}).join('');
+  return`<h3>${T('dT')}${shD.length?` · <span style="color:${okN===shD.length?'#15803d':'#b45309'}">${T('dSum')(okN,shD.length)}</span>`:''}</h3>
+    <table><thead><tr><th class="n">#</th><th>${T('ord')}</th><th class="n">${T('qty')}</th><th class="n">${T('due')}</th><th class="n">${T('st')}</th><th></th></tr></thead>
+    <tbody>${tr||`<tr><td colspan="6" style="text-align:center">${T('dNone')}</td></tr>`}</tbody></table>`;
 }
 function renderWorkPlan(noSave){
   const wrap=document.getElementById('wp-wrap');if(!wrap)return;
