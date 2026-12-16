@@ -262,19 +262,35 @@ function _afterShiftEnd(now,addMin){
   const[h,m]=String(S.settings?.shiftEnd||'15:00').split(':').map(n=>parseInt(n,10)||0);
   return new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m+addMin,0);
 }
+// 🛑 (16/12/2026) הדוח יצא רק מנתוני שרת: באייפון שנכנס בדיוק ב-15:15 הטיימר ירה לפני שרשימת העובדים נטענה
+// ⇒ "אין נוכחות היום" (S.workers ריק) — והנעילה של היום נתפסה, כך שהדוח האמיתי לא נשלח. עכשיו: מחכים
+// ל-_workersReady (מאזין העובדים מהשרת, רק אחרי כניסה) עד 2 דק'; לא מוכן ⇒ לא תופסים נעילה, ניסיון חוזר כל 5 דק' עד 23:00.
+async function _waitWorkersReady(ms){
+  const t0=Date.now();
+  while(!(_workersReady&&S.user&&(S.workers||[]).length)){if(Date.now()-t0>ms)return false;await new Promise(r=>setTimeout(r,1000));}
+  return true;
+}
+async function _dailyReportTry(){
+  const today=todayStr();
+  if(localStorage.getItem('txops_daily_report_sent')===today)return true;
+  if(!await _waitWorkersReady(120000))return false;
+  if(todayStr()!==today)return true;
+  if(await _claimDailyReport())await sendDailyAttReport();
+  return true;
+}
+function _dailyReportLoop(){
+  _dailyReportTry().then(done=>{if(!done&&new Date().getHours()<23)setTimeout(_dailyReportLoop,5*60000);}).catch(e=>console.warn('daily report:',e&&e.message));
+}
 function scheduleDailyReport(){
   const now=new Date();
   const target=_afterShiftEnd(now,15);
-  // אם עברנו 15:15 ועדיין לא נשלח היום — שלח מיד (אחרי 3 שניות לטעינת נתונים + Firebase)
+  // אם עברנו 15:15 ועדיין לא נשלח היום — מנסים עכשיו (מחכה לנתוני השרת)
   if(now>=target){
-    setTimeout(async()=>{if(await _claimDailyReport())await sendDailyAttReport();},3000);
+    setTimeout(_dailyReportLoop,3000);
     target.setDate(target.getDate()+1);
   }
   const msUntil=target-now;
-  setTimeout(async()=>{
-    if(await _claimDailyReport())await sendDailyAttReport();
-    scheduleDailyReport();
-  },msUntil);
+  setTimeout(()=>{_dailyReportLoop();scheduleDailyReport();},msUntil);
 }
 scheduleDailyReport();
 
