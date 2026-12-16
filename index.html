@@ -24496,6 +24496,19 @@ function stTypeOf(key){
   return{dept:dep.replace(/\s*\d+\s*$/,'').trim(),type:st.replace(/\d+/g,' ').replace(/\s+/g,' ').trim()};
 }
 // כמה תחנות (מכונות) מכל סוג מוגדרות בניהול — S.deptStations
+// 🧰 (16/12/2026, בקשת המשתמש) שעות עבודה **בפועל** לכל סוג תחנה ביום — מהמשימות שנסגרו (S.histTasks, החלון שנטען ~14 יום):
+// duration (בצביר כבר מחולק ע"י closeBatchProportional) לפי dept::station של המשימה ÷ ימים שהייתה בהם עבודה. בלי זה — מספר המכונות
+// הניח שכל תחנה מאוישת (16 תחנות תפירה מול 6 עובדות ⇒ צפי אופטימי מדי).
+function _stTypeActual(){
+  const sec={},days=new Set();
+  for(const t of(S.histTasks||[])){
+    const d=String(t.startTime||'').slice(0,10),dur=+t.duration||0;if(!d||dur<=0||dur>16*3600||t.isSample)continue;
+    days.add(d);if(!t.station)continue;
+    const y=stTypeOf((t.dept||'')+'::'+t.station),k=y.dept+'|'+y.type;sec[k]=(sec[k]||0)+dur;
+  }
+  const n=days.size,h={};for(const k in sec)h[k]=n?sec[k]/3600/n:0;
+  return{h,days:n};
+}
 function _stTypeCount(){const c={};for(const[d,a]of Object.entries(S.deptStations||{}))for(const st of(a||[])){const t=stTypeOf(d+'::'+st),k=t.dept+'|'+t.type;c[k]=(c[k]||0)+1;}return c;}
 const WP_TX={
   he:{title:'🗓 תוכנית עבודה',print:'🖨 הדפס',close:'✕ סגור',cap:'👥 עובדות וקיבולת לפי מחלקה',avg:n=>'— ממוצע '+n+' ימי עבודה אחרונים (נוכחות בפועל)',wdays:'ימי עבודה',
@@ -24512,8 +24525,8 @@ const WP_TX={
     btn:'🗓 תוכנית עבודה',btn_t:'זמן שנותר לכל הזמנה, עובדות לפי מחלקה וצפי סיום מול תאריך האספקה',
     bDue:'📅 אספקה',bToday:' — היום',bIn:n=>' — עוד '+n+' ימים',bLate:n=>'⏰ באיחור '+n+' ימים',bShipLate:n=>'⏰ יצא באיחור '+n+' ימים',bOk:'✓ בזמן',colLate:n=>'⏰ '+n+' באיחור',
     fDue:'📅 תאריך אספקה',fDueH:'מה שהלקוח ביקש — בלוח מצב הזמנות: מיון לפי הדחיפות וסימון ⏰ באיחור',
-    tyT:'🧰 עבודה שנותרה לפי סוג תחנה — כל ההזמנות הפתוחות',ty:'סוג תחנה',tyN:'תחנות',tyOrd:'הזמנות',tyDays:'ימי עבודה לתחנה',tyNone:'ללא תחנה',
-    tyNote:'ימי עבודה לתחנה = העבודה שנותרה ÷ מספר התחנות מהסוג ÷ שעות נטו לעובדת במחלקה. מעט ימים = חסרה עבודה מהסוג הזה — כדאי לבקש מהלקוחות הזמנות שצריכות אותו.',
+    tyT:'🧰 עבודה שנותרה לפי סוג תחנה — כל ההזמנות הפתוחות',ty:'סוג תחנה',tyN:'תחנות',tyOrd:'הזמנות',tyDays:'ימי עבודה',tyHpd:"שע' ביום (בפועל)",tyNone:'ללא תחנה',
+    tyNote:n=>"שע' ביום = שעות העבודה שנרשמו במשימות בסוג התחנה הזה, בממוצע ל-"+n+" ימי העבודה האחרונים. ימי עבודה = העבודה שנותרה ÷ שע' ביום. ~ = לא עבדו בסוג הזה בתקופה ⇒ לפי מספר התחנות (כל תחנה מאוישת). מעט ימים = חסרה עבודה מהסוג הזה — כדאי לבקש מהלקוחות הזמנות שצריכות אותו. השעות מחוברות (לא הימים) — התחנות עובדות במקביל.",
     dT:'✅ הושלמו — מוכנות ליציאה ושיצאו ב-'+WP_DONE_DAYS+' הימים האחרונים',dSum:(a,b)=>a+' מתוך '+b+' יצאו בזמן',dReady:'🚚 מוכן ליציאה',dShip:'✅ יצא',
     dWait:'ממתין ליציאה',dLateNow:n=>'⏰ באיחור '+n+' ימים (עדיין במפעל)',dNone:'אין הזמנות שהושלמו בתקופה'},
   ar:{title:'🗓 خطة العمل',print:'🖨 طباعة',close:'✕ إغلاق',cap:'👥 العاملات والقدرة حسب القسم',avg:n=>'— معدل آخر '+n+' أيام عمل (الحضور الفعلي)',wdays:'أيام العمل',
@@ -24530,8 +24543,8 @@ const WP_TX={
     btn:'🗓 خطة العمل',btn_t:'الوقت المتبقي لكل طلبية، العاملات حسب القسم والانتهاء المتوقع مقابل تاريخ التسليم',
     bDue:'📅 تسليم',bToday:' — اليوم',bIn:n=>' — بعد '+n+' أيام',bLate:n=>'⏰ متأخرة '+n+' أيام',bShipLate:n=>'⏰ خرجت متأخرة '+n+' أيام',bOk:'✓ في الموعد',colLate:n=>'⏰ '+n+' متأخرة',
     fDue:'📅 تاريخ التسليم',fDueH:'ما طلبه الزبون — في لوحة حالة الطلبيات: ترتيب حسب الأولوية وإشارة ⏰ للمتأخرة',
-    tyT:'🧰 العمل المتبقي حسب نوع المحطة — كل الطلبيات المفتوحة',ty:'نوع المحطة',tyN:'محطات',tyOrd:'طلبيات',tyDays:'أيام عمل للمحطة',tyNone:'بدون محطة',
-    tyNote:'أيام عمل للمحطة = العمل المتبقي ÷ عدد المحطات من هذا النوع ÷ ساعات صافية للعاملة في القسم. أيام قليلة = ينقص عمل من هذا النوع — يُفضّل طلب طلبيات تحتاجه من الزبائن.',
+    tyT:'🧰 العمل المتبقي حسب نوع المحطة — كل الطلبيات المفتوحة',ty:'نوع المحطة',tyN:'محطات',tyOrd:'طلبيات',tyDays:'أيام عمل',tyHpd:'ساعات باليوم (فعلي)',tyNone:'بدون محطة',
+    tyNote:n=>'ساعات باليوم = ساعات العمل المسجلة في المهام في هذا النوع من المحطات، كمعدل لآخر '+n+' أيام عمل. أيام عمل = العمل المتبقي ÷ ساعات باليوم. ~ = لم يُعمل في هذا النوع في الفترة ⇒ حسب عدد المحطات (كل محطة مشغولة). أيام قليلة = ينقص عمل من هذا النوع — يُفضّل طلب طلبيات تحتاجه من الزبائن. تُجمع الساعات (لا الأيام) — المحطات تعمل بالتوازي.',
     dT:'✅ المنتهية — جاهزة للخروج وخرجت في آخر '+WP_DONE_DAYS+' يومًا',dSum:(a,b)=>a+' من '+b+' خرجت في الموعد',dReady:'🚚 جاهز للخروج',dShip:'✅ خرج',
     dWait:'بانتظار الخروج',dLateNow:n=>'⏰ متأخرة '+n+' أيام (ما زالت في المصنع)',dNone:'لا توجد طلبيات منتهية في الفترة'}
 };
@@ -24689,14 +24702,15 @@ function _wpHtml(forPrint){
   </div>`;
 }
 function _wpTypeHtml(list,cap){
-  const T=_wpT,by={},cnt=_stTypeCount();
+  const T=_wpT,by={},cnt=_stTypeCount(),act=_stTypeActual();
   for(const o of list)for(const[k,v]of Object.entries(o.ty)){const b=by[k]||(by[k]={...v,min:0,n:0});b.min+=v.min;b.n++;}
   const ks=Object.keys(by).sort((a,b)=>WP_FAM.findIndex(x=>x.f===by[a].f)-WP_FAM.findIndex(x=>x.f===by[b].f)||by[b].min-by[a].min);
   if(!ks.length)return'';
-  const tr=ks.map(k=>{const b=by[k],n=cnt[k]||0,hpw=cap[b.f]?.hours||0,d=n&&hpw?b.min/n/(hpw*60):0;
-    return`<tr><td><b>${esc(b.type||T('tyNone'))}</b></td><td class="s">${esc(b.dept||'—')}</td><td class="n">${n||'—'}</td><td class="n">${b.n}</td><td class="n"><b>${_wpMin(b.min)}</b></td><td class="n">${d?d.toFixed(1):'—'}</td></tr>`;}).join('');
-  return`<h3>${T('tyT')}</h3><table><thead><tr><th>${T('ty')}</th><th>${T('dept')}</th><th class="n">${T('tyN')}</th><th class="n">${T('tyOrd')}</th><th class="n">${T('need')}</th><th class="n">${T('tyDays')}</th></tr></thead><tbody>${tr}</tbody></table>
-    <div class="s" style="margin-top:6px">${esc(T('tyNote'))}</div>`;
+  // ימים = העבודה שנותרה ÷ שעות העבודה בפועל בסוג הזה ביום. לא עבדו בו בחלון ⇒ "~" לפי מספר התחנות (כל מכונה מאוישת — אופטימי)
+  const tr=ks.map(k=>{const b=by[k],n=cnt[k]||0,hpd=act.h[k]||0,hpw=cap[b.f]?.hours||0,fb=!hpd&&n&&hpw?b.min/n/(hpw*60):0,d=hpd?b.min/60/hpd:fb;
+    return`<tr><td><b>${esc(b.type||T('tyNone'))}</b></td><td class="s">${esc(b.dept||'—')}</td><td class="n">${n||'—'}</td><td class="n">${b.n}</td><td class="n"><b>${_wpMin(b.min)}</b></td><td class="n">${hpd?hpd.toFixed(1):'—'}</td><td class="n">${d?(fb?'~':'')+d.toFixed(1):'—'}</td></tr>`;}).join('');
+  return`<h3>${T('tyT')}</h3><table><thead><tr><th>${T('ty')}</th><th>${T('dept')}</th><th class="n">${T('tyN')}</th><th class="n">${T('tyOrd')}</th><th class="n">${T('need')}</th><th class="n">${T('tyHpd')}</th><th class="n">${T('tyDays')}</th></tr></thead><tbody>${tr}</tbody></table>
+    <div class="s" style="margin-top:6px">${esc(T('tyNote')(act.days))}</div>`;
 }
 function _wpDoneHtml(){
   const T=_wpT,today=todayStr(),from=new Date(Date.now()-WP_DONE_DAYS*864e5).toISOString().slice(0,10);
