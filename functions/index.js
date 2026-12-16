@@ -7,6 +7,7 @@ const crypto = require('crypto');
 // 🔗 (09/11/2026) חישובי לוח מצב הזמנות, משלוחים ומלאי — משותפים לאפליקציה (tools/build.js מכניס
 // את אותו קובץ ל-index.html). שינוי בו ⇒ build + push **וגם** פריסת customerTrack.
 const calc = require('./shared/calc');
+const { pkList, pkRegOptions, pkRegVerify, pkAuthOptions, pkAuthVerify, pkAdd } = require('./passkey'); // 🔐 טביעת אצבע / Face ID
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -415,7 +416,25 @@ const loginImpl = async (data, context) => {
   let needFaceRegister = false;
   let lastClaim = null; // הניסיון שנספר (לשחזור ב-unclaimAttempt בשער המנהל)
 
-  if (Array.isArray(d.faceDescriptor) && d.faceDescriptor.length >= 64) {
+
+  let pkUsed = null;    // 🔐 כניסה ב-Passkey שאומתה — המונה והאתגר נסגרים רק כשהטוקן יוצא (OTP שולח שוב את אותה בקשה)
+
+  if (d.pkStart) {
+    // ── 🔐 Passkey שלב 1: אתגר חדש לטלפון (16/12/2026). המנהל כיבה / הרישום אופס ⇒ pk-none (הלקוח חוזר לסיסמה) ──
+    if (!creds.pkOk || !Object.keys(pkList(creds)).length) throw new functions.https.HttpsError('failed-precondition', 'pk-none');
+    const opts = await pkAuthOptions(creds);
+    await credRef.set({ pkChal: { c: opts.challenge, at: Date.now() } }, { merge: true });
+    return { pkOptions: opts };
+  } else if (d.pkAssert && typeof d.pkAssert === 'object') {
+    // ── 🔐 Passkey שלב 2: הטלפון אימת (טביעה / פנים / קוד הטלפון) — מחליף סיסמה וזיהוי פנים ──
+    if (!creds.pkOk) throw new functions.https.HttpsError('failed-precondition', 'pk-none');
+    const n = lastClaim = await claimAttempt(credRef);
+    try { pkUsed = await pkAuthVerify(d.pkAssert, creds.pkChal, creds); }
+    catch (e) {
+      if (e.message === 'pk-expired') { await unclaimAttempt(credRef, n); throw new functions.https.HttpsError('failed-precondition', 'pk-expired'); }
+      await failAuth(n, 'pk-wrong');
+    }
+  } else if (Array.isArray(d.faceDescriptor) && d.faceDescriptor.length >= 64) {
     // ── אימות פנים בצד שרת ──
     if (!hasFace) throw new functions.https.HttpsError('failed-precondition', 'wrong');
     const n = lastClaim = await claimAttempt(credRef);
@@ -497,7 +516,7 @@ const loginImpl = async (data, context) => {
     if (!creds.deviceId) {
       // (מסלול רישום הפנים כבר עבר את השער למעלה — workerDeviceGate קורא מחדש ורואה שנרשם ⇒ null)
       // 📱🔐 מכשיר ראשון ⇒ קוד מהמנהל (workerDeviceGate). ממתין ⇒ הניסיון שנספר מוחזר (הסיסמה הייתה נכונה)
-      const g = await workerDeviceGate(w, credRef, d, context, Array.isArray(d.registerDescriptors) ? 'רישום פנים' : Array.isArray(d.faceDescriptor) ? 'זיהוי פנים' : 'סיסמה');
+      const g = await workerDeviceGate(w, credRef, d, context, pkUsed ? 'טביעת אצבע' : Array.isArray(d.registerDescriptors) ? 'רישום פנים' : Array.isArray(d.faceDescriptor) ? 'זיהוי פנים' : 'סיסמה');
       if (g) { await unclaimAttempt(credRef, lastClaim); return g; }
     } else if (creds.deviceId !== dev) {
       await tg('⛔ TextileOps — ניסיון כניסה ממכשיר לא מורשה\n👤 עובד: ' + w.name + '\n🕐 שעה: ' + ilTime());
@@ -507,11 +526,12 @@ const loginImpl = async (data, context) => {
 
   // ── 🔐 מנהל ממכשיר לא מוכר — קוד חד-פעמי בטלגרם (mgrDeviceGate) ──
   if ((w.role || 'worker') === 'manager') {
-    const g = await mgrDeviceGate(w.id, w.name || user, d, context, Array.isArray(d.faceDescriptor) ? 'זיהוי פנים' : 'סיסמה');
+    const g = await mgrDeviceGate(w.id, w.name || user, d, context, pkUsed ? 'טביעת אצבע' : Array.isArray(d.faceDescriptor) ? 'זיהוי פנים' : 'סיסמה');
     if (g) { await unclaimAttempt(credRef, lastClaim); return g; }
   }
 
-  await credRef.set({ failCount: 0, lockLevel: 0, lockUntil: 0 }, { merge: true });
+  await credRef.set({ failCount: 0, lockLevel: 0, lockUntil: 0,
+    ...(pkUsed ? { pkChal: FieldValue.delete(), passkeys: { [pkUsed.id]: { c: pkUsed.newCounter, last: Date.now() } } } : {}) }, { merge: true });
   const role = w.role || 'worker';
   const token = await admin.auth().createCustomToken(w.id, { role, sat: Date.now() });
   return { token, worker: sanitizeWorker(w), needFaceRegister };
@@ -676,6 +696,39 @@ exports.updateCredentials = functions.https.onCall(async (data, context) => {
     if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
     await db.collection('credentials').doc(targetId).set({ mgrDevices: FieldValue.delete(), mgrOtp: FieldValue.delete() }, { merge: true });
     return { ok: true };
+  }
+  // ── 🔐 Passkey (16/12/2026): מנהל מדליק/מכבה לעובד (pkSet) או מאפס את הטלפונים הרשומים (pkReset).
+  // ההיתר נשמר ב-credentials.pkOk (חסום ללקוח) — workers.pkOk/pkN רק מראה לתצוגה.
+  if (d.action === 'pkSet' || d.action === 'pkReset') {
+    if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
+    const on = d.action === 'pkSet' ? !!d.on : true;
+    const wipe = d.action === 'pkReset' || !on;
+    await db.collection('credentials').doc(targetId).set({
+      ...(d.action === 'pkSet' ? { pkOk: on } : {}),
+      ...(wipe ? { passkeys: FieldValue.delete(), pkChal: FieldValue.delete(), pkRegChal: FieldValue.delete() } : {}),
+    }, { merge: true });
+    await db.collection('workers').doc(targetId).set({ ...(d.action === 'pkSet' ? { pkOk: on } : {}), ...(wipe ? { pkN: 0 } : {}) }, { merge: true });
+    return { ok: true };
+  }
+  // 🔐 רישום הטלפון — רק העובד עצמו (מחובר), רק כשהמנהל הדליק
+  if (d.action === 'pkRegOptions' || d.action === 'pkRegVerify') {
+    if (context.auth.uid !== targetId) throw new functions.https.HttpsError('permission-denied', 'אין הרשאה');
+    const cr = db.collection('credentials').doc(targetId);
+    const [wS, cS] = await Promise.all([db.collection('workers').doc(targetId).get(), cr.get()]);
+    const tw = wS.exists ? wS.data() : null, tc = cS.exists ? cS.data() : {};
+    if (!tw || tw.disabled || !tc.pkOk) throw new functions.https.HttpsError('failed-precondition', 'pk-none');
+    if (d.action === 'pkRegOptions') {
+      const options = await pkRegOptions({ ...tw, id: targetId }, tc);
+      await cr.set({ pkRegChal: { c: options.challenge, at: Date.now() } }, { merge: true });
+      return { ok: true, options };
+    }
+    let rec;
+    try { rec = await pkRegVerify(d.resp, tc.pkRegChal); }
+    catch (e) { throw new functions.https.HttpsError('failed-precondition', e.message === 'pk-expired' ? 'pk-expired' : 'pk-wrong'); }
+    const all = pkAdd(tc, rec, d.devLabel);
+    await cr.update({ passkeys: all, pkRegChal: FieldValue.delete() }); // update = החלפה מלאה של המפה (הרביעי מוציא את הוותיק)
+    await db.collection('workers').doc(targetId).set({ pkN: Object.keys(all).length }, { merge: true });
+    return { ok: true, id: rec.id };
   }
   if (d.action === 'registerFace') {
     if (role !== 'manager' && context.auth.uid !== targetId) throw new functions.https.HttpsError('permission-denied', 'אין הרשאה');

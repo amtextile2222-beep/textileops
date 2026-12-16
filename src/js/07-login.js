@@ -102,7 +102,7 @@ async function fbSignInWithToken(token){
 }
 function _loginErrCode(e){
   const m=String((e&&e.message)||'').trim();
-  return['wrong','missing-pass','disabled','locked','ip','time-window','device','device-unknown','face-mismatch','no-face-update','emergency-wrong','no-session','session-expired','barcode-wrong','barcode-not-allowed','barcode-needs-setup','otp-wrong','otp-expired','otp-send','otp-cancel'].includes(m)?m:'network';
+  return['wrong','missing-pass','disabled','locked','ip','time-window','device','device-unknown','face-mismatch','no-face-update','emergency-wrong','no-session','session-expired','barcode-wrong','barcode-not-allowed','barcode-needs-setup','otp-wrong','otp-expired','otp-send','otp-cancel','pk-none','pk-wrong','pk-expired'].includes(m)?m:'network';
 }
 function _loginErrMsg(code){
   return{
@@ -125,7 +125,10 @@ function _loginErrMsg(code){
     'otp-wrong':'⛔ קוד הטלגרם שגוי',
     'otp-expired':'⏱ קוד הטלגרם פג — נסה להיכנס שוב',
     'otp-send':'⛔ לא ניתן לשלוח קוד לטלגרם — נסה שוב, או היכנס מהמכשיר הרגיל שלך',
-    'otp-cancel':'הכניסה בוטלה — נדרש קוד מהטלגרם'
+    'otp-cancel':'הכניסה בוטלה — נדרש קוד מהטלגרם',
+    'pk-none':'🔐 הכניסה בטביעת אצבע לא פעילה — היכנס בסיסמה',
+    'pk-wrong':'🔐 אימות הטלפון נכשל — נסה שוב או היכנס בסיסמה',
+    'pk-expired':'🔐 פג הזמן — לחץ כניסה שוב'
   }[code]||'שגיאת חיבור לשרת — נסה שוב';
 }
 // ─── מה *באמת* נכשל בכניסה ─────────────────────────────────────────────────
@@ -299,6 +302,7 @@ function finishLogin(w,autoPunch){
   const firstPage=(w.permissions&&w.permissions.length)?w.permissions[0]:'dash';
   goPage(w.role==='manager'?'dash':firstPage);
   if(autoPunch)setTimeout(autoPunchIn,300);
+  setTimeout(()=>{if(S.user===w)_pkOffer(w).catch(e=>console.warn('pk offer:',e&&e.message));},3500); // 🔐 הצעה לרשום את הטלפון (מנהל הדליק)
   // כתובת שפותחת ישר את לוח התצוגה (למסך הקיר / התאוששות מהפסקת חשמל): ?kiosk=1
   if((w.role==='manager'||w.role==='supervisor')&&/[?&#]kiosk=1\b/.test(location.href))setTimeout(openKiosk,500);
 }
@@ -346,6 +350,7 @@ function onUserInput(u){
   document.getElementById('l-bc-hint').style.display=bcw?'block':'none';
   if(!bcw)stopBcLogin();
   _lockShow(u.trim()); // 🔒 נעילה שמורה (גם אחרי רענון)
+  if(_pkUi(u)){stopBcLogin();return;} // 🔐 הטלפון הזה רשום לטביעת אצבע — במקום סיסמה/פנים/ברקוד (35-passkey)
   if(w)loadFaceModels(); // טעינה מוקדמת ברקע — שהמודלים יהיו מוכנים כשהעובד ילחץ כניסה
 }
 // טעינה מוקדמת בעליית הדף אם יש בכלל עובדים עם זיהוי פנים (מה-cache המקומי) — במקום להטעין כשהעובד כבר עומד מול המצלמה
@@ -365,6 +370,7 @@ function _startAutoLogin(){
     onUserInput(lu);
     document.getElementById('l-switch-user').style.display='';
     if(_lockGet(lu))return; // 🔒 נעול — לא פותחים מצלמה לבד; ההודעה כבר מוצגת (onUserInput)
+    if(_pkHas(lu))return;   // 🔐 טביעת אצבע — צריך לחיצה (הטלפון לא מאפשר לפתוח אותה לבד)
     _autoFaceLogin(lu);
     _autoBcLogin(lu);
   }
@@ -498,6 +504,7 @@ function _autoBcLogin(u){
 async function doLogin(){
   const u=document.getElementById('l-user').value.trim();
   if(_lockShow(u))return;
+  if(_pkHas(u)){await _pkLogin(u);return;} // 🔐 לפני checkVersion — באייפון כל המתנה לפני האימות מבטלת אותו (35-passkey)
   if(await checkVersion()){document.getElementById('l-err').textContent='🔄 יש גרסה חדשה — לחץ "עדכן עכשיו" למעלה ונסה שוב';return;}
   // 🛑 שדה הסיסמה **מוסתר** לעובד עם פנים/ברקוד, אבל הערך שהוקלד בו קודם נשאר. בלי הבדיקה הזו
   // הוא נשלח לשרת, חזרה 'wrong' (n/5) והמצלמה לא נפתחה אף פעם (רהאם 10/11/2026).
