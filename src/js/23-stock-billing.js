@@ -766,20 +766,20 @@ function deliveryNoteHtml(p,sh,idx,count,vd){
   return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>תעודת משלוח ${vd?(sh&&sh.no||'')+' — מבוטלת':(p.dnNo||'')}</title><style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:13px;padding:16mm 14mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #185FA5;padding-bottom:10px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #185FA5;padding-bottom:7px;margin-bottom:9px}
 .co{font-size:19px;font-weight:800;color:#185FA5;margin-bottom:3px}
 .co-d{font-size:11px;color:#444;line-height:1.6}
 .doc{text-align:left;flex-shrink:0;margin-right:16px}
 .doc h1{font-size:20px;font-weight:800;margin-bottom:6px}
 .doc .no{font-size:15px;font-weight:800;color:#b91c1c}
 .doc .dt{font-size:12px;color:#444;margin-top:3px}
-.boxes{display:flex;gap:12px;margin-bottom:14px}
-.box{flex:1;border:1px solid #bbb;border-radius:6px;padding:9px 11px;line-height:1.7}
+.boxes{display:flex;gap:12px;margin-bottom:9px}
+.box{flex:1;border:1px solid #bbb;border-radius:6px;padding:6px 10px;line-height:1.5}
 .box h2{font-size:12px;font-weight:800;color:#185FA5;margin-bottom:5px;border-bottom:1px solid #e2e2e2;padding-bottom:3px}
 .box .l{color:#666;font-size:11px;display:inline-block;min-width:52px}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4px}
-thead th{background:#eef2ff;padding:8px;text-align:right;font-weight:700;border:1px solid #bbb}
-td{padding:7px 8px;border:1px solid #ddd}
+thead th{background:#eef2ff;padding:6px;text-align:right;font-weight:700;border:1px solid #bbb}
+td{padding:5px 8px;border:1px solid #ddd}
 td.n,th.n{text-align:center;font-weight:800;width:64px;background:#fafafa}
 td.c,th.c{text-align:center}
 th.sz{font-size:12px;padding:5px 4px}
@@ -788,11 +788,11 @@ td.z{color:#ccc}
 tfoot td{background:#f6f6f6;font-weight:800;font-size:14px;border:1px solid #bbb}
 tr{page-break-inside:avoid}
 .warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:7px 9px;font-size:11px;font-weight:700;margin-bottom:10px}
-.sign{display:flex;gap:14px;margin-top:26px}
+.sign{display:flex;gap:14px;margin-top:18px;break-inside:avoid;page-break-inside:avoid}
 .sign div{flex:1;border-top:1px solid #666;padding-top:5px;font-size:11px;color:#444}
 .sign b{display:block;font-size:12px;color:#000;margin-bottom:16px}
-.foot{margin-top:20px;padding-top:8px;border-top:1px solid #e2e2e2;font-size:10px;color:#888;text-align:center}
-table.pk{width:auto;min-width:54%;margin-top:14px}
+.foot{margin-top:10px;padding-top:5px;border-top:1px solid #e2e2e2;font-size:10px;color:#888;text-align:center}
+table.pk{width:auto;min-width:54%;margin-top:9px}
 table.pk th.ttl{background:#eef2ff;font-size:12px;text-align:center}
 body{position:relative}
 .vwrap{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none;z-index:9} /* חותך את החותמת בגבולות הדף — בלי זה היא הרחיבה את הדף וההדפסה נחתכה משמאל */
