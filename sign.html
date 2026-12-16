@@ -75,7 +75,7 @@ function render(){
   $('main').innerHTML=`<div class="card"><iframe id="doc" sandbox="allow-same-origin allow-modals" title="תעודת משלוח"></iframe>
     <div class="row"><span class="hint">זו התעודה שאתם מאשרים</span><button onclick="printDoc()">🖨 הדפסה</button></div></div>
     <div class="card" id="act">${signed?okHtml(signed):formHtml()}</div>`;
-  const fr=$('doc');fr.srcdoc=D.html;
+  const fr=$('doc');fr.srcdoc=signed?fillRcv(D.html,signed):D.html;
   // התעודה בנויה לרוחב A4 (~794px) — בטלפון מקטינים אותה לרוחב המסך (zoom), בלי גלילה הצידה
   // 📏 הרוחב = מהאלמנט הכי שמאלי עד הכי ימני — בעברית חריגה שמאלה לא נכנסת ל-scrollWidth (שורת החתימות בתעודה עם מידה אחת)
   fr.onload=()=>{try{const h=fr.contentDocument.documentElement;let l=0,r=h.clientWidth;
@@ -83,6 +83,12 @@ function render(){
     const w=Math.max(h.scrollWidth,r-l),k=Math.min(1,(fr.clientWidth-4)/Math.max(w,1));
     if(k<1)h.style.zoom=k;fr.style.height=(h.scrollHeight*(k<1&&!('zoom' in h.style)?k:1)+24)+'px';}catch(e){fr.style.height='900px';}};
   if(!signed)initPad();
+}
+// ✍ (16/12/2026) התעודה נשמרה בשליחת הקישור עם שורות מקבל ריקות ⇒ אחרי החתימה ממלאים אותן (תצוגה + הדפסה), כמו באפליקציה
+const okSig=r=>/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.sig||'');
+function fillRcv(h,r){
+  return String(h).replace(/<div><b>שם וחתימת המקבל<\/b>_+<\/div>/,`<div><b>שם וחתימת המקבל</b> ${esc(r.n)}${okSig(r)?`<img src="${r.sig}" alt="" style="display:block;max-height:58px;max-width:180px;margin:-6px 0 -20px"/>`:''}<div style="font-size:9px;color:#666">✍ נחתם דיגיטלית</div></div>`)
+    .replace(/<div><b>תאריך קבלה<\/b>_+<\/div>/,`<div><b>תאריך קבלה</b> ${esc(heD(r.d))}</div>`);
 }
 const okHtml=r=>`<div class="ok">✅ הקבלה אושרה ונחתמה<div style="font-weight:400;font-size:14px;margin-top:4px">המקבל: <b>${esc(r.n)}</b> · תאריך קבלה: <b>${esc(heD(r.d))}</b></div>${/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.sig||'')?`<img src="${r.sig}" alt="חתימה"/>`:''}</div>`;
 const formHtml=()=>`<div style="font-size:16px;font-weight:800">✍ אישור קבלת הסחורה</div>
@@ -116,8 +122,8 @@ async function send(){
     const r=await fetch(URL_FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:T,n,d,sig})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){err(j.error==='date'?'תאריך הקבלה לפני תאריך התעודה':j.error==='gone'||j.error==='none'?'הקישור בוטל — פנו למפעל':'השליחה נכשלה — נסו שוב');b.disabled=false;b.textContent='✍ אישור קבלה';return;}
-    const g=await fetch(URL_FN+'?t='+T);if(g.ok)D=await g.json();else D.rcv={n,d,sig};
-    $('act').innerHTML=okHtml(D.rcv||{n,d,sig});
+    const g=await fetch(URL_FN+'?t='+T).catch(()=>null);if(g&&g.ok)D=await g.json();if(!D.rcv)D.rcv={n,d,sig};
+    render();
   }catch(e){err('אין חיבור — נסו שוב');b.disabled=false;b.textContent='✍ אישור קבלה';}
 }
 function printDoc(){try{$('doc').contentWindow.focus();$('doc').contentWindow.print();}catch(e){window.print();}}
