@@ -785,6 +785,9 @@ async function printWorkSteps(share,quote){
     dept=`<div class="keep"><h3>⏱ זמן עבודה להזמנה כולה (${est?'~':''}${units} יח'${est?' משוער':''}) — לפי מחלקה</h3><table class="d">${order.map(k=>{const m=by[k]*units;tot+=m;
       return`<tr><td>${esc(k)}</td><td class="t">${fmtExpMin(m)}</td></tr>`;}).join('')}
       <tr class="tot"><td>סה"כ להזמנה</td><td class="t">${fmtExpMin(tot)}</td></tr></table></div>`;
+    // 🧰 (16/12/2026) גם לפי סוג תחנה — בדף שנשלח בוואטסאפ / מודפס
+    const ty={},to=[];for(const x of _pmOrdMin){const t=stTypeOf(x.station),k=t.dept+'|'+t.type;if(!(k in ty)){ty[k]={...t,min:0};to.push(k);}ty[k].min+=x.min;}
+    if(to.length>1||to.some(k=>ty[k].type))dept+=`<div class="keep"><h3>🧰 לפי סוג תחנה</h3><table class="d">${to.map(k=>`<tr><td>${esc(ty[k].type||'ללא תחנה')} <span style="color:#666;font-size:11px">· ${esc(ty[k].dept||'—')}</span></td><td class="t">${fmtExpMin(ty[k].min*units)}</td></tr>`).join('')}</table></div>`;
   }else dept=`<div class="note">⏱ זמן לפי מחלקה לא חושב — ${units?'חסרים מחיר / רמות קושי / דקות לשלבים':'לא הוזנו כמויות או כמות משוערת'}</div>`;
   const prod=v('pm-prod'),cust=v('pm-cust'),name=v('pm-name');
   const title=`שלבי עבודה — מוצר ${prod}${cust?' · לקוח '+cust:''}`;
