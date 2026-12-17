@@ -2214,7 +2214,7 @@ const LANGS={
     exp_pay_q:'שולם?',exp_pay_cash:'💵 שולם מהקופה',exp_pay_open:'⏳ עוד לא שולם',exp_err_pay:'בחר אם ההוצאה שולמה',
     exp_paid:'שולם',exp_open:'לתשלום',exp_old:'לפני השינוי',exp_paid_btn:'💵 שולם מהקופה',exp_mark_open:'⏳ סמן כלא שולם',
     exp_paid_confirm:'לרשום לקיחה מהקופה על שמך?',exp_pay_fail:'❌ הרישום בקופה נכשל — ההוצאה נשמרה כ"עוד לא שולם"',
-    exp_f_all:'הכל',exp_f_open:'⏳ לתשלום בלבד',exp_cash_tag:'💸 הוצאה',
+    exp_f_all:'הכל',exp_f_open:'⏳ לתשלום בלבד',exp_cash_tag:'💸 הוצאה',exp_offline:'אין חיבור לשרת',exp_already:'כבר סומנה כשולמה',exp_del_cash:'למחוק גם את הלקיחה מהקופה?',
     exp_view_receipt:'🖼 קבלה',
     exp_delete_confirm:'מחק הוצאה זו?',
     nav_cashbox:'קופה',
@@ -2518,7 +2518,7 @@ const LANGS={
     exp_pay_q:'هل تم الدفع؟',exp_pay_cash:'💵 دُفع من الصندوق',exp_pay_open:'⏳ لم يُدفع بعد',exp_err_pay:'اختر هل تم دفع المصروف',
     exp_paid:'مدفوع',exp_open:'للدفع',exp_old:'قبل التغيير',exp_paid_btn:'💵 دُفع من الصندوق',exp_mark_open:'⏳ علّم كغير مدفوع',
     exp_paid_confirm:'تسجيل سحب من الصندوق باسمك؟',exp_pay_fail:'❌ فشل التسجيل في الصندوق — حُفظ المصروف كـ"لم يُدفع"',
-    exp_f_all:'الكل',exp_f_open:'⏳ للدفع فقط',exp_cash_tag:'💸 مصروف',
+    exp_f_all:'الكل',exp_f_open:'⏳ للدفع فقط',exp_cash_tag:'💸 مصروف',exp_offline:'لا يوجد اتصال بالخادم',exp_already:'تم تعليمه كمدفوع مسبقاً',exp_del_cash:'حذف السحب من الصندوق أيضاً؟',
     exp_view_receipt:'🖼 الفاتورة',
     exp_delete_confirm:'حذف هذا المصروف؟',
     nav_cashbox:'الصندوق',
@@ -2767,7 +2767,7 @@ const LANGS={
     exp_pay_q:'Paid?',exp_pay_cash:'💵 Paid from cashbox',exp_pay_open:'⏳ Not paid yet',exp_err_pay:'Choose whether it was paid',
     exp_paid:'Paid',exp_open:'To pay',exp_old:'Before change',exp_paid_btn:'💵 Paid from cashbox',exp_mark_open:'⏳ Mark unpaid',
     exp_paid_confirm:'Record a cashbox withdrawal in your name?',exp_pay_fail:'❌ Cashbox record failed — saved as not paid',
-    exp_f_all:'All',exp_f_open:'⏳ To pay only',exp_cash_tag:'💸 Expense',
+    exp_f_all:'All',exp_f_open:'⏳ To pay only',exp_cash_tag:'💸 Expense',exp_offline:'No server connection',exp_already:'Already marked as paid',exp_del_cash:'Also delete the cashbox withdrawal?',
     exp_view_receipt:'🖼 Receipt',
     exp_delete_confirm:'Delete this expense?',
     nav_cashbox:'Cash box',
@@ -16868,7 +16868,7 @@ async function expMarkPaid(id){
   const T=LANGS[currentLang]||LANGS.he;
   const e=(S.workerExpenses||[]).find(x=>x.id===id);
   if(!e||e.pay!=='open'||!_canCashbox()||!S.user)return;
-  if(!S.fbConnected||!db){showToast('אין חיבור לשרת','var(--red-txt)');return;}
+  if(!S.fbConnected||!db){showToast(T.exp_offline||'אין חיבור לשרת','var(--red-txt)');return;}
   if(!confirm((T.exp_paid_confirm||'')+'\n₪'+Number(e.amount).toFixed(2)+' — '+(e.desc||'')))return;
   const{runTransaction,doc}=window._fb;
   const now=new Date(),ts=Date.now(),cid='cash_'+ts+'_'+S.user.id;
@@ -16882,7 +16882,7 @@ async function expMarkPaid(id){
       if(!sn.exists()||sn.data().pay!=='open')throw new Error('done');
       tx.set(doc(db,'cashbox',cid),rec);tx.update(r,upd);
     }),'workerExpenses/'+id);
-  }catch(err){showToast(err&&err.message==='done'?'כבר סומנה כשולמה':'❌ '+(err&&err.message||''),'var(--red-txt)',5000);return;}
+  }catch(err){showToast(err&&err.message==='done'?(T.exp_already||'כבר סומנה כשולמה'):'❌ '+(err&&err.message||''),'var(--red-txt)',5000);return;}
   Object.assign(e,upd);
   if(Array.isArray(S.cashbox)&&!S.cashbox.some(x=>x.id===cid))S.cashbox.unshift(rec);
   _cashTg(rec);
@@ -16974,7 +16974,7 @@ async function deleteExpense(id){
   const e=S.workerExpenses.find(x=>x.id===id);
   const cr=e&&e.cashId&&(S.cashbox||[]).find(x=>x.id===e.cashId);
   // ההוצאה שולמה מהקופה ⇒ לשאול אם למחוק גם את הלקיחה (אחרת היתרה בקופה נשארת מופחתת)
-  const delCash=cr&&confirm('למחוק גם את הלקיחה מהקופה (₪'+Number(cr.amount).toFixed(2)+')?');
+  const delCash=cr&&confirm((T.exp_del_cash||'למחוק גם את הלקיחה מהקופה?')+' (₪'+Number(cr.amount).toFixed(2)+')');
   S.workerExpenses=S.workerExpenses.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('workerExpenses',id);
   if(delCash){S.cashbox=S.cashbox.filter(x=>x.id!==cr.id);if(S.fbConnected&&db)await fbDel('cashbox',cr.id);_cashTg(cr,true);try{renderCashbox();}catch(_){}}

@@ -258,7 +258,7 @@ async function expMarkPaid(id){
   const T=LANGS[currentLang]||LANGS.he;
   const e=(S.workerExpenses||[]).find(x=>x.id===id);
   if(!e||e.pay!=='open'||!_canCashbox()||!S.user)return;
-  if(!S.fbConnected||!db){showToast('אין חיבור לשרת','var(--red-txt)');return;}
+  if(!S.fbConnected||!db){showToast(T.exp_offline||'אין חיבור לשרת','var(--red-txt)');return;}
   if(!confirm((T.exp_paid_confirm||'')+'\n₪'+Number(e.amount).toFixed(2)+' — '+(e.desc||'')))return;
   const{runTransaction,doc}=window._fb;
   const now=new Date(),ts=Date.now(),cid='cash_'+ts+'_'+S.user.id;
@@ -272,7 +272,7 @@ async function expMarkPaid(id){
       if(!sn.exists()||sn.data().pay!=='open')throw new Error('done');
       tx.set(doc(db,'cashbox',cid),rec);tx.update(r,upd);
     }),'workerExpenses/'+id);
-  }catch(err){showToast(err&&err.message==='done'?'כבר סומנה כשולמה':'❌ '+(err&&err.message||''),'var(--red-txt)',5000);return;}
+  }catch(err){showToast(err&&err.message==='done'?(T.exp_already||'כבר סומנה כשולמה'):'❌ '+(err&&err.message||''),'var(--red-txt)',5000);return;}
   Object.assign(e,upd);
   if(Array.isArray(S.cashbox)&&!S.cashbox.some(x=>x.id===cid))S.cashbox.unshift(rec);
   _cashTg(rec);
@@ -364,7 +364,7 @@ async function deleteExpense(id){
   const e=S.workerExpenses.find(x=>x.id===id);
   const cr=e&&e.cashId&&(S.cashbox||[]).find(x=>x.id===e.cashId);
   // ההוצאה שולמה מהקופה ⇒ לשאול אם למחוק גם את הלקיחה (אחרת היתרה בקופה נשארת מופחתת)
-  const delCash=cr&&confirm('למחוק גם את הלקיחה מהקופה (₪'+Number(cr.amount).toFixed(2)+')?');
+  const delCash=cr&&confirm((T.exp_del_cash||'למחוק גם את הלקיחה מהקופה?')+' (₪'+Number(cr.amount).toFixed(2)+')');
   S.workerExpenses=S.workerExpenses.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('workerExpenses',id);
   if(delCash){S.cashbox=S.cashbox.filter(x=>x.id!==cr.id);if(S.fbConnected&&db)await fbDel('cashbox',cr.id);_cashTg(cr,true);try{renderCashbox();}catch(_){}}
