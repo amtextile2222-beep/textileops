@@ -1,0 +1,118 @@
+// ─── 🏷 סוגי הוצאות (17/12/2026, בקשת המשתמש) ──────────────────────────────
+// המנהל מגדיר רשימה (appSettings/expCats.list=[{k,n,off?}]); ברישום הוצאה בוחרים סוג (`workerExpenses.cat`=k).
+// בלשונית: סינון לפי סוג, סיכום לכל סוג, הדפסה של מה שמסונן. הסרה = off (השם נשאר להוצאות ישנות).
+// הוצאה בלי cat = "ללא סוג" — המנהל משייך מהכרטיס.
+const EXPC_TX={
+  he:{lbl:'סוג ההוצאה',pick:'— בחר סוג —',none:'ללא סוג',all:'כל הסוגים',err:'בחר סוג הוצאה',edit:'⚙ סוגי הוצאות',
+    add:'➕ סוג חדש',save:'💾 שמור',close:'סגור',ph:'שם הסוג (למשל: חשמל, חוטים, ניקיון)',print:'🖨 הדפסה',
+    title:'דוח הוצאות',date:'תאריך',worker:'רשם',desc:'פירוט',amt:'סכום',st:'סטטוס',total:'סה"כ',bycat:'לפי סוג',
+    paid:'שולם',open:'לתשלום',old:'לפני השינוי',saved:'✅ נשמר',range:'תקופה',empty:'אין הוצאות להדפסה'},
+  ar:{lbl:'نوع المصروف',pick:'— اختر النوع —',none:'بدون نوع',all:'كل الأنواع',err:'اختر نوع المصروف',edit:'⚙ أنواع المصروفات',
+    add:'➕ نوع جديد',save:'💾 حفظ',close:'إغلاق',ph:'اسم النوع (مثلاً: كهرباء، خيوط، تنظيف)',print:'🖨 طباعة',
+    title:'تقرير المصروفات',date:'التاريخ',worker:'سجّل',desc:'التفاصيل',amt:'المبلغ',st:'الحالة',total:'الإجمالي',bycat:'حسب النوع',
+    paid:'مدفوع',open:'للدفع',old:'قبل التغيير',saved:'✅ تم الحفظ',range:'الفترة',empty:'لا توجد مصروفات للطباعة'}
+};
+const _ecT=()=>EXPC_TX[currentLang==='ar'?'ar':'he'];
+function expCatsAll(){return Array.isArray(S.expCats)?S.expCats:[];}
+function expCats(){return expCatsAll().filter(c=>!c.off);}
+function expCatName(k){if(!k)return _ecT().none;const c=expCatsAll().find(x=>x.k===k);return c?c.n:k;}
+const _ecOpts=(list,sel)=>list.map(c=>`<option value="${esc(c.k)}"${c.k===sel?' selected':''}>${esc(c.n)}</option>`).join('');
+// ממלא את הבחירה בטופס ואת הסינון; נקרא מ-renderExpenses
+function expCatsFill(){
+  const T=_ecT(),act=expCats();
+  const f=document.getElementById('exp-cat');
+  if(f){const v=f.value;f.innerHTML=`<option value="">${esc(T.pick)}</option>`+_ecOpts(act,v);f.value=act.some(c=>c.k===v)?v:'';}
+  const w=document.getElementById('exp-cat-wrap');if(w)w.style.display=act.length?'':'none';
+  const l=document.getElementById('exp-cat-lbl');if(l)l.textContent=T.lbl;
+  const ff=document.getElementById('exp-cat-f');
+  if(ff){const v=ff.value;ff.innerHTML=`<option value="">${esc(T.all)}</option>`+_ecOpts(expCatsAll(),v)+`<option value="-">${esc(T.none)}</option>`;
+    ff.value=v;ff.style.display=expCatsAll().length?'':'none';}
+  const e=document.getElementById('exp-cat-edit');if(e){e.textContent=T.edit;e.style.display=S.user?.role==='manager'?'':'none';}
+  const p=document.getElementById('exp-print');if(p)p.textContent=T.print;
+}
+function expCatFilter(exps){
+  const v=document.getElementById('exp-cat-f')?.value||'';
+  if(!v)return exps;
+  return v==='-'?exps.filter(e=>!e.cat):exps.filter(e=>e.cat===v);
+}
+// סיכום לכל סוג (מעל הרשימה) — לחיצה = סינון
+function expCatSumHtml(exps){
+  if(!expCatsAll().length||!exps.length)return '';
+  const m={};exps.forEach(e=>{const k=e.cat||'-';(m[k]=m[k]||{a:0,n:0});m[k].a+=Number(e.amount||0);m[k].n++;});
+  return Object.entries(m).sort((a,b)=>b[1].a-a[1].a).map(([k,v])=>
+    `<button class="btn" style="font-size:11px;padding:3px 8px;margin:2px" onclick="expCatPick('${escj(k)}')">${esc(k==='-'?_ecT().none:expCatName(k))}: ₪${v.a.toFixed(2)} (${v.n})</button>`).join('');
+}
+function expCatPick(k){const ff=document.getElementById('exp-cat-f');if(ff){ff.value=ff.value===k?'':k;renderExpenses();}}
+// מנהל משייך סוג להוצאה קיימת
+async function expSetCat(id,k){
+  if(S.user?.role!=='manager')return;
+  const e=(S.workerExpenses||[]).find(x=>x.id===id);if(!e)return;
+  e.cat=k||null;
+  if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',id,{cat:k||null});
+  renderExpenses();
+}
+function expCatCardSel(e){
+  if(S.user?.role!=='manager'||!expCatsAll().length)return e.cat?`<div style="font-size:11px;color:var(--txt2);margin-top:2px">🏷 ${esc(expCatName(e.cat))}</div>`:'';
+  const list=expCats().concat(e.cat&&!expCats().some(c=>c.k===e.cat)?expCatsAll().filter(c=>c.k===e.cat):[]);
+  return `<select onchange="expSetCat('${escj(e.id)}',this.value)" style="font-size:11px;margin-top:4px;padding:2px 4px;max-width:180px">
+    <option value="">🏷 ${esc(_ecT().none)}</option>${_ecOpts(list,e.cat||'')}</select>`;
+}
+// ⚙ עריכת הרשימה (מנהל)
+function _ecRow(c){return `<div class="ec-row" data-k="${esc(c.k||'')}" style="display:flex;gap:6px;margin-bottom:6px;align-items:center">
+  <input type="text" value="${esc(c.n||'')}" placeholder="${esc(_ecT().ph)}" style="flex:1;font-size:14px"${c.off?' disabled':''}/>
+  <button class="btn" style="font-size:12px;padding:4px 8px" onclick="const r=this.parentNode,i=r.querySelector('input');r.dataset.off=r.dataset.off?'':'1';i.disabled=!!r.dataset.off;this.textContent=r.dataset.off?'↩':'✕'">${c.off?'↩':'✕'}</button></div>`;}
+function expCatsEdit(){
+  if(S.user?.role!=='manager')return;
+  document.getElementById('ec-wrap')?.remove();
+  const T=_ecT(),w=document.createElement('div');w.id='ec-wrap';
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10001;padding:16px';
+  w.innerHTML=`<div class="card" style="width:100%;max-width:420px;max-height:85vh;overflow:auto">
+    <div class="sec">${esc(T.edit)}</div>
+    <div id="ec-list">${expCatsAll().map(_ecRow).join('')}</div>
+    <button class="btn" style="width:100%;font-size:13px" onclick="document.getElementById('ec-list').insertAdjacentHTML('beforeend',_ecRow({}))">${esc(T.add)}</button>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" style="flex:1" onclick="expCatsSave()">${esc(T.save)}</button>
+    <button class="btn" style="flex:1" onclick="document.getElementById('ec-wrap').remove()">${esc(T.close)}</button></div></div>`;
+  document.body.appendChild(w);
+  w.querySelectorAll('.ec-row').forEach((r,i)=>{if(expCatsAll()[i]?.off)r.dataset.off='1';});
+  if(!expCatsAll().length)document.getElementById('ec-list').insertAdjacentHTML('beforeend',_ecRow({}));
+}
+async function expCatsSave(){
+  const list=[],seen=new Set();
+  document.querySelectorAll('#ec-list .ec-row').forEach(r=>{
+    const n=(r.querySelector('input').value||'').trim();if(!n)return;
+    const k=r.dataset.k||('c'+Date.now().toString(36)+list.length);
+    if(seen.has(k))return;seen.add(k);
+    list.push(r.dataset.off?{k,n,off:true}:{k,n});
+  });
+  // סוג ישן שהשורה שלו רוקנה — נשאר כמוסר (השם נחוץ להוצאות שכבר משויכות אליו)
+  expCatsAll().forEach(c=>{if(!seen.has(c.k))list.push({...c,off:true});});
+  S.expCats=list;
+  if(S.fbConnected&&db)await fbSet('appSettings','expCats',{list});
+  document.getElementById('ec-wrap')?.remove();
+  showToast(_ecT().saved);renderExpenses();
+}
+// 🖨 הדפסה של מה שמסונן כרגע (תאריכים · סטטוס · סוג), עם סיכום לפי סוג
+function expPrint(){
+  const T=_ecT(),exps=_expFiltered();
+  if(!exps.length){showToast(T.empty,'var(--red-txt)');return;}
+  const from=document.getElementById('exp-from')?.value||'',to=document.getElementById('exp-to')?.value||'';
+  const cf=document.getElementById('exp-cat-f')?.value||'';
+  const st=e=>e.pay==='cash'?T.paid:e.pay==='open'?T.open:T.old;
+  const tot=exps.reduce((s,e)=>s+Number(e.amount||0),0);
+  const m={};exps.forEach(e=>{const k=e.cat||'-';m[k]=(m[k]||0)+Number(e.amount||0);});
+  const sub=[cf?(cf==='-'?T.none:expCatName(cf)):'',(from||to)?T.range+': '+(from||'…')+' — '+(to||'…'):'',
+    document.getElementById('exp-pay-f')?.value==='open'?T.open:''].filter(Boolean).join(' · ');
+  const rows=[...exps].sort((a,b)=>a.ts-b.ts).map(e=>`<tr><td>${esc(e.date||'')} ${esc(e.time||'')}</td><td>${esc(expCatName(e.cat))}</td><td>${esc(e.desc||'')}</td><td>${esc(e.workerName||'')}</td><td>${esc(st(e))}</td><td class="n">₪${Number(e.amount||0).toFixed(2)}</td></tr>`).join('');
+  const cats=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,a])=>`<tr><td>${esc(k==='-'?T.none:expCatName(k))}</td><td class="n">₪${a.toFixed(2)}</td></tr>`).join('');
+  const dir=currentLang==='ar'||currentLang==='he'||!currentLang?'rtl':'ltr';
+  const html=`<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8"><title>${esc(T.title)}</title><style>
+    body{font-family:Arial,sans-serif;font-size:12px;margin:14px;color:#111}h1{font-size:18px;margin:0 0 4px}.sub{color:#555;margin-bottom:10px}
+    table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #bbb;padding:4px 6px;text-align:start}th{background:#eee}
+    .n{text-align:end;white-space:nowrap}tfoot td{font-weight:700;background:#f5f5f5}table.c{width:auto;min-width:260px}
+    tr{break-inside:avoid}</style></head><body>
+    <h1>🧾 ${esc(T.title)}</h1><div class="sub">${esc(sub)}${sub?' · ':''}${exps.length} · ${esc(todayStr())}</div>
+    ${expCatsAll().length?`<table class="c"><thead><tr><th>${esc(T.bycat)}</th><th class="n">${esc(T.amt)}</th></tr></thead><tbody>${cats}</tbody><tfoot><tr><td>${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table>`:''}
+    <table><thead><tr><th>${esc(T.date)}</th><th>${esc(_ecT().lbl)}</th><th>${esc(T.desc)}</th><th>${esc(T.worker)}</th><th>${esc(T.st)}</th><th class="n">${esc(T.amt)}</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="5">${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table></body></html>`;
+  _printViaIframe(html);
+}

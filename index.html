@@ -1324,6 +1324,7 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
       <div class="sec" data-i18n="exp_new">➕ הוצאה חדשה</div>
       <div class="field"><label data-i18n="exp_amount">סכום (₪)</label><input type="number" id="exp-amount" min="0" step="0.01" placeholder="0.00" data-i18n-ph="exp_amount_ph" style="font-size:16px;font-weight:600"/></div>
       <div class="field"><label data-i18n="exp_desc">פירוט ההוצאה</label><input type="text" id="exp-desc" data-i18n-ph="exp_desc_ph" placeholder="לדוגמה: חוט תפירה, כפתורים..." style="font-size:14px"/></div>
+      <div class="field" id="exp-cat-wrap" style="display:none"><label id="exp-cat-lbl">סוג ההוצאה</label><select id="exp-cat" style="font-size:14px;width:100%"></select></div>
       <div class="field"><label data-i18n="exp_photo_lbl">צילום מסמך / קבלה (אופציונלי)</label><input type="file" id="exp-photo" accept="image/*" capture="environment" onchange="previewExpensePhoto(this)" style="font-size:13px"/></div>
       <div id="exp-photo-preview" style="margin-top:6px"></div>
       <div class="field" id="exp-pay-wrap" style="margin-top:10px"><label data-i18n="exp_pay_q">שולם?</label>
@@ -1338,7 +1339,12 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
         <div class="field" style="margin:0;flex:1"><label data-i18n="exp_from">מ-</label><input type="date" id="exp-from" style="font-size:13px" onchange="renderExpenses()"/></div>
         <div class="field" style="margin:0;flex:1"><label data-i18n="exp_to">עד-</label><input type="date" id="exp-to" style="font-size:13px" onchange="renderExpenses()"/></div>
         <select id="exp-pay-f" onchange="renderExpenses()" style="font-size:13px;flex:1"><option value="" data-i18n="exp_f_all">הכל</option><option value="open" data-i18n="exp_f_open">⏳ לתשלום בלבד</option></select>
+        <select id="exp-cat-f" onchange="renderExpenses()" style="font-size:13px;flex:1;display:none"></select>
         <button class="btn" style="font-size:12px;padding:6px 12px" onclick="clearExpFilter()" data-i18n="exp_show_all">הכל</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn" id="exp-print" style="font-size:12px;padding:6px 12px" onclick="expPrint()">🖨 הדפסה</button>
+        <button class="btn" id="exp-cat-edit" style="font-size:12px;padding:6px 12px;display:none" onclick="expCatsEdit()">⚙ סוגי הוצאות</button>
       </div>
     </div>
     <div class="card">
@@ -1346,6 +1352,7 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
         <div class="sec" id="exp-list-title" style="margin:0"></div>
         <div id="exp-total-badge" style="font-size:13px;font-weight:600;color:var(--primary)"></div>
       </div>
+      <div id="exp-cat-sum" style="margin-bottom:8px"></div>
       <div id="exp-list"></div>
     </div>
   </div>
@@ -5743,6 +5750,7 @@ function listenFb(){
       if(d.id==='packPrices'){S.settings.packPrices={...(S.settings.packPrices||{}),...data};saveLS();}
       if(d.id==='breakDefault'&&data.start&&data.end){S.settings.breakDefault={start:data.start,end:data.end};saveLS();}
       if(d.id==='rateW'){S.rateW=data;}
+      if(d.id==='expCats'){S.expCats=Array.isArray(data.list)?data.list:[];try{if(document.getElementById('exp-list'))renderExpenses();}catch(e){}} // 🏷 סוגי הוצאות (17/12/2026)
       if(d.id==='carriers'){S.carriers=Array.isArray(data.list)?data.list:[];S.trKinds=Array.isArray(data.kinds)?data.kinds:null;} // 🚛 שמות המובילים (16/11/2026)
       if(d.id==='packStock'){S.packStock=data;try{pstkBadge();if(document.getElementById('pstk-wrap'))renderPackStock();}catch(e){}}
       // 🕳 יומן הביטולים משותף לכל המכשירים — מי שמחק תעודה בנייד, והמנהל
@@ -16827,6 +16835,8 @@ async function submitExpense(){
   if(!amount||amount<=0){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=T.exp_err_amount;} return;}
   if(!desc){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=T.exp_err_desc;} return;}
   // 💵 (17/12/2026) חובה לבחור: שולם מהקופה (נרשמת גם לקיחה בקופה) / עוד לא שולם (פתוח לתשלום)
+  const cat=document.getElementById('exp-cat')?.value||'';
+  if(expCats().length&&!cat){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=_ecT().err;} return;}
   const pay=_expPay;
   if(!pay){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=T.exp_err_pay||'?';} return;}
   const photoFile=document.getElementById('exp-photo')?.files[0];
@@ -16836,7 +16846,7 @@ async function submitExpense(){
   const now=new Date();
   const time=pad2(now.getHours())+':'+pad2(now.getMinutes());
   const exp={id,workerId:S.user.id,workerName:S.user.name,dept:S.user.dept||'',
-    amount,desc,photo,date:todayStr(),time,ts:Date.now(),pay:'open'};
+    amount,desc,photo,date:todayStr(),time,ts:Date.now(),pay:'open',...(cat?{cat}:{})};
   let failed=false;
   if(pay==='cash'){
     // קודם הקופה (החוק בודק הרשאת קופה) — נכשל ⇒ ההוצאה נשמרת כ"עוד לא שולם", לא נעלמת
@@ -16847,6 +16857,7 @@ async function submitExpense(){
   S.workerExpenses.unshift(exp);
   if(S.fbConnected&&db)fbSet('workerExpenses',id,exp);
   _expPaySel(null);
+  {const c=document.getElementById('exp-cat');if(c)c.value='';}
   amountEl.value='';descEl.value='';
   document.getElementById('exp-photo').value='';
   document.getElementById('exp-photo-preview').innerHTML='';
@@ -16912,10 +16923,23 @@ async function expMarkOpen(id){
 function clearExpFilter(){
   const f=document.getElementById('exp-from');const t=document.getElementById('exp-to');
   if(f)f.value='';if(t)t.value='';
+  const pf=document.getElementById('exp-pay-f'),cf=document.getElementById('exp-cat-f');if(pf)pf.value='';if(cf)cf.value='';
   renderExpenses();
 }
 
 // אחראי ומנהל רואים את כל ההוצאות; עובד/עוזר — רק את שלו (נאכף גם ב-firestore.rules)
+// הרשימה המסוננת (תאריכים · לתשלום · סוג) — משותפת לרשימה ולהדפסה
+function _expFiltered(){
+  const fromVal=document.getElementById('exp-from')?.value||'';
+  const toVal=document.getElementById('exp-to')?.value||'';
+  let exps=[...(S.workerExpenses||[])];
+  // גם בזיכרון — הגנה מפני שאריות ממשתמש קודם באותו טאב עד שהשאילתה החדשה חוזרת
+  if(!_expSeeAll())exps=exps.filter(e=>S.user&&e.workerId===S.user.id);
+  if(fromVal)exps=exps.filter(e=>(e.date||'')>=fromVal);
+  if(toVal)exps=exps.filter(e=>(e.date||'')<=toVal);
+  if(document.getElementById('exp-pay-f')?.value==='open')exps=exps.filter(e=>e.pay==='open');
+  return expCatFilter(exps);
+}
 function _expSeeAll(){return !!S.user&&(S.user.role==='manager'||S.user.role==='supervisor');}
 function renderExpenses(){
   const listEl=document.getElementById('exp-list');
@@ -16924,12 +16948,10 @@ function renderExpenses(){
   const isManager=S.user?.role==='manager';
   const fromVal=document.getElementById('exp-from')?.value||'';
   const toVal=document.getElementById('exp-to')?.value||'';
-  let exps=[...S.workerExpenses];
+  let exps=_expFiltered();
+  expCatsFill();
+  /* הסינון ב-_expFiltered */
   // גם בזיכרון — הגנה מפני שאריות ממשתמש קודם באותו טאב עד שהשאילתה החדשה חוזרת
-  if(!_expSeeAll())exps=exps.filter(e=>S.user&&e.workerId===S.user.id);
-  if(fromVal)exps=exps.filter(e=>(e.date||'')>=fromVal);
-  if(toVal)exps=exps.filter(e=>(e.date||'')<=toVal);
-  if(document.getElementById('exp-pay-f')?.value==='open')exps=exps.filter(e=>e.pay==='open');
   _expPaySel(_expPay);
   const titleEl=document.getElementById('exp-list-title');
   if(titleEl)titleEl.textContent=(_expSeeAll()?T.exp_all_list:(T.exp_my_list||T.exp_all_list))+' ('+exps.length+')';
@@ -16939,12 +16961,14 @@ function renderExpenses(){
   if(badge)badge.innerHTML=exps.length?esc(T.exp_total)+': ₪'+total.toFixed(2)
     +' <span style="color:var(--green-txt);margin-inline-start:8px">✅ '+esc(T.exp_paid||'')+' ₪'+sumP('cash').toFixed(2)+'</span>'
     +' <span style="color:var(--red-txt);margin-inline-start:8px">⏳ '+esc(T.exp_open||'')+' ₪'+sumP('open').toFixed(2)+'</span>':'';
+  const cs=document.getElementById('exp-cat-sum');if(cs)cs.innerHTML=expCatSumHtml(exps);
   if(!exps.length){listEl.innerHTML='<div style="color:var(--txt3);text-align:center;padding:20px">'+T.exp_empty+'</div>';return;}
   listEl.innerHTML=exps.map(e=>`
     <div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div style="flex:1;min-width:0">
         <div style="font-weight:700;font-size:16px;color:var(--primary)">₪${Number(e.amount).toFixed(2)}</div>
         <div style="font-size:13px;color:var(--txt2);margin-top:2px;word-break:break-word">${esc(e.desc)}</div>
+        ${expCatCardSel(e)}
         <div style="font-size:12px;color:var(--txt3);margin-top:3px">👤 ${esc(e.workerName||'')} — ${esc(e.dept||'')}</div>
         <div style="font-size:11px;color:var(--txt3);margin-top:2px">📅 ${e.date||''}${e.time?' ⏰ '+e.time:''}</div>
         ${e.pay==='cash'&&e.paidByName&&e.paidBy!==e.workerId?`<div style="font-size:11px;color:var(--txt3);margin-top:2px">💵 ${esc(e.paidByName)}</div>`:''}
@@ -25252,6 +25276,124 @@ async function pkAdmin(id){
     }
   }catch(e){alert('שגיאה: '+(e?.message||e));return;}
   saveLS();renderAdmin();
+}
+// ─── 🏷 סוגי הוצאות (17/12/2026, בקשת המשתמש) ──────────────────────────────
+// המנהל מגדיר רשימה (appSettings/expCats.list=[{k,n,off?}]); ברישום הוצאה בוחרים סוג (`workerExpenses.cat`=k).
+// בלשונית: סינון לפי סוג, סיכום לכל סוג, הדפסה של מה שמסונן. הסרה = off (השם נשאר להוצאות ישנות).
+// הוצאה בלי cat = "ללא סוג" — המנהל משייך מהכרטיס.
+const EXPC_TX={
+  he:{lbl:'סוג ההוצאה',pick:'— בחר סוג —',none:'ללא סוג',all:'כל הסוגים',err:'בחר סוג הוצאה',edit:'⚙ סוגי הוצאות',
+    add:'➕ סוג חדש',save:'💾 שמור',close:'סגור',ph:'שם הסוג (למשל: חשמל, חוטים, ניקיון)',print:'🖨 הדפסה',
+    title:'דוח הוצאות',date:'תאריך',worker:'רשם',desc:'פירוט',amt:'סכום',st:'סטטוס',total:'סה"כ',bycat:'לפי סוג',
+    paid:'שולם',open:'לתשלום',old:'לפני השינוי',saved:'✅ נשמר',range:'תקופה',empty:'אין הוצאות להדפסה'},
+  ar:{lbl:'نوع المصروف',pick:'— اختر النوع —',none:'بدون نوع',all:'كل الأنواع',err:'اختر نوع المصروف',edit:'⚙ أنواع المصروفات',
+    add:'➕ نوع جديد',save:'💾 حفظ',close:'إغلاق',ph:'اسم النوع (مثلاً: كهرباء، خيوط، تنظيف)',print:'🖨 طباعة',
+    title:'تقرير المصروفات',date:'التاريخ',worker:'سجّل',desc:'التفاصيل',amt:'المبلغ',st:'الحالة',total:'الإجمالي',bycat:'حسب النوع',
+    paid:'مدفوع',open:'للدفع',old:'قبل التغيير',saved:'✅ تم الحفظ',range:'الفترة',empty:'لا توجد مصروفات للطباعة'}
+};
+const _ecT=()=>EXPC_TX[currentLang==='ar'?'ar':'he'];
+function expCatsAll(){return Array.isArray(S.expCats)?S.expCats:[];}
+function expCats(){return expCatsAll().filter(c=>!c.off);}
+function expCatName(k){if(!k)return _ecT().none;const c=expCatsAll().find(x=>x.k===k);return c?c.n:k;}
+const _ecOpts=(list,sel)=>list.map(c=>`<option value="${esc(c.k)}"${c.k===sel?' selected':''}>${esc(c.n)}</option>`).join('');
+// ממלא את הבחירה בטופס ואת הסינון; נקרא מ-renderExpenses
+function expCatsFill(){
+  const T=_ecT(),act=expCats();
+  const f=document.getElementById('exp-cat');
+  if(f){const v=f.value;f.innerHTML=`<option value="">${esc(T.pick)}</option>`+_ecOpts(act,v);f.value=act.some(c=>c.k===v)?v:'';}
+  const w=document.getElementById('exp-cat-wrap');if(w)w.style.display=act.length?'':'none';
+  const l=document.getElementById('exp-cat-lbl');if(l)l.textContent=T.lbl;
+  const ff=document.getElementById('exp-cat-f');
+  if(ff){const v=ff.value;ff.innerHTML=`<option value="">${esc(T.all)}</option>`+_ecOpts(expCatsAll(),v)+`<option value="-">${esc(T.none)}</option>`;
+    ff.value=v;ff.style.display=expCatsAll().length?'':'none';}
+  const e=document.getElementById('exp-cat-edit');if(e){e.textContent=T.edit;e.style.display=S.user?.role==='manager'?'':'none';}
+  const p=document.getElementById('exp-print');if(p)p.textContent=T.print;
+}
+function expCatFilter(exps){
+  const v=document.getElementById('exp-cat-f')?.value||'';
+  if(!v)return exps;
+  return v==='-'?exps.filter(e=>!e.cat):exps.filter(e=>e.cat===v);
+}
+// סיכום לכל סוג (מעל הרשימה) — לחיצה = סינון
+function expCatSumHtml(exps){
+  if(!expCatsAll().length||!exps.length)return '';
+  const m={};exps.forEach(e=>{const k=e.cat||'-';(m[k]=m[k]||{a:0,n:0});m[k].a+=Number(e.amount||0);m[k].n++;});
+  return Object.entries(m).sort((a,b)=>b[1].a-a[1].a).map(([k,v])=>
+    `<button class="btn" style="font-size:11px;padding:3px 8px;margin:2px" onclick="expCatPick('${escj(k)}')">${esc(k==='-'?_ecT().none:expCatName(k))}: ₪${v.a.toFixed(2)} (${v.n})</button>`).join('');
+}
+function expCatPick(k){const ff=document.getElementById('exp-cat-f');if(ff){ff.value=ff.value===k?'':k;renderExpenses();}}
+// מנהל משייך סוג להוצאה קיימת
+async function expSetCat(id,k){
+  if(S.user?.role!=='manager')return;
+  const e=(S.workerExpenses||[]).find(x=>x.id===id);if(!e)return;
+  e.cat=k||null;
+  if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',id,{cat:k||null});
+  renderExpenses();
+}
+function expCatCardSel(e){
+  if(S.user?.role!=='manager'||!expCatsAll().length)return e.cat?`<div style="font-size:11px;color:var(--txt2);margin-top:2px">🏷 ${esc(expCatName(e.cat))}</div>`:'';
+  const list=expCats().concat(e.cat&&!expCats().some(c=>c.k===e.cat)?expCatsAll().filter(c=>c.k===e.cat):[]);
+  return `<select onchange="expSetCat('${escj(e.id)}',this.value)" style="font-size:11px;margin-top:4px;padding:2px 4px;max-width:180px">
+    <option value="">🏷 ${esc(_ecT().none)}</option>${_ecOpts(list,e.cat||'')}</select>`;
+}
+// ⚙ עריכת הרשימה (מנהל)
+function _ecRow(c){return `<div class="ec-row" data-k="${esc(c.k||'')}" style="display:flex;gap:6px;margin-bottom:6px;align-items:center">
+  <input type="text" value="${esc(c.n||'')}" placeholder="${esc(_ecT().ph)}" style="flex:1;font-size:14px"${c.off?' disabled':''}/>
+  <button class="btn" style="font-size:12px;padding:4px 8px" onclick="const r=this.parentNode,i=r.querySelector('input');r.dataset.off=r.dataset.off?'':'1';i.disabled=!!r.dataset.off;this.textContent=r.dataset.off?'↩':'✕'">${c.off?'↩':'✕'}</button></div>`;}
+function expCatsEdit(){
+  if(S.user?.role!=='manager')return;
+  document.getElementById('ec-wrap')?.remove();
+  const T=_ecT(),w=document.createElement('div');w.id='ec-wrap';
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10001;padding:16px';
+  w.innerHTML=`<div class="card" style="width:100%;max-width:420px;max-height:85vh;overflow:auto">
+    <div class="sec">${esc(T.edit)}</div>
+    <div id="ec-list">${expCatsAll().map(_ecRow).join('')}</div>
+    <button class="btn" style="width:100%;font-size:13px" onclick="document.getElementById('ec-list').insertAdjacentHTML('beforeend',_ecRow({}))">${esc(T.add)}</button>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" style="flex:1" onclick="expCatsSave()">${esc(T.save)}</button>
+    <button class="btn" style="flex:1" onclick="document.getElementById('ec-wrap').remove()">${esc(T.close)}</button></div></div>`;
+  document.body.appendChild(w);
+  w.querySelectorAll('.ec-row').forEach((r,i)=>{if(expCatsAll()[i]?.off)r.dataset.off='1';});
+  if(!expCatsAll().length)document.getElementById('ec-list').insertAdjacentHTML('beforeend',_ecRow({}));
+}
+async function expCatsSave(){
+  const list=[],seen=new Set();
+  document.querySelectorAll('#ec-list .ec-row').forEach(r=>{
+    const n=(r.querySelector('input').value||'').trim();if(!n)return;
+    const k=r.dataset.k||('c'+Date.now().toString(36)+list.length);
+    if(seen.has(k))return;seen.add(k);
+    list.push(r.dataset.off?{k,n,off:true}:{k,n});
+  });
+  // סוג ישן שהשורה שלו רוקנה — נשאר כמוסר (השם נחוץ להוצאות שכבר משויכות אליו)
+  expCatsAll().forEach(c=>{if(!seen.has(c.k))list.push({...c,off:true});});
+  S.expCats=list;
+  if(S.fbConnected&&db)await fbSet('appSettings','expCats',{list});
+  document.getElementById('ec-wrap')?.remove();
+  showToast(_ecT().saved);renderExpenses();
+}
+// 🖨 הדפסה של מה שמסונן כרגע (תאריכים · סטטוס · סוג), עם סיכום לפי סוג
+function expPrint(){
+  const T=_ecT(),exps=_expFiltered();
+  if(!exps.length){showToast(T.empty,'var(--red-txt)');return;}
+  const from=document.getElementById('exp-from')?.value||'',to=document.getElementById('exp-to')?.value||'';
+  const cf=document.getElementById('exp-cat-f')?.value||'';
+  const st=e=>e.pay==='cash'?T.paid:e.pay==='open'?T.open:T.old;
+  const tot=exps.reduce((s,e)=>s+Number(e.amount||0),0);
+  const m={};exps.forEach(e=>{const k=e.cat||'-';m[k]=(m[k]||0)+Number(e.amount||0);});
+  const sub=[cf?(cf==='-'?T.none:expCatName(cf)):'',(from||to)?T.range+': '+(from||'…')+' — '+(to||'…'):'',
+    document.getElementById('exp-pay-f')?.value==='open'?T.open:''].filter(Boolean).join(' · ');
+  const rows=[...exps].sort((a,b)=>a.ts-b.ts).map(e=>`<tr><td>${esc(e.date||'')} ${esc(e.time||'')}</td><td>${esc(expCatName(e.cat))}</td><td>${esc(e.desc||'')}</td><td>${esc(e.workerName||'')}</td><td>${esc(st(e))}</td><td class="n">₪${Number(e.amount||0).toFixed(2)}</td></tr>`).join('');
+  const cats=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,a])=>`<tr><td>${esc(k==='-'?T.none:expCatName(k))}</td><td class="n">₪${a.toFixed(2)}</td></tr>`).join('');
+  const dir=currentLang==='ar'||currentLang==='he'||!currentLang?'rtl':'ltr';
+  const html=`<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8"><title>${esc(T.title)}</title><style>
+    body{font-family:Arial,sans-serif;font-size:12px;margin:14px;color:#111}h1{font-size:18px;margin:0 0 4px}.sub{color:#555;margin-bottom:10px}
+    table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #bbb;padding:4px 6px;text-align:start}th{background:#eee}
+    .n{text-align:end;white-space:nowrap}tfoot td{font-weight:700;background:#f5f5f5}table.c{width:auto;min-width:260px}
+    tr{break-inside:avoid}</style></head><body>
+    <h1>🧾 ${esc(T.title)}</h1><div class="sub">${esc(sub)}${sub?' · ':''}${exps.length} · ${esc(todayStr())}</div>
+    ${expCatsAll().length?`<table class="c"><thead><tr><th>${esc(T.bycat)}</th><th class="n">${esc(T.amt)}</th></tr></thead><tbody>${cats}</tbody><tfoot><tr><td>${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table>`:''}
+    <table><thead><tr><th>${esc(T.date)}</th><th>${esc(_ecT().lbl)}</th><th>${esc(T.desc)}</th><th>${esc(T.worker)}</th><th>${esc(T.st)}</th><th class="n">${esc(T.amt)}</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="5">${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table></body></html>`;
+  _printViaIframe(html);
 }
 </script>
 </body>
