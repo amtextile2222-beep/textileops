@@ -9,14 +9,20 @@ const EXPC_TX={
     paid:'שולם',open:'לתשלום',old:'לפני השינוי',saved:'✅ נשמר',range:'תקופה',empty:'אין הוצאות להדפסה',
     bulk:'💳 תשלום מרוכז',bulkT:'💳 תשלום מרוכז — סימון כל ההוצאות הפתוחות',from:'מ-',to:'עד-',how:'איך שולם?',
     mCash:'💵 מהקופה',mChk:'🧾 שיק / העברה',chkNo:'מספר שיק / אסמכתא',chkD:'תאריך פירעון',go:'✅ סמן כשולם',
-    cnt:'הוצאות פתוחות',none0:'אין הוצאות פתוחות בבחירה הזו',chk:'שיק',xfer:'תשלום',done:'✅ סומנו',bulkDesc:'תשלום מרוכז'},
+    cnt:'הוצאות פתוחות',none0:'אין הוצאות פתוחות בבחירה הזו',chk:'שיק',xfer:'תשלום',done:'✅ סומנו',bulkDesc:'תשלום מרוכז',
+    undo:'↩ בטל תשלום',undoT:'↩ ביטול תשלום',undoOne:'↩ רק ההוצאה הזו',undoAll:'↩ כל ההוצאות בתשלום',undoGo:'↩ בטל',
+    undoCash:'התשלום נרשם בקופה כלקיחה אחת. הביטול מוחק את הלקיחה מהקופה, וההוצאות חוזרות ל"לתשלום".',
+    undoGrp:'ההוצאה שולמה בתשלום מרוכז יחד עם הוצאות נוספות.',undoPre:'ההוצאה תחזור ל"לפני השינוי".',undoOk:'↩ התשלום בוטל'},
   ar:{lbl:'نوع المصروف',pick:'— اختر النوع —',none:'بدون نوع',all:'كل الأنواع',err:'اختر نوع المصروف',edit:'⚙ أنواع المصروفات',
     add:'➕ نوع جديد',save:'💾 حفظ',close:'إغلاق',ph:'اسم النوع (مثلاً: كهرباء، خيوط، تنظيف)',print:'🖨 طباعة',
     title:'تقرير المصروفات',date:'التاريخ',worker:'سجّل',desc:'التفاصيل',amt:'المبلغ',st:'الحالة',total:'الإجمالي',bycat:'حسب النوع',
     paid:'مدفوع',open:'للدفع',old:'قبل التغيير',saved:'✅ تم الحفظ',range:'الفترة',empty:'لا توجد مصروفات للطباعة',
     bulk:'💳 دفع جماعي',bulkT:'💳 دفع جماعي — تعليم كل المصروفات المفتوحة',from:'من',to:'إلى',how:'كيف تم الدفع؟',
     mCash:'💵 من الصندوق',mChk:'🧾 شيك / تحويل',chkNo:'رقم الشيك / المرجع',chkD:'تاريخ الاستحقاق',go:'✅ علّم كمدفوع',
-    cnt:'مصروفات مفتوحة',none0:'لا توجد مصروفات مفتوحة في هذا الاختيار',chk:'شيك',xfer:'دفع',done:'✅ تم التعليم',bulkDesc:'دفع جماعي'}
+    cnt:'مصروفات مفتوحة',none0:'لا توجد مصروفات مفتوحة في هذا الاختيار',chk:'شيك',xfer:'دفع',done:'✅ تم التعليم',bulkDesc:'دفع جماعي',
+    undo:'↩ إلغاء الدفع',undoT:'↩ إلغاء الدفع',undoOne:'↩ هذا المصروف فقط',undoAll:'↩ كل المصروفات في الدفعة',undoGo:'↩ إلغاء',
+    undoCash:'سُجّل الدفع في الصندوق كسحب واحد. الإلغاء يحذف السحب من الصندوق، وتعود المصروفات إلى "للدفع".',
+    undoGrp:'دُفع هذا المصروف ضمن دفعة جماعية مع مصروفات أخرى.',undoPre:'سيعود المصروف إلى "قبل التغيير".',undoOk:'↩ تم إلغاء الدفع'}
 };
 const _ecT=()=>EXPC_TX[currentLang==='ar'?'ar':'he'];
 function expCatsAll(){return Array.isArray(S.expCats)?S.expCats:[];}
@@ -213,4 +219,43 @@ async function expBulkGo(){
   document.getElementById('eb-wrap')?.remove();
   showToast(T.done+' '+L.length+' · ₪'+sum.toFixed(2));
   renderExpenses();try{renderCashbox();}catch(_){}
+}
+
+// ↩ ביטול תשלום (17/12/2026) — מנהל. מהקופה ⇒ מחיקת הלקיחה (כל ההוצאות שלה חוזרות לפתוחות, _cashDelete);
+// שיק/העברה ⇒ "רק זו" או כל התשלום המרוכז (payId); "שולם (כבר בקופה)" ⇒ חוזרת ל"לפני השינוי".
+async function expUndoPay(id){
+  if(S.user?.role!=='manager')return;
+  const T=_ecT(),e=(S.workerExpenses||[]).find(x=>x.id===id);
+  if(!e||!_expPaid(e))return;
+  const amt=L=>'₪'+L.reduce((a,x)=>a+Number(x.amount||0),0).toFixed(2);
+  if(e.pay==='cash'&&e.cashId){
+    const cr=(S.cashbox||[]).find(x=>x.id===e.cashId);
+    if(cr){
+      const ids=Array.isArray(cr.expIds)?cr.expIds:[e.id];
+      const ch=await showConfirm3(T.undoT,T.undoCash+' ('+ids.length+' · ₪'+Number(cr.amount||0).toFixed(2)+')',T.undoGo,T.close);
+      if(ch!==0)return;
+      await _cashDelete(cr.id);
+      showToast(T.undoOk);renderExpenses();try{renderCashbox();}catch(_){}
+      return;
+    }
+  }
+  let L=[e];
+  if(e.preCash){
+    if(await showConfirm3(T.undoT,T.undoPre,T.undoGo,T.close)!==0)return;
+  }else{
+    const grp=e.payId?(S.workerExpenses||[]).filter(x=>x.payId===e.payId&&_expPaid(x)):[e];
+    if(grp.length>1){
+      const ch=await showConfirm3(T.undoT,T.undoGrp,T.undoOne+' ('+amt([e])+')',T.undoAll+' ('+grp.length+' · '+amt(grp)+')',T.close);
+      if(ch===1)L=grp;else if(ch!==0)return;
+    }else if(await showConfirm3(T.undoT,(e.pay==='check'?_expChkTxt(e)+' · ':'')+amt([e]),T.undoGo,T.close)!==0)return;
+  }
+  const wasPre=!!e.preCash;
+  const clr={paidAt:null,paidBy:null,paidByName:null,payId:null,chk:null,cashId:null,preCash:null};
+  for(const x of L){
+    const upd={...clr,pay:x.preCash?null:'open'};
+    Object.assign(x,upd);
+    if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',x.id,upd);
+  }
+  if(!wasPre)sendTelegram('↩ בוטל תשלום הוצאות — '+amt(L)+' ('+L.length+')\n👤 '+S.user.name).catch(()=>{});
+  showToast(T.undoOk);renderExpenses();
 }
