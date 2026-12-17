@@ -1344,6 +1344,7 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
       </div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
         <button class="btn" id="exp-print" style="font-size:12px;padding:6px 12px" onclick="expPrint()">🖨 הדפסה</button>
+        <button class="btn" id="exp-bulk" style="font-size:12px;padding:6px 12px;display:none" onclick="expBulkPay()">💳 תשלום מרוכז</button>
         <button class="btn" id="exp-cat-edit" style="font-size:12px;padding:6px 12px;display:none" onclick="expCatsEdit()">⚙ סוגי הוצאות</button>
       </div>
     </div>
@@ -16957,7 +16958,7 @@ function renderExpenses(){
   if(titleEl)titleEl.textContent=(_expSeeAll()?T.exp_all_list:(T.exp_my_list||T.exp_all_list))+' ('+exps.length+')';
   const total=exps.reduce((s,e)=>s+Number(e.amount||0),0);
   const badge=document.getElementById('exp-total-badge');
-  const sumP=p=>exps.filter(e=>e.pay===p).reduce((s,e)=>s+Number(e.amount||0),0);
+  const sumP=p=>exps.filter(e=>p==='cash'?_expPaid(e):e.pay===p).reduce((s,e)=>s+Number(e.amount||0),0);
   if(badge)badge.innerHTML=exps.length?esc(T.exp_total)+': ₪'+total.toFixed(2)
     +' <span style="color:var(--green-txt);margin-inline-start:8px">✅ '+esc(T.exp_paid||'')+' ₪'+sumP('cash').toFixed(2)+'</span>'
     +' <span style="color:var(--red-txt);margin-inline-start:8px">⏳ '+esc(T.exp_open||'')+' ₪'+sumP('open').toFixed(2)+'</span>':'';
@@ -16971,10 +16972,11 @@ function renderExpenses(){
         ${expCatCardSel(e)}
         <div style="font-size:12px;color:var(--txt3);margin-top:3px">👤 ${esc(e.workerName||'')} — ${esc(e.dept||'')}</div>
         <div style="font-size:11px;color:var(--txt3);margin-top:2px">📅 ${e.date||''}${e.time?' ⏰ '+e.time:''}</div>
+        ${e.pay==='check'?`<div style="font-size:11px;color:var(--txt2);margin-top:2px">${esc(_expChkTxt(e))}</div>`:''}
         ${e.pay==='cash'&&e.paidByName&&e.paidBy!==e.workerId?`<div style="font-size:11px;color:var(--txt3);margin-top:2px">💵 ${esc(e.paidByName)}</div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex-shrink:0">
-        ${e.pay==='cash'?`<span class="badge green" style="font-size:10px">✅ ${esc(T.exp_paid||'')}</span>`
+        ${_expPaid(e)?`<span class="badge green" style="font-size:10px">✅ ${esc(T.exp_paid||'')}</span>`
           :e.pay==='open'?`<span class="badge red" style="font-size:10px">⏳ ${esc(T.exp_open||'')}</span>`
           :`<span class="badge" style="font-size:10px;opacity:.7">${esc(T.exp_old||'')}</span>`}
         ${e.pay==='open'&&_canCashbox()?`<button class="btn" onclick="expMarkPaid('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_paid_btn||'')}</button>`:''}
@@ -17010,7 +17012,7 @@ async function deleteExpense(id){
   const e=S.workerExpenses.find(x=>x.id===id);
   const cr=e&&e.cashId&&(S.cashbox||[]).find(x=>x.id===e.cashId);
   // ההוצאה שולמה מהקופה ⇒ לשאול אם למחוק גם את הלקיחה (אחרת היתרה בקופה נשארת מופחתת)
-  const delCash=cr&&confirm((T.exp_del_cash||'למחוק גם את הלקיחה מהקופה?')+' (₪'+Number(cr.amount).toFixed(2)+')');
+  const delCash=cr&&!(Array.isArray(cr.expIds)&&cr.expIds.length>1)&&confirm((T.exp_del_cash||'למחוק גם את הלקיחה מהקופה?')+' (₪'+Number(cr.amount).toFixed(2)+')');
   S.workerExpenses=S.workerExpenses.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('workerExpenses',id);
   if(delCash){S.cashbox=S.cashbox.filter(x=>x.id!==cr.id);if(S.fbConnected&&db)await fbDel('cashbox',cr.id);_cashTg(cr,true);try{renderCashbox();}catch(_){}}
@@ -17118,11 +17120,15 @@ async function deleteCashEntry(id){
   S.cashbox=S.cashbox.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('cashbox',id);
   // לקיחה ששילמה הוצאה ⇒ ההוצאה חוזרת ל"עוד לא שולם"
-  if(rec&&rec.expId){
-    const e=(S.workerExpenses||[]).find(x=>x.id===rec.expId);
-    const upd={pay:'open',cashId:null,paidAt:null,paidBy:null,paidByName:null};
-    if(e)Object.assign(e,upd);
-    if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',rec.expId,upd);
+  const ids=rec?(Array.isArray(rec.expIds)?rec.expIds:rec.expId?[rec.expId]:[]):[];
+  if(ids.length){
+    const upd={pay:'open',cashId:null,paidAt:null,paidBy:null,paidByName:null,payId:null};
+    for(const xid of ids){
+      const e=(S.workerExpenses||[]).find(x=>x.id===xid);
+      if(e&&e.cashId!==id)continue; // שולמה בינתיים בדרך אחרת
+      if(e)Object.assign(e,upd);
+      if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',xid,upd);
+    }
     try{renderExpenses();}catch(_){}
   }
   if(rec)_cashTg(rec,true);
@@ -25285,11 +25291,17 @@ const EXPC_TX={
   he:{lbl:'סוג ההוצאה',pick:'— בחר סוג —',none:'ללא סוג',all:'כל הסוגים',err:'בחר סוג הוצאה',edit:'⚙ סוגי הוצאות',
     add:'➕ סוג חדש',save:'💾 שמור',close:'סגור',ph:'שם הסוג (למשל: חשמל, חוטים, ניקיון)',print:'🖨 הדפסה',
     title:'דוח הוצאות',date:'תאריך',worker:'רשם',desc:'פירוט',amt:'סכום',st:'סטטוס',total:'סה"כ',bycat:'לפי סוג',
-    paid:'שולם',open:'לתשלום',old:'לפני השינוי',saved:'✅ נשמר',range:'תקופה',empty:'אין הוצאות להדפסה'},
+    paid:'שולם',open:'לתשלום',old:'לפני השינוי',saved:'✅ נשמר',range:'תקופה',empty:'אין הוצאות להדפסה',
+    bulk:'💳 תשלום מרוכז',bulkT:'💳 תשלום מרוכז — סימון כל ההוצאות הפתוחות',from:'מ-',to:'עד-',how:'איך שולם?',
+    mCash:'💵 מהקופה',mChk:'🧾 שיק / העברה',chkNo:'מספר שיק / אסמכתא',chkD:'תאריך פירעון',go:'✅ סמן כשולם',
+    cnt:'הוצאות פתוחות',none0:'אין הוצאות פתוחות בבחירה הזו',chk:'שיק',xfer:'תשלום',done:'✅ סומנו',bulkDesc:'תשלום מרוכז'},
   ar:{lbl:'نوع المصروف',pick:'— اختر النوع —',none:'بدون نوع',all:'كل الأنواع',err:'اختر نوع المصروف',edit:'⚙ أنواع المصروفات',
     add:'➕ نوع جديد',save:'💾 حفظ',close:'إغلاق',ph:'اسم النوع (مثلاً: كهرباء، خيوط، تنظيف)',print:'🖨 طباعة',
     title:'تقرير المصروفات',date:'التاريخ',worker:'سجّل',desc:'التفاصيل',amt:'المبلغ',st:'الحالة',total:'الإجمالي',bycat:'حسب النوع',
-    paid:'مدفوع',open:'للدفع',old:'قبل التغيير',saved:'✅ تم الحفظ',range:'الفترة',empty:'لا توجد مصروفات للطباعة'}
+    paid:'مدفوع',open:'للدفع',old:'قبل التغيير',saved:'✅ تم الحفظ',range:'الفترة',empty:'لا توجد مصروفات للطباعة',
+    bulk:'💳 دفع جماعي',bulkT:'💳 دفع جماعي — تعليم كل المصروفات المفتوحة',from:'من',to:'إلى',how:'كيف تم الدفع؟',
+    mCash:'💵 من الصندوق',mChk:'🧾 شيك / تحويل',chkNo:'رقم الشيك / المرجع',chkD:'تاريخ الاستحقاق',go:'✅ علّم كمدفوع',
+    cnt:'مصروفات مفتوحة',none0:'لا توجد مصروفات مفتوحة في هذا الاختيار',chk:'شيك',xfer:'دفع',done:'✅ تم التعليم',bulkDesc:'دفع جماعي'}
 };
 const _ecT=()=>EXPC_TX[currentLang==='ar'?'ar':'he'];
 function expCatsAll(){return Array.isArray(S.expCats)?S.expCats:[];}
@@ -25308,6 +25320,7 @@ function expCatsFill(){
     ff.value=v;ff.style.display=expCatsAll().length?'':'none';}
   const e=document.getElementById('exp-cat-edit');if(e){e.textContent=T.edit;e.style.display=S.user?.role==='manager'?'':'none';}
   const p=document.getElementById('exp-print');if(p)p.textContent=T.print;
+  const b=document.getElementById('exp-bulk');if(b){b.textContent=T.bulk;b.style.display=S.user?.role==='manager'?'':'none';}
 }
 function expCatFilter(exps){
   const v=document.getElementById('exp-cat-f')?.value||'';
@@ -25325,7 +25338,7 @@ function expCatSumHtml(exps){
 // סכום / שולם / לתשלום לכל סוג
 function _ecSums(exps){
   const m={};exps.forEach(e=>{const k=e.cat||'-',a=Number(e.amount||0);(m[k]=m[k]||{a:0,n:0,p:0,o:0});m[k].a+=a;m[k].n++;
-    if(e.pay==='cash')m[k].p+=a;else if(e.pay==='open')m[k].o+=a;});
+    if(_expPaid(e))m[k].p+=a;else if(e.pay==='open')m[k].o+=a;});
   return m;
 }
 function expCatPick(k){const ff=document.getElementById('exp-cat-f');if(ff){ff.value=ff.value===k?'':k;renderExpenses();}}
@@ -25383,9 +25396,9 @@ function expPrint(){
   if(!exps.length){showToast(T.empty,'var(--red-txt)');return;}
   const from=document.getElementById('exp-from')?.value||'',to=document.getElementById('exp-to')?.value||'';
   const cf=document.getElementById('exp-cat-f')?.value||'';
-  const st=e=>e.pay==='cash'?T.paid:e.pay==='open'?T.open:T.old;
+  const st=e=>_expPaid(e)?T.paid+(e.pay==='check'?' · '+_expChkTxt(e):''):e.pay==='open'?T.open:T.old;
   const tot=exps.reduce((s,e)=>s+Number(e.amount||0),0);
-  const m=_ecSums(exps),sp=exps.filter(e=>e.pay==='cash').reduce((s,e)=>s+Number(e.amount||0),0),so=exps.filter(e=>e.pay==='open').reduce((s,e)=>s+Number(e.amount||0),0);
+  const m=_ecSums(exps),sp=exps.filter(_expPaid).reduce((s,e)=>s+Number(e.amount||0),0),so=exps.filter(e=>e.pay==='open').reduce((s,e)=>s+Number(e.amount||0),0);
   const sub=[cf?(cf==='-'?T.none:expCatName(cf)):'',(from||to)?T.range+': '+(from||'…')+' — '+(to||'…'):'',
     document.getElementById('exp-pay-f')?.value==='open'?T.open:''].filter(Boolean).join(' · ');
   const rows=[...exps].sort((a,b)=>a.ts-b.ts).map(e=>`<tr><td>${esc(e.date||'')} ${esc(e.time||'')}</td><td>${esc(expCatName(e.cat))}</td><td>${esc(e.desc||'')}</td><td>${esc(e.workerName||'')}</td><td>${esc(st(e))}</td><td class="n">₪${Number(e.amount||0).toFixed(2)}</td></tr>`).join('');
@@ -25401,6 +25414,90 @@ function expPrint(){
     <table><thead><tr><th>${esc(T.date)}</th><th>${esc(_ecT().lbl)}</th><th>${esc(T.desc)}</th><th>${esc(T.worker)}</th><th>${esc(T.st)}</th><th class="n">${esc(T.amt)}</th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><td colspan="5">${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table></body></html>`;
   _printViaIframe(html);
+}
+
+// ─── 💳 תשלום מרוכז (17/12/2026, בקשת המשתמש) ─────────────────────────────
+// מנהל בוחר סוג + תקופה ⇒ כל ההוצאות הפתוחות (pay:'open') שבבחירה מסומנות שולם בפעם אחת:
+// 💵 מהקופה = לקיחה אחת בקופה על הסכום כולו (`cashbox.expIds`, כל הוצאה `cashId`) · 🧾 שיק/העברה = `pay:'check'` + `chk={no,d}`, בלי קופה.
+// הכל בטרנזקציה אחת (עד 450 הוצאות). מחיקת הלקיחה בקופה ⇒ כולן חוזרות לפתוחות.
+function _expPaid(e){return e.pay==='cash'||e.pay==='check';}
+function _expChkTxt(e){const T=_ecT(),k=e.chk||{};return '🧾 '+(k.no?T.chk+' '+k.no:T.xfer)+(k.d?' · '+k.d:'');}
+function _ebSel(){
+  const cat=document.getElementById('eb-cat')?.value||'',f=document.getElementById('eb-from')?.value||'',t=document.getElementById('eb-to')?.value||'';
+  return (S.workerExpenses||[]).filter(e=>e.pay==='open'&&(!cat||(cat==='-'?!e.cat:e.cat===cat))&&(!f||(e.date||'')>=f)&&(!t||(e.date||'')<=t));
+}
+function _ebUpd(){
+  const T=_ecT(),L=_ebSel(),s=L.reduce((a,e)=>a+Number(e.amount||0),0);
+  const el=document.getElementById('eb-sum');if(el)el.innerHTML=L.length?`<b>${L.length}</b> ${esc(T.cnt)} · <b>₪${s.toFixed(2)}</b>`:esc(T.none0);
+  const chk=document.querySelector('input[name="eb-m"]:checked')?.value==='check';
+  const cw=document.getElementById('eb-chk');if(cw)cw.style.display=chk?'':'none';
+  const g=document.getElementById('eb-go');if(g)g.disabled=!L.length;
+}
+function expBulkPay(){
+  if(S.user?.role!=='manager')return;
+  document.getElementById('eb-wrap')?.remove();
+  const T=_ecT(),w=document.createElement('div');w.id='eb-wrap';
+  const cf=document.getElementById('exp-cat-f')?.value||'',ff=document.getElementById('exp-from')?.value||'',tf=document.getElementById('exp-to')?.value||'';
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10001;padding:16px';
+  w.innerHTML=`<div class="card" style="width:100%;max-width:440px;max-height:90vh;overflow:auto">
+    <div class="sec">${esc(T.bulkT)}</div>
+    <div class="field"><label>${esc(T.lbl)}</label><select id="eb-cat" onchange="_ebUpd()" style="width:100%;font-size:14px">
+      <option value="">${esc(T.all)}</option>${_ecOpts(expCatsAll(),cf)}<option value="-"${cf==='-'?' selected':''}>${esc(T.none)}</option></select></div>
+    <div style="display:flex;gap:8px"><div class="field" style="flex:1"><label>${esc(T.from)}</label><input type="date" id="eb-from" value="${esc(ff)}" onchange="_ebUpd()"/></div>
+      <div class="field" style="flex:1"><label>${esc(T.to)}</label><input type="date" id="eb-to" value="${esc(tf)}" onchange="_ebUpd()"/></div></div>
+    <div id="eb-sum" style="text-align:center;font-size:14px;padding:8px;background:var(--bg2,#f4f6f7);border-radius:8px;margin:4px 0 10px"></div>
+    <div class="field"><label>${esc(T.how)}</label>
+      <label style="display:block;font-size:14px;margin:4px 0"><input type="radio" name="eb-m" value="check" checked onchange="_ebUpd()"/> ${esc(T.mChk)}</label>
+      <label style="display:block;font-size:14px;margin:4px 0"><input type="radio" name="eb-m" value="cash" onchange="_ebUpd()"/> ${esc(T.mCash)}</label></div>
+    <div id="eb-chk" style="display:flex;gap:8px"><div class="field" style="flex:1"><label>${esc(T.chkNo)}</label><input type="text" id="eb-no"/></div>
+      <div class="field" style="flex:1"><label>${esc(T.chkD)}</label><input type="date" id="eb-d"/></div></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="eb-go" style="flex:1" onclick="expBulkGo()">${esc(T.go)}</button>
+      <button class="btn" style="flex:1" onclick="document.getElementById('eb-wrap').remove()">${esc(T.close)}</button></div></div>`;
+  document.body.appendChild(w);
+  _ebUpd();
+}
+async function expBulkGo(){
+  if(S.user?.role!=='manager')return;
+  const T=_ecT(),L=_ebSel().slice(0,450);
+  if(!L.length)return;
+  if(!S.fbConnected||!db){showToast(LANGS[currentLang]?.exp_offline||'אין חיבור לשרת','var(--red-txt)');return;}
+  const m=document.querySelector('input[name="eb-m"]:checked')?.value||'check';
+  const no=(document.getElementById('eb-no')?.value||'').trim(),d=document.getElementById('eb-d')?.value||'';
+  const cat=document.getElementById('eb-cat')?.value||'',f=document.getElementById('eb-from')?.value||'',t=document.getElementById('eb-to')?.value||'';
+  const sum=L.reduce((a,e)=>a+Number(e.amount||0),0);
+  const catN=cat?(cat==='-'?T.none:expCatName(cat)):T.all;
+  if(!confirm(`${T.go}?\n${catN} · ${L.length} · ₪${sum.toFixed(2)}\n${m==='cash'?T.mCash:T.mChk+(no?' '+no:'')}`))return;
+  const g=document.getElementById('eb-go');if(g)g.disabled=true;
+  const now=new Date(),ts=Date.now(),payId='pay_'+ts;
+  const base={paidAt:ts,paidBy:S.user.id,paidByName:S.user.name,payId};
+  let rec=null,upd;
+  if(m==='cash'){
+    const cid='cash_'+ts+'_'+S.user.id;
+    rec={id:cid,type:'out',workerId:S.user.id,workerName:S.user.name,dept:S.user.dept||'',amount:Math.round(sum*100)/100,
+      desc:T.bulkDesc+': '+catN+' ('+L.length+')'+((f||t)?' '+(f||'…')+' — '+(t||'…'):''),photo:'',
+      date:todayStr(),time:pad2(now.getHours())+':'+pad2(now.getMinutes()),ts,expIds:L.map(e=>e.id)};
+    upd={...base,pay:'cash',cashId:cid};
+  }else upd={...base,pay:'check',chk:{no,d}};
+  const{runTransaction,doc}=window._fb;
+  try{
+    await _pw(runTransaction(db,async tx=>{
+      const snaps=await Promise.all(L.map(e=>tx.get(doc(db,'workerExpenses',e.id))));
+      // מכשיר אחר סימן בינתיים ⇒ לא משלמים פעמיים
+      if(snaps.some(sn=>!sn.exists()||sn.data().pay!=='open'))throw new Error('changed');
+      if(rec)tx.set(doc(db,'cashbox',rec.id),rec);
+      L.forEach(e=>tx.update(doc(db,'workerExpenses',e.id),upd));
+    }),'workerExpenses/bulk');
+  }catch(err){
+    showToast(err&&err.message==='changed'?(LANGS[currentLang]?.exp_already||'changed'):'❌ '+(err&&err.message||''),'var(--red-txt)',5000);
+    if(g)g.disabled=false;_ebUpd();return;
+  }
+  L.forEach(e=>Object.assign(e,upd));
+  if(rec){if(Array.isArray(S.cashbox)&&!S.cashbox.some(x=>x.id===rec.id))S.cashbox.unshift(rec);_cashTg(rec);}
+  else sendTelegram('🧾 תשלום מרוכז בשיק/העברה — ₪'+sum.toFixed(2)+'\n🏷 '+catN+' · '+L.length+' הוצאות'+((f||t)?'\n📅 '+(f||'…')+' — '+(t||'…'):'')
+    +(no?'\n🧾 '+no:'')+(d?'\n📆 פירעון '+d:'')+'\n👤 '+S.user.name).catch(()=>{});
+  document.getElementById('eb-wrap')?.remove();
+  showToast(T.done+' '+L.length+' · ₪'+sum.toFixed(2));
+  renderExpenses();try{renderCashbox();}catch(_){}
 }
 </script>
 </body>

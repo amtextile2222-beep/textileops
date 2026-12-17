@@ -339,7 +339,7 @@ function renderExpenses(){
   if(titleEl)titleEl.textContent=(_expSeeAll()?T.exp_all_list:(T.exp_my_list||T.exp_all_list))+' ('+exps.length+')';
   const total=exps.reduce((s,e)=>s+Number(e.amount||0),0);
   const badge=document.getElementById('exp-total-badge');
-  const sumP=p=>exps.filter(e=>e.pay===p).reduce((s,e)=>s+Number(e.amount||0),0);
+  const sumP=p=>exps.filter(e=>p==='cash'?_expPaid(e):e.pay===p).reduce((s,e)=>s+Number(e.amount||0),0);
   if(badge)badge.innerHTML=exps.length?esc(T.exp_total)+': ₪'+total.toFixed(2)
     +' <span style="color:var(--green-txt);margin-inline-start:8px">✅ '+esc(T.exp_paid||'')+' ₪'+sumP('cash').toFixed(2)+'</span>'
     +' <span style="color:var(--red-txt);margin-inline-start:8px">⏳ '+esc(T.exp_open||'')+' ₪'+sumP('open').toFixed(2)+'</span>':'';
@@ -353,10 +353,11 @@ function renderExpenses(){
         ${expCatCardSel(e)}
         <div style="font-size:12px;color:var(--txt3);margin-top:3px">👤 ${esc(e.workerName||'')} — ${esc(e.dept||'')}</div>
         <div style="font-size:11px;color:var(--txt3);margin-top:2px">📅 ${e.date||''}${e.time?' ⏰ '+e.time:''}</div>
+        ${e.pay==='check'?`<div style="font-size:11px;color:var(--txt2);margin-top:2px">${esc(_expChkTxt(e))}</div>`:''}
         ${e.pay==='cash'&&e.paidByName&&e.paidBy!==e.workerId?`<div style="font-size:11px;color:var(--txt3);margin-top:2px">💵 ${esc(e.paidByName)}</div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex-shrink:0">
-        ${e.pay==='cash'?`<span class="badge green" style="font-size:10px">✅ ${esc(T.exp_paid||'')}</span>`
+        ${_expPaid(e)?`<span class="badge green" style="font-size:10px">✅ ${esc(T.exp_paid||'')}</span>`
           :e.pay==='open'?`<span class="badge red" style="font-size:10px">⏳ ${esc(T.exp_open||'')}</span>`
           :`<span class="badge" style="font-size:10px;opacity:.7">${esc(T.exp_old||'')}</span>`}
         ${e.pay==='open'&&_canCashbox()?`<button class="btn" onclick="expMarkPaid('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_paid_btn||'')}</button>`:''}
@@ -392,7 +393,7 @@ async function deleteExpense(id){
   const e=S.workerExpenses.find(x=>x.id===id);
   const cr=e&&e.cashId&&(S.cashbox||[]).find(x=>x.id===e.cashId);
   // ההוצאה שולמה מהקופה ⇒ לשאול אם למחוק גם את הלקיחה (אחרת היתרה בקופה נשארת מופחתת)
-  const delCash=cr&&confirm((T.exp_del_cash||'למחוק גם את הלקיחה מהקופה?')+' (₪'+Number(cr.amount).toFixed(2)+')');
+  const delCash=cr&&!(Array.isArray(cr.expIds)&&cr.expIds.length>1)&&confirm((T.exp_del_cash||'למחוק גם את הלקיחה מהקופה?')+' (₪'+Number(cr.amount).toFixed(2)+')');
   S.workerExpenses=S.workerExpenses.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('workerExpenses',id);
   if(delCash){S.cashbox=S.cashbox.filter(x=>x.id!==cr.id);if(S.fbConnected&&db)await fbDel('cashbox',cr.id);_cashTg(cr,true);try{renderCashbox();}catch(_){}}
@@ -500,11 +501,15 @@ async function deleteCashEntry(id){
   S.cashbox=S.cashbox.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('cashbox',id);
   // לקיחה ששילמה הוצאה ⇒ ההוצאה חוזרת ל"עוד לא שולם"
-  if(rec&&rec.expId){
-    const e=(S.workerExpenses||[]).find(x=>x.id===rec.expId);
-    const upd={pay:'open',cashId:null,paidAt:null,paidBy:null,paidByName:null};
-    if(e)Object.assign(e,upd);
-    if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',rec.expId,upd);
+  const ids=rec?(Array.isArray(rec.expIds)?rec.expIds:rec.expId?[rec.expId]:[]):[];
+  if(ids.length){
+    const upd={pay:'open',cashId:null,paidAt:null,paidBy:null,paidByName:null,payId:null};
+    for(const xid of ids){
+      const e=(S.workerExpenses||[]).find(x=>x.id===xid);
+      if(e&&e.cashId!==id)continue; // שולמה בינתיים בדרך אחרת
+      if(e)Object.assign(e,upd);
+      if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',xid,upd);
+    }
     try{renderExpenses();}catch(_){}
   }
   if(rec)_cashTg(rec,true);
