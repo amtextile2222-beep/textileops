@@ -281,6 +281,15 @@ async function expMarkPaid(id){
   showToast(T.cash_saved||'✅','var(--green-txt)');
   renderExpenses();try{renderCashbox();}catch(_){}
 }
+// ✅ הוצאה ישנה ששולמה וכבר רשומה בקופה מאז ⇒ שולם בלי לקיחה חדשה (preCash) — אחרת היתרה יורדת פעמיים
+async function expMarkPre(id){
+  const e=(S.workerExpenses||[]).find(x=>x.id===id);
+  if(!e||e.pay||S.user?.role!=='manager')return;
+  const upd={pay:'cash',preCash:true,paidAt:Date.now(),paidBy:S.user.id,paidByName:S.user.name};
+  Object.assign(e,upd);
+  if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',id,upd);
+  renderExpenses();
+}
 // הוצאה מלפני השינוי (בלי pay) ⇒ מנהל מסמן "עוד לא שולם" ומשם כמו כל הוצאה פתוחה
 async function expMarkOpen(id){
   const e=(S.workerExpenses||[]).find(x=>x.id===id);
@@ -335,6 +344,7 @@ function renderExpenses(){
           :e.pay==='open'?`<span class="badge red" style="font-size:10px">⏳ ${esc(T.exp_open||'')}</span>`
           :`<span class="badge" style="font-size:10px;opacity:.7">${esc(T.exp_old||'')}</span>`}
         ${e.pay==='open'&&_canCashbox()?`<button class="btn" onclick="expMarkPaid('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_paid_btn||'')}</button>`:''}
+        ${!e.pay&&isManager?`<button class="btn" onclick="expMarkPre('${escj(e.id)}')" style="font-size:11px;padding:3px 8px;color:var(--green-txt)">${esc(T.exp_mark_pre||'')}</button>`:''}
         ${!e.pay&&isManager?`<button class="btn" onclick="expMarkOpen('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_mark_open||'')}</button>`:''}
         ${e.photo?`<button class="btn" onclick="viewExpensePhoto('${e.id}')" style="font-size:11px;padding:3px 8px">${T.exp_view_receipt}</button>`:''}
         ${isManager?`<button class="btn danger" onclick="deleteExpense('${e.id}')" style="font-size:11px;padding:3px 8px">🗑</button>`:''}
