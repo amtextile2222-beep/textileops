@@ -223,7 +223,14 @@ service cloud.firestore {
         && request.resource.data.workerId == request.auth.uid
         && request.resource.data.amount is number
         && request.resource.data.amount > 0);
-      allow update, delete: if isMgr();
+      // 💵 (17/12/2026) הוצאה "עוד לא שולם" ⇒ "שולם מהקופה": מי שיש לו קופה, רק שדות התשלום, רק open ⇒ cash
+      // (באותה טרנזקציה נוצרת הלקיחה בקופה על שמו — החוק של cashbox בודק אותה)
+      allow update: if isMgr() || (canCashbox()
+        && resource.data.get('pay', '') == 'open'
+        && request.resource.data.pay == 'cash'
+        && request.resource.data.paidBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pay', 'cashId', 'paidAt', 'paidBy', 'paidByName']));
+      allow delete: if isMgr();
     }
 
     // ── 🔒 (12/11/2026) אוספים שיצאו מה-catch-all ──────────────────────────────────────────

@@ -216,6 +216,9 @@ async function submitExpense(){
   const desc=(descEl?.value||'').trim();
   if(!amount||amount<=0){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=T.exp_err_amount;} return;}
   if(!desc){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=T.exp_err_desc;} return;}
+  // 💵 (17/12/2026) חובה לבחור: שולם מהקופה (נרשמת גם לקיחה בקופה) / עוד לא שולם (פתוח לתשלום)
+  const pay=_expPay;
+  if(!pay){if(msgEl){msgEl.style.color='var(--danger)';msgEl.textContent=T.exp_err_pay||'?';} return;}
   const photoFile=document.getElementById('exp-photo')?.files[0];
   let photo='';
   if(photoFile){try{photo=await compressImageFile(photoFile,800,0.5);}catch(e){}}
@@ -223,14 +226,65 @@ async function submitExpense(){
   const now=new Date();
   const time=pad2(now.getHours())+':'+pad2(now.getMinutes());
   const exp={id,workerId:S.user.id,workerName:S.user.name,dept:S.user.dept||'',
-    amount,desc,photo,date:todayStr(),time,ts:Date.now()};
+    amount,desc,photo,date:todayStr(),time,ts:Date.now(),pay:'open'};
+  let failed=false;
+  if(pay==='cash'){
+    // קודם הקופה (החוק בודק הרשאת קופה) — נכשל ⇒ ההוצאה נשמרת כ"עוד לא שולם", לא נעלמת
+    const cid=await _addCashEntry('out',amount,desc,'',null,{expId:id});
+    if(cid)Object.assign(exp,{pay:'cash',cashId:cid,paidAt:exp.ts,paidBy:S.user.id,paidByName:S.user.name});
+    else failed=true;
+  }
   S.workerExpenses.unshift(exp);
   if(S.fbConnected&&db)fbSet('workerExpenses',id,exp);
+  _expPaySel(null);
   amountEl.value='';descEl.value='';
   document.getElementById('exp-photo').value='';
   document.getElementById('exp-photo-preview').innerHTML='';
-  if(msgEl){msgEl.style.color='green';msgEl.textContent=T.exp_sent;}
-  setTimeout(()=>{if(msgEl)msgEl.textContent='';},3000);
+  if(msgEl){msgEl.style.color=failed?'var(--danger)':'green';msgEl.textContent=failed?(T.exp_pay_fail||T.exp_sent):T.exp_sent;}
+  setTimeout(()=>{if(msgEl)msgEl.textContent='';},failed?7000:3000);
+  renderExpenses();
+}
+// בחירת "שולם?" בטופס. בלי גישה לקופה — רק "עוד לא שולם" (החוק היה דוחה את הלקיחה)
+let _expPay=null;
+function _expPaySel(v){
+  if(v==='cash'&&!_canCashbox())v='open';
+  _expPay=v;
+  const c=document.getElementById('exp-pay-cash'),o=document.getElementById('exp-pay-open');
+  if(c){c.classList.toggle('primary',v==='cash');c.style.display=_canCashbox()?'':'none';}
+  if(o)o.classList.toggle('primary',v==='open');
+}
+// ⏳ ⇒ 💵 אחר כך: טרנזקציה — לקיחה בקופה על שם הלוחץ + סימון ההוצאה, פעם אחת (שני מכשירים לא ירשמו פעמיים)
+async function expMarkPaid(id){
+  const T=LANGS[currentLang]||LANGS.he;
+  const e=(S.workerExpenses||[]).find(x=>x.id===id);
+  if(!e||e.pay!=='open'||!_canCashbox()||!S.user)return;
+  if(!S.fbConnected||!db){showToast('אין חיבור לשרת','var(--red-txt)');return;}
+  if(!confirm((T.exp_paid_confirm||'')+'\n₪'+Number(e.amount).toFixed(2)+' — '+(e.desc||'')))return;
+  const{runTransaction,doc}=window._fb;
+  const now=new Date(),ts=Date.now(),cid='cash_'+ts+'_'+S.user.id;
+  const rec={id:cid,type:'out',workerId:S.user.id,workerName:S.user.name,dept:S.user.dept||'',
+    amount:Number(e.amount),desc:(e.desc||'')+(e.workerId!==S.user.id&&e.workerName?' ('+e.workerName+')':''),photo:'',
+    date:todayStr(),time:pad2(now.getHours())+':'+pad2(now.getMinutes()),ts,expId:id};
+  const upd={pay:'cash',cashId:cid,paidAt:ts,paidBy:S.user.id,paidByName:S.user.name};
+  try{
+    await _pw(runTransaction(db,async tx=>{
+      const r=doc(db,'workerExpenses',id),sn=await tx.get(r);
+      if(!sn.exists()||sn.data().pay!=='open')throw new Error('done');
+      tx.set(doc(db,'cashbox',cid),rec);tx.update(r,upd);
+    }),'workerExpenses/'+id);
+  }catch(err){showToast(err&&err.message==='done'?'כבר סומנה כשולמה':'❌ '+(err&&err.message||''),'var(--red-txt)',5000);return;}
+  Object.assign(e,upd);
+  if(Array.isArray(S.cashbox)&&!S.cashbox.some(x=>x.id===cid))S.cashbox.unshift(rec);
+  _cashTg(rec);
+  showToast(T.cash_saved||'✅','var(--green-txt)');
+  renderExpenses();try{renderCashbox();}catch(_){}
+}
+// הוצאה מלפני השינוי (בלי pay) ⇒ מנהל מסמן "עוד לא שולם" ומשם כמו כל הוצאה פתוחה
+async function expMarkOpen(id){
+  const e=(S.workerExpenses||[]).find(x=>x.id===id);
+  if(!e||e.pay||S.user?.role!=='manager')return;
+  e.pay='open';
+  if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',id,{pay:'open'});
   renderExpenses();
 }
 
@@ -254,11 +308,16 @@ function renderExpenses(){
   if(!_expSeeAll())exps=exps.filter(e=>S.user&&e.workerId===S.user.id);
   if(fromVal)exps=exps.filter(e=>(e.date||'')>=fromVal);
   if(toVal)exps=exps.filter(e=>(e.date||'')<=toVal);
+  if(document.getElementById('exp-pay-f')?.value==='open')exps=exps.filter(e=>e.pay==='open');
+  _expPaySel(_expPay);
   const titleEl=document.getElementById('exp-list-title');
   if(titleEl)titleEl.textContent=(_expSeeAll()?T.exp_all_list:(T.exp_my_list||T.exp_all_list))+' ('+exps.length+')';
   const total=exps.reduce((s,e)=>s+Number(e.amount||0),0);
   const badge=document.getElementById('exp-total-badge');
-  if(badge)badge.textContent=exps.length?T.exp_total+': ₪'+total.toFixed(2):'';
+  const sumP=p=>exps.filter(e=>e.pay===p).reduce((s,e)=>s+Number(e.amount||0),0);
+  if(badge)badge.innerHTML=exps.length?esc(T.exp_total)+': ₪'+total.toFixed(2)
+    +' <span style="color:var(--green-txt);margin-inline-start:8px">✅ '+esc(T.exp_paid||'')+' ₪'+sumP('cash').toFixed(2)+'</span>'
+    +' <span style="color:var(--red-txt);margin-inline-start:8px">⏳ '+esc(T.exp_open||'')+' ₪'+sumP('open').toFixed(2)+'</span>':'';
   if(!exps.length){listEl.innerHTML='<div style="color:var(--txt3);text-align:center;padding:20px">'+T.exp_empty+'</div>';return;}
   listEl.innerHTML=exps.map(e=>`
     <div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -267,8 +326,14 @@ function renderExpenses(){
         <div style="font-size:13px;color:var(--txt2);margin-top:2px;word-break:break-word">${esc(e.desc)}</div>
         <div style="font-size:12px;color:var(--txt3);margin-top:3px">👤 ${esc(e.workerName||'')} — ${esc(e.dept||'')}</div>
         <div style="font-size:11px;color:var(--txt3);margin-top:2px">📅 ${e.date||''}${e.time?' ⏰ '+e.time:''}</div>
+        ${e.pay==='cash'&&e.paidByName&&e.paidBy!==e.workerId?`<div style="font-size:11px;color:var(--txt3);margin-top:2px">💵 ${esc(e.paidByName)}</div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex-shrink:0">
+        ${e.pay==='cash'?`<span class="badge green" style="font-size:10px">✅ ${esc(T.exp_paid||'')}</span>`
+          :e.pay==='open'?`<span class="badge red" style="font-size:10px">⏳ ${esc(T.exp_open||'')}</span>`
+          :`<span class="badge" style="font-size:10px;opacity:.7">${esc(T.exp_old||'')}</span>`}
+        ${e.pay==='open'&&_canCashbox()?`<button class="btn" onclick="expMarkPaid('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_paid_btn||'')}</button>`:''}
+        ${!e.pay&&isManager?`<button class="btn" onclick="expMarkOpen('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_mark_open||'')}</button>`:''}
         ${e.photo?`<button class="btn" onclick="viewExpensePhoto('${e.id}')" style="font-size:11px;padding:3px 8px">${T.exp_view_receipt}</button>`:''}
         ${isManager?`<button class="btn danger" onclick="deleteExpense('${e.id}')" style="font-size:11px;padding:3px 8px">🗑</button>`:''}
       </div>
@@ -296,8 +361,13 @@ function viewExpensePhoto(id){
 async function deleteExpense(id){
   const T=LANGS[currentLang]||LANGS.he;
   if(!confirm(T.exp_delete_confirm))return;
+  const e=S.workerExpenses.find(x=>x.id===id);
+  const cr=e&&e.cashId&&(S.cashbox||[]).find(x=>x.id===e.cashId);
+  // ההוצאה שולמה מהקופה ⇒ לשאול אם למחוק גם את הלקיחה (אחרת היתרה בקופה נשארת מופחתת)
+  const delCash=cr&&confirm('למחוק גם את הלקיחה מהקופה (₪'+Number(cr.amount).toFixed(2)+')?');
   S.workerExpenses=S.workerExpenses.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('workerExpenses',id);
+  if(delCash){S.cashbox=S.cashbox.filter(x=>x.id!==cr.id);if(S.fbConnected&&db)await fbDel('cashbox',cr.id);_cashTg(cr,true);try{renderCashbox();}catch(_){}}
   renderExpenses();
 }
 // ─────────────────────────────────────────────────────────────
@@ -321,13 +391,14 @@ function _cashMsg(el,txt,ok){const m=document.getElementById(el);if(!m)return;
   m.style.color=ok?'green':'var(--danger)';m.textContent=txt;
   if(ok)setTimeout(()=>{if(m)m.textContent='';},3000);}
 
-async function _addCashEntry(type,amount,desc,photo,msgEl){
+// מחזיר את מזהה הרשומה (או false). extra = שדות נוספים (expId מהוצאה). כל רישום ⇒ טלגרם (17/12/2026)
+async function _addCashEntry(type,amount,desc,photo,msgEl,extra){
   const T=LANGS[currentLang]||LANGS.he;
   const id='cash_'+Date.now()+'_'+S.user.id;
   const now=new Date();
   const rec={id,type,workerId:S.user.id,workerName:S.user.name,dept:S.user.dept||'',
     amount,desc,photo:photo||'',date:todayStr(),
-    time:pad2(now.getHours())+':'+pad2(now.getMinutes()),ts:Date.now()};
+    time:pad2(now.getHours())+':'+pad2(now.getMinutes()),ts:Date.now(),...(extra||{})};
   S.cashbox.unshift(rec);
   if(S.fbConnected&&db){
     try{await fbSet('cashbox',id,rec);}
@@ -340,7 +411,24 @@ async function _addCashEntry(type,amount,desc,photo,msgEl){
     }
   }
   _cashMsg(msgEl,T.cash_saved||'✅ נרשם',true);
-  renderCashbox();return true;
+  _cashTg(rec);
+  renderCashbox();return id;
+}
+// 📨 טלגרם על כל תנועת קופה (רישום / מחיקה) + היתרה אחרי התנועה (כשהקופה טעונה במכשיר)
+function _cashTg(rec,del){
+  try{
+    const out=rec.type==='out',amt='₪'+Number(rec.amount||0).toLocaleString(undefined,{maximumFractionDigits:2});
+    let m=(del?'🗑 נמחקה תנועת קופה — ':'🧾 קופה — ')+(out?'לקיחה ':'הכנסה ')+(out?'−':'+')+amt;
+    if(rec.desc)m+='\n📝 '+rec.desc;
+    if(rec.expId)m+='\n💸 תשלום הוצאה';
+    m+='\n👤 '+(rec.workerName||'')+(rec.dept?' — '+rec.dept:'');
+    if(del)m+='\n🗑 ע"י '+(S.user?.name||'');
+    if(_canCashbox()&&Array.isArray(S.cashbox)){
+      const bal=S.cashbox.reduce((s,e)=>s+(e.type==='in'?1:e.type==='out'?-1:0)*Number(e.amount||0),0);
+      m+='\n💰 יתרה בקופה: ₪'+bal.toLocaleString(undefined,{maximumFractionDigits:2});
+    }
+    sendTelegram(m).catch(()=>{});
+  }catch(e){}
 }
 async function submitCashIn(){
   if(!S.user)return;
@@ -380,8 +468,18 @@ async function deleteCashEntry(id){
   const T=LANGS[currentLang]||LANGS.he;
   if(!cashIsMgr())return;
   if(!confirm(T.cash_delete_confirm||'למחוק את הרשומה?'))return;
+  const rec=S.cashbox.find(e=>e.id===id);
   S.cashbox=S.cashbox.filter(e=>e.id!==id);
   if(S.fbConnected&&db)await fbDel('cashbox',id);
+  // לקיחה ששילמה הוצאה ⇒ ההוצאה חוזרת ל"עוד לא שולם"
+  if(rec&&rec.expId){
+    const e=(S.workerExpenses||[]).find(x=>x.id===rec.expId);
+    const upd={pay:'open',cashId:null,paidAt:null,paidBy:null,paidByName:null};
+    if(e)Object.assign(e,upd);
+    if(S.fbConnected&&db)await fbUpdateOnly('workerExpenses',rec.expId,upd);
+    try{renderExpenses();}catch(_){}
+  }
+  if(rec)_cashTg(rec,true);
   renderCashbox();
 }
 function renderCashbox(){
@@ -426,6 +524,7 @@ function renderCashbox(){
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
           <span class="badge ${out?'red':'green'}" style="font-size:10px">${out?(T.cash_tag_out||'לקיחה'):(T.cash_tag_in||'הכנסה')}</span>
+          ${e.expId?`<span class="badge" style="font-size:10px">${esc(T.exp_cash_tag||'💸')}</span>`:''}
           ${e.photo?`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="showCashPhoto('${escj(e.id)}')">🧾</button>`:''}
           ${cashIsMgr()?`<button class="btn danger" style="font-size:11px;padding:3px 8px" onclick="deleteCashEntry('${escj(e.id)}')">🗑</button>`:''}
         </div>

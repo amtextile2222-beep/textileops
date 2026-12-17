@@ -1118,6 +1118,9 @@
       <div class="field"><label data-i18n="exp_desc">פירוט ההוצאה</label><input type="text" id="exp-desc" data-i18n-ph="exp_desc_ph" placeholder="לדוגמה: חוט תפירה, כפתורים..." style="font-size:14px"/></div>
       <div class="field"><label data-i18n="exp_photo_lbl">צילום מסמך / קבלה (אופציונלי)</label><input type="file" id="exp-photo" accept="image/*" capture="environment" onchange="previewExpensePhoto(this)" style="font-size:13px"/></div>
       <div id="exp-photo-preview" style="margin-top:6px"></div>
+      <div class="field" id="exp-pay-wrap" style="margin-top:10px"><label data-i18n="exp_pay_q">שולם?</label>
+        <div style="display:flex;gap:8px"><button type="button" class="btn" id="exp-pay-cash" onclick="_expPaySel('cash')" style="flex:1;font-size:14px" data-i18n="exp_pay_cash">💵 שולם מהקופה</button><button type="button" class="btn" id="exp-pay-open" onclick="_expPaySel('open')" style="flex:1;font-size:14px" data-i18n="exp_pay_open">⏳ עוד לא שולם</button></div>
+      </div>
       <button class="btn primary" onclick="submitExpense()" style="margin-top:12px;width:100%;font-size:15px" data-i18n="exp_submit">📤 שלח הוצאה</button>
       <div id="exp-msg" style="margin-top:8px;font-size:13px;text-align:center;min-height:20px"></div>
     </div>
@@ -1126,6 +1129,7 @@
       <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
         <div class="field" style="margin:0;flex:1"><label data-i18n="exp_from">מ-</label><input type="date" id="exp-from" style="font-size:13px" onchange="renderExpenses()"/></div>
         <div class="field" style="margin:0;flex:1"><label data-i18n="exp_to">עד-</label><input type="date" id="exp-to" style="font-size:13px" onchange="renderExpenses()"/></div>
+        <select id="exp-pay-f" onchange="renderExpenses()" style="font-size:13px;flex:1"><option value="" data-i18n="exp_f_all">הכל</option><option value="open" data-i18n="exp_f_open">⏳ לתשלום בלבד</option></select>
         <button class="btn" style="font-size:12px;padding:6px 12px" onclick="clearExpFilter()" data-i18n="exp_show_all">הכל</button>
       </div>
     </div>

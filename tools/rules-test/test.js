@@ -246,6 +246,26 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
   await ok('מנהל: הפקדה', setDoc(D(mgr, 'cashbox/in2'), { id: 'in2', type: 'in', workerId: 'm1', amount: 50 }));
   await no('עובד עם הרשאת קופה: הפקדה', setDoc(D(wcb, 'cashbox/in3'), { id: 'in3', type: 'in', workerId: 'w3', amount: 50 }));
 
+  // 💵 הוצאה פתוחה ⇒ שולם מהקופה (17/12/2026)
+  await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+    await setDoc(doc(d, 'workerExpenses/eo1'), { id: 'eo1', workerId: 'w3', amount: 20, pay: 'open' });
+    await setDoc(doc(d, 'workerExpenses/eo2'), { id: 'eo2', workerId: 'w2', amount: 20, pay: 'open' });
+    await setDoc(doc(d, 'workerExpenses/eo3'), { id: 'eo3', workerId: 'w3', amount: 20 });
+    await setDoc(doc(d, 'workerExpenses/eo4'), { id: 'eo4', workerId: 'w1', amount: 20, pay: 'open' }); });
+  const PAY = u => ({ pay: 'cash', cashId: 'c_x', paidAt: 1, paidBy: u, paidByName: 'n' });
+  await ok('עובד עם קופה: סימון הוצאה שלו כשולמה + לקיחה (טרנזקציה)', runTransaction(wcb, async tx => {
+    const r = D(wcb, 'workerExpenses/eo1'); await tx.get(r);
+    tx.set(D(wcb, 'cashbox/c_eo1'), { id: 'c_eo1', type: 'out', workerId: 'w3', amount: 20, expId: 'eo1' }); tx.update(r, PAY('w3')); }));
+  await no('עובד עם קופה: סימון שוב (כבר cash)', updateDoc(D(wcb, 'workerExpenses/eo1'), PAY('w3')));
+  await no('עובד עם קופה: שינוי סכום עם הסימון', updateDoc(D(wcb, 'workerExpenses/eo1'), { ...PAY('w3'), amount: 1 }));
+  await no('עובד עם קופה: הוצאה ישנה בלי pay', updateDoc(D(wcb, 'workerExpenses/eo3'), PAY('w3')));
+  await no('עובד עם קופה: paidBy של אחר', updateDoc(D(wrk, 'workerExpenses/eo4'), PAY('w3')));
+  await ok('עובד (ברירת מחדל קופה): סימון הוצאה שלו', updateDoc(D(wrk, 'workerExpenses/eo4'), PAY('w1')));
+  await no('עובד בלי קופה: סימון הוצאה שלו', updateDoc(D(wdn, 'workerExpenses/eo2'), PAY('w2')));
+  await ok('אחראי: סימון הוצאה של עובד', updateDoc(D(sup, 'workerExpenses/eo2'), PAY('s1')));
+  await ok('מנהל: סימון ישנה כלא שולם', updateDoc(D(mgr, 'workerExpenses/eo3'), { pay: 'open' }));
+  await no('אחראי: מחיקת הוצאה', deleteDoc(D(sup, 'workerExpenses/eo3')));
+
   // 🚛 יומן קליטה (16/11/2026): אחראי/מנהל רושמים וקוראים; מחיקה — מנהל; עובד/עוזר/בלי role — כלום
   await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'intake/i1'), { id: 'i1', date: '2026-11-16', cust: '01', sack: 3 }); });
   await ok('אחראי: רישום קליטה', setDoc(D(sup, 'intake/i2'), { id: 'i2', date: '2026-11-16', cust: '01', sack: 2, roll: 4 }));
