@@ -38,9 +38,16 @@ function expCatFilter(exps){
 // סיכום לכל סוג (מעל הרשימה) — לחיצה = סינון
 function expCatSumHtml(exps){
   if(!expCatsAll().length||!exps.length)return '';
-  const m={};exps.forEach(e=>{const k=e.cat||'-';(m[k]=m[k]||{a:0,n:0});m[k].a+=Number(e.amount||0);m[k].n++;});
+  const m=_ecSums(exps),T=_ecT();
+  // שורה שנייה בכל סוג: ✅ שולם · ⏳ לתשלום (17/12/2026)
   return Object.entries(m).sort((a,b)=>b[1].a-a[1].a).map(([k,v])=>
-    `<button class="btn" style="font-size:11px;padding:3px 8px;margin:2px" onclick="expCatPick('${escj(k)}')">${esc(k==='-'?_ecT().none:expCatName(k))}: ₪${v.a.toFixed(2)} (${v.n})</button>`).join('');
+    `<button class="btn" style="font-size:11px;padding:3px 8px;margin:2px;line-height:1.5;text-align:center" onclick="expCatPick('${escj(k)}')"><b>${esc(k==='-'?T.none:expCatName(k))}: ₪${v.a.toFixed(2)} (${v.n})</b><br><span style="color:var(--green-txt)">✅ ${esc(T.paid)} ₪${v.p.toFixed(2)}</span> · <span style="color:var(--red-txt)">⏳ ${esc(T.open)} ₪${v.o.toFixed(2)}</span></button>`).join('');
+}
+// סכום / שולם / לתשלום לכל סוג
+function _ecSums(exps){
+  const m={};exps.forEach(e=>{const k=e.cat||'-',a=Number(e.amount||0);(m[k]=m[k]||{a:0,n:0,p:0,o:0});m[k].a+=a;m[k].n++;
+    if(e.pay==='cash')m[k].p+=a;else if(e.pay==='open')m[k].o+=a;});
+  return m;
 }
 function expCatPick(k){const ff=document.getElementById('exp-cat-f');if(ff){ff.value=ff.value===k?'':k;renderExpenses();}}
 // מנהל משייך סוג להוצאה קיימת
@@ -99,11 +106,11 @@ function expPrint(){
   const cf=document.getElementById('exp-cat-f')?.value||'';
   const st=e=>e.pay==='cash'?T.paid:e.pay==='open'?T.open:T.old;
   const tot=exps.reduce((s,e)=>s+Number(e.amount||0),0);
-  const m={};exps.forEach(e=>{const k=e.cat||'-';m[k]=(m[k]||0)+Number(e.amount||0);});
+  const m=_ecSums(exps),sp=exps.filter(e=>e.pay==='cash').reduce((s,e)=>s+Number(e.amount||0),0),so=exps.filter(e=>e.pay==='open').reduce((s,e)=>s+Number(e.amount||0),0);
   const sub=[cf?(cf==='-'?T.none:expCatName(cf)):'',(from||to)?T.range+': '+(from||'…')+' — '+(to||'…'):'',
     document.getElementById('exp-pay-f')?.value==='open'?T.open:''].filter(Boolean).join(' · ');
   const rows=[...exps].sort((a,b)=>a.ts-b.ts).map(e=>`<tr><td>${esc(e.date||'')} ${esc(e.time||'')}</td><td>${esc(expCatName(e.cat))}</td><td>${esc(e.desc||'')}</td><td>${esc(e.workerName||'')}</td><td>${esc(st(e))}</td><td class="n">₪${Number(e.amount||0).toFixed(2)}</td></tr>`).join('');
-  const cats=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,a])=>`<tr><td>${esc(k==='-'?T.none:expCatName(k))}</td><td class="n">₪${a.toFixed(2)}</td></tr>`).join('');
+  const cats=Object.entries(m).sort((a,b)=>b[1].a-a[1].a).map(([k,v])=>`<tr><td>${esc(k==='-'?T.none:expCatName(k))}</td><td class="n">₪${v.a.toFixed(2)}</td><td class="n">₪${v.p.toFixed(2)}</td><td class="n">₪${v.o.toFixed(2)}</td></tr>`).join('');
   const dir=currentLang==='ar'||currentLang==='he'||!currentLang?'rtl':'ltr';
   const html=`<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8"><title>${esc(T.title)}</title><style>
     body{font-family:Arial,sans-serif;font-size:12px;margin:14px;color:#111}h1{font-size:18px;margin:0 0 4px}.sub{color:#555;margin-bottom:10px}
@@ -111,7 +118,7 @@ function expPrint(){
     .n{text-align:end;white-space:nowrap}tfoot td{font-weight:700;background:#f5f5f5}table.c{width:auto;min-width:260px}
     tr{break-inside:avoid}</style></head><body>
     <h1>🧾 ${esc(T.title)}</h1><div class="sub">${esc(sub)}${sub?' · ':''}${exps.length} · ${esc(todayStr())}</div>
-    ${expCatsAll().length?`<table class="c"><thead><tr><th>${esc(T.bycat)}</th><th class="n">${esc(T.amt)}</th></tr></thead><tbody>${cats}</tbody><tfoot><tr><td>${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table>`:''}
+    ${expCatsAll().length?`<table class="c"><thead><tr><th>${esc(T.bycat)}</th><th class="n">${esc(T.amt)}</th><th class="n">${esc(T.paid)}</th><th class="n">${esc(T.open)}</th></tr></thead><tbody>${cats}</tbody><tfoot><tr><td>${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td><td class="n">₪${sp.toFixed(2)}</td><td class="n">₪${so.toFixed(2)}</td></tr></tfoot></table>`:''}
     <table><thead><tr><th>${esc(T.date)}</th><th>${esc(_ecT().lbl)}</th><th>${esc(T.desc)}</th><th>${esc(T.worker)}</th><th>${esc(T.st)}</th><th class="n">${esc(T.amt)}</th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><td colspan="5">${esc(T.total)}</td><td class="n">₪${tot.toFixed(2)}</td></tr></tfoot></table></body></html>`;
   _printViaIframe(html);
