@@ -250,8 +250,10 @@ function _expPaySel(v){
   if(v==='cash'&&!_canCashbox())v='open';
   _expPay=v;
   const c=document.getElementById('exp-pay-cash'),o=document.getElementById('exp-pay-open');
-  if(c){c.classList.toggle('primary',v==='cash');c.style.display=_canCashbox()?'':'none';}
-  if(o)o.classList.toggle('primary',v==='open');
+  // הנבחר בירוק — לא בכתום של כפתור השליחה
+  const on=(b,x)=>{if(!b)return;b.style.background=x?'var(--green-txt)':'';b.style.color=x?'#fff':'';b.style.borderColor=x?'var(--green-txt)':'';};
+  if(c){on(c,v==='cash');c.style.display=_canCashbox()?'':'none';}
+  on(o,v==='open');
 }
 // ⏳ ⇒ 💵 אחר כך: טרנזקציה — לקיחה בקופה על שם הלוחץ + סימון ההוצאה, פעם אחת (שני מכשירים לא ירשמו פעמיים)
 async function expMarkPaid(id){
@@ -425,7 +427,7 @@ function _cashTg(rec,del){
     if(del)m+='\n🗑 ע"י '+(S.user?.name||'');
     if(_canCashbox()&&Array.isArray(S.cashbox)){
       const bal=S.cashbox.reduce((s,e)=>s+(e.type==='in'?1:e.type==='out'?-1:0)*Number(e.amount||0),0);
-      m+='\n💰 יתרה בקופה: ₪'+bal.toLocaleString(undefined,{maximumFractionDigits:2});
+      m+='\n💰 יתרה בקופה: '+(bal<0?'−':'')+'₪'+Math.abs(bal).toLocaleString(undefined,{maximumFractionDigits:2});
     }
     sendTelegram(m).catch(()=>{});
   }catch(e){}
