@@ -25595,7 +25595,7 @@ function renderPatScan(){
         +'<canvas id="ps-cv" onclick="_psClick(event)" style="width:100%;height:auto;display:block;cursor:crosshair;border-radius:8px;touch-action:manipulation"></canvas>'
       :ph?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'+mb('sel','👆 בחירה · اختيار')+mb('nt','✂ חיתוך סימון · نوتش')+mb('gr','↕ כיוון חוט · اتجاه الخيط')
         +'<span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(_ps.lightBg?' checked':'')+' onchange="_ps.lightBg=this.checked;_psSave();psRedetect()">רקע בהיר · خلفية فاتحة</label>'
-        +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj-=8;psRedetect()">סף − · العتبة −</button><button class="btn" style="font-size:12px" onclick="_ps.thrAdj+=8;psRedetect()">סף + · العتبة +</button>'
+        +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj-=8;psRedetect()">סף − · ناقص −</button><button class="btn" style="font-size:12px" onclick="_ps.thrAdj+=8;psRedetect()">סף + · زائد +</button>'
         +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj=0;psRedetect()">🔄 זהה מחדש · إعادة التعرف</button></div>'
         +(ph.warn?'<div style="font-size:12px;padding:6px 8px;margin-bottom:6px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+ph.warn+'</div>':'')
         +'<div style="font-size:12px;color:var(--txt3);margin-bottom:4px">'+({sel:'לחץ על חלק כדי לבחור אותו. · اضغط على قطعة لاختيارها.',nt:'בחר חלק, ולחץ על הקו שלו במקום חיתוך הסימון. לחיצה על סימון קיים מוחקת אותו. · اختر قطعة واضغط على حافتها مكان النوتش. الضغط على نوتش موجود يحذفه.',gr:'בחר חלק, ולחץ על שתי נקודות לאורך כיוון החוט. · اختر قطعة واضغط على نقطتين على طول اتجاه الخيط.'}[_ps.mode])
@@ -25683,7 +25683,7 @@ function _psDetect(){
     if(raw.length<8)return;const hp=0.5/ppm,pts=_psSimp(raw,hp),[a0,a1,b0,b1]=_psBB(pts),cx=(a0+a1)/2,cy=(b0+b1)/2;
     const gr=ph.hz?[[a0+(a1-a0)*.15,cy],[a1-(a1-a0)*.15,cy]]:[[cx,b0+(b1-b0)*.15],[cx,b1-(b1-b0)*.15]]; // ברירת מחדל: מקביל לצד הארוך של הדף
     k++;_ps.pcs.push({id:'p'+Date.now().toString(36)+k,n:'P'+k,q:1,raw,hp,pts,nt:[],gr,ph:_ps.cur});});
-  if(comps.filter(c=>c.a>=minA&&c.id!==la).length===0)warn.push('לא נמצאו חלקים — נסה "רקע בהיר" או סף −/+ · لم يتم العثور على قطع — جرّب خلفية فاتحة أو العتبة −/+');
+  if(comps.filter(c=>c.a>=minA&&c.id!==la).length===0)warn.push('לא נמצאו חלקים — נסה "רקע בהיר" או סף −/+ · لم يتم العثور على قطع — جرّب خلفية فاتحة أو ناقص/زائد');
   ph.warn=[...new Set(warn)].join(' · ');_psSave();
 }
 // מעקב קו מתאר (Moore) — מהפיקסל הראשון בסריקה (השכן משמאל בטוח רקע); עצירה כשחוזרים להתחלה בדרך לנקודה השנייה
