@@ -25581,8 +25581,8 @@ function renderPatScan(){
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:16px;max-width:1100px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
     +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div>'
-    +'<label class="btn" style="font-size:12px;cursor:pointer">📷 '+(_ps.ph.length?'תמונה נוספת':'צלם / בחר תמונה')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="psPick(this)"></label>'
-    +(_ps.pcs.length?'<button class="btn primary" style="font-size:12px" onclick="psExport()">💾 DXF לאופטקס</button>':'')
+    +'<label class="btn" style="font-size:12px;cursor:pointer">📷 '+(_ps.ph.length?'תמונה נוספת · صورة أخرى':'צלם / בחר תמונה · صوّر / اختر صورة')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="psPick(this)"></label>'
+    +(_ps.pcs.length?'<button class="btn primary" style="font-size:12px" onclick="psExport()">💾 DXF לאופטקס · لأوبتكس</button>':'')
     +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="psClose()">✕</button></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
     +'<label style="'+lbl+'">שם הדגם · اسم الموديل<input value="'+esc(_ps.style)+'" oninput="_ps.style=this.value;_psSave()" style="'+inp+';width:150px" dir="ltr"></label>'
@@ -25590,27 +25590,27 @@ function renderPatScan(){
     +'<label style="'+lbl+'">דף ייחוס · ورقة المرجع<select onchange="_ps.paper=this.value;_psSave()" style="'+inp+'">'+Object.keys(PS_PAPER).map(k=>'<option'+(k===_ps.paper?' selected':'')+'>'+k+'</option>').join('')+'</select></label>'
     +'<label style="'+lbl+'">החלקה · التنعيم<select onchange="psTol(+this.value)" style="'+inp+'">'+[0.3,0.5,1,2].map(v=>'<option value="'+v+'"'+(v===_ps.tol?' selected':'')+'>'+v+' מ"מ</option>').join('')+'</select></label></div>'
     +(_ps.src?'<div style="font-size:14px;font-weight:700;margin-bottom:6px">👆 לחץ על 4 הפינות של דף ה-'+_ps.paper+' ('+_ps.cor.length+'/4) · اضغط على زوايا الورقة الأربع'
-        +' <button class="btn" style="font-size:12px;margin-inline-start:6px" onclick="_ps.cor=[];renderPatScan()">↺ מחדש</button>'
-        +' <button class="btn" style="font-size:12px" onclick="_ps.src=null;renderPatScan()">ביטול</button></div>'
+        +' <button class="btn" style="font-size:12px;margin-inline-start:6px" onclick="_ps.cor=[];renderPatScan()">↺ מחדש · من جديد</button>'
+        +' <button class="btn" style="font-size:12px" onclick="_ps.src=null;renderPatScan()">ביטול · إلغاء</button></div>'
         +'<canvas id="ps-cv" onclick="_psClick(event)" style="width:100%;height:auto;display:block;cursor:crosshair;border-radius:8px;touch-action:manipulation"></canvas>'
-      :ph?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'+mb('sel','👆 בחירה')+mb('nt','✂ חיתוך סימון · نوتش')+mb('gr','↕ כיוון חוט · اتجاه الخيط')
-        +'<span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(_ps.lightBg?' checked':'')+' onchange="_ps.lightBg=this.checked;_psSave();psRedetect()">רקע בהיר</label>'
-        +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj-=8;psRedetect()">סף −</button><button class="btn" style="font-size:12px" onclick="_ps.thrAdj+=8;psRedetect()">סף +</button>'
-        +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj=0;psRedetect()">🔄 זהה מחדש</button></div>'
+      :ph?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'+mb('sel','👆 בחירה · اختيار')+mb('nt','✂ חיתוך סימון · نوتش')+mb('gr','↕ כיוון חוט · اتجاه الخيط')
+        +'<span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(_ps.lightBg?' checked':'')+' onchange="_ps.lightBg=this.checked;_psSave();psRedetect()">רקע בהיר · خلفية فاتحة</label>'
+        +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj-=8;psRedetect()">סף − · العتبة −</button><button class="btn" style="font-size:12px" onclick="_ps.thrAdj+=8;psRedetect()">סף + · العتبة +</button>'
+        +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj=0;psRedetect()">🔄 זהה מחדש · إعادة التعرف</button></div>'
         +(ph.warn?'<div style="font-size:12px;padding:6px 8px;margin-bottom:6px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+ph.warn+'</div>':'')
-        +'<div style="font-size:12px;color:var(--txt3);margin-bottom:4px">'+({sel:'לחץ על חלק כדי לבחור אותו.',nt:'בחר חלק, ולחץ על הקו שלו במקום חיתוך הסימון. לחיצה על סימון קיים מוחקת אותו.',gr:'בחר חלק, ולחץ על שתי נקודות לאורך כיוון החוט.'}[_ps.mode])
-        +' · '+ph.ppm.toFixed(1)+' פיקסלים למ"מ</div>'
+        +'<div style="font-size:12px;color:var(--txt3);margin-bottom:4px">'+({sel:'לחץ על חלק כדי לבחור אותו. · اضغط على قطعة لاختيارها.',nt:'בחר חלק, ולחץ על הקו שלו במקום חיתוך הסימון. לחיצה על סימון קיים מוחקת אותו. · اختر قطعة واضغط على حافتها مكان النوتش. الضغط على نوتش موجود يحذفه.',gr:'בחר חלק, ולחץ על שתי נקודות לאורך כיוון החוט. · اختر قطعة واضغط على نقطتين على طول اتجاه الخيط.'}[_ps.mode])
+        +' · '+ph.ppm.toFixed(1)+' פיקסלים למ"מ · بكسل/مم</div>'
         +'<canvas id="ps-cv" onclick="_psClick(event)" style="width:100%;height:auto;display:block;cursor:crosshair;border-radius:8px;touch-action:manipulation"></canvas>'
       :'<div style="padding:16px;font-size:14px;line-height:1.8;color:var(--txt2)"><b>איך מצלמים · كيف نصوّر</b><br>'
         +'1. מניחים את הגזרה שטוחה על משטח <b>כהה</b> (שולחן או בד כהה). · ضع الباترون على سطح غامق.<br>'
         +'2. לידה דף '+_ps.paper+' לבן — <b>לא נוגע</b> בגזרה, והצד הארוך שלו בכיוון החוט. · ورقة A4 بجانبه دون أن تلمسه.<br>'
         +'3. מצלמים <b>מלמעלה</b>, ישר ככל האפשר, כשכל הגזרה בתמונה. · صوّر من الأعلى.<br>'
         +'4. לוחצים על 4 הפינות של הדף — והחלקים מזוהים לבד. · اضغط على زوايا الورقة.<br>'
-        +'<span style="font-size:12px;color:var(--txt3)">חלק גדול מתמונה אחת — מצלמים אותו לבד, קרוב יותר, עם הדף. אפשר כמה תמונות לאותו דגם.</span></div>')
+        +'<span style="font-size:12px;color:var(--txt3)">חלק גדול מתמונה אחת — מצלמים אותו לבד, קרוב יותר, עם הדף. אפשר כמה תמונות לאותו דגם.<br>قطعة أكبر من صورة واحدة — صوّرها وحدها مع الورقة. يمكن عدة صور لنفس الموديل.</span></div>')
     +'<div style="display:flex;align-items:center;gap:6px;margin:12px 0 6px"><b style="font-size:14px;flex:1">חלקים · القطع ('+_ps.pcs.length+')</b>'
-    +(_ps.pcs.length?'<button class="btn" style="font-size:11px" onclick="psClearAll()">🗑 נקה הכל</button>':'')+'</div>'
+    +(_ps.pcs.length?'<button class="btn" style="font-size:11px" onclick="psClearAll()">🗑 נקה הכל · حذف الكل</button>':'')+'</div>'
     +'<div id="ps-list"></div>'
-    +'<div style="font-size:11px;color:var(--txt3);margin-top:8px">שמות החלקים באנגלית (FRONT, BACK, SLEEVE) — אופטקס לא תמיד קורא עברית. הקובץ: DXF-AAMA במ"מ, בלי תוספת תפר — את התפר מוסיפים באופטקס.</div>'
+    +'<div style="font-size:11px;color:var(--txt3);margin-top:8px">שמות החלקים באנגלית (FRONT, BACK, SLEEVE) — אופטקס לא תמיד קורא עברית. הקובץ: DXF-AAMA במ"מ, בלי תוספת תפר — את התפר מוסיפים באופטקס.<br>أسماء القطع بالإنجليزية (FRONT, BACK, SLEEVE) — أوبتكس لا يقرأ العبرية دائماً. الملف DXF-AAMA بالمليمتر، بدون إضافة خياطة — تُضاف في أوبتكس.</div>'
     +'</div>';
   _psDraw();_psList();
 }
@@ -25637,7 +25637,7 @@ function _psWarp(){
   const src=_ps.src,c=_psOrd(_ps.cor),[Lg,Sh]=PS_PAPER[_ps.paper]||PS_PAPER.A4,D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const hz=D(c[0],c[1])+D(c[3],c[2])>=D(c[1],c[2])+D(c[0],c[3]),pw=hz?Lg:Sh,phh=hz?Sh:Lg,dst=[[0,0],[pw,0],[pw,phh],[0,phh]];
   const F=_psH(c,dst),I=_psH(dst,c);
-  if(!F||!I){alert('⚠ הפינות לא תקינות — סמן שוב · الزوايا غير صحيحة');_ps.cor=[];_psDraw();return;}
+  if(!F||!I){alert('⚠ הפינות לא תקינות — סמן שוב · الزوايا غير صحيحة — حدّدها من جديد');_ps.cor=[];_psDraw();return;}
   const W=src.width,H=src.height,LIM=1000;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   // גבולות התמונה במ"מ — דגימה לאורך השוליים (נקודה מעבר לאופק — מדולגת), חסום למטר מכל צד של הדף
   for(let t=0;t<=40;t++){const f=t/40;[[f*W,0],[W,f*H],[f*W,H],[0,f*H]].forEach(([x,y])=>{const[u,v,ww]=_psAp(F,x,y);if(ww<=0)return;
@@ -25654,7 +25654,7 @@ function _psWarp(){
   _psDetect();renderPatScan();
 }
 function psRedetect(){const ph=_ps?.ph[_ps.cur];if(!ph)return;
-  if(_ps.pcs.some(q=>q.ph===_ps.cur&&(q.nt.length||q.ed))&&!confirm('זיהוי מחדש ימחק את השינויים בחלקים של התמונה הזו. להמשיך? · متابعة؟'))return;
+  if(_ps.pcs.some(q=>q.ph===_ps.cur&&(q.nt.length||q.ed))&&!confirm('זיהוי מחדש ימחק את השינויים בחלקים של התמונה הזו. להמשיך? · إعادة التعرف ستحذف تعديلات قطع هذه الصورة. متابعة؟'))return;
   _psDetect();renderPatScan();}
 function _psDetect(){
   const ph=_ps.ph[_ps.cur];if(!ph)return;const{g,ins,ow,oh,ppm}=ph,n=ow*oh;
@@ -25676,14 +25676,14 @@ function _psDetect(){
   const warn=[];let k=_ps.pcs.filter(q=>q.ph!==_ps.cur).length;
   _ps.pcs=_ps.pcs.filter(q=>q.ph!==_ps.cur);if(_ps.sel&&!_ps.pcs.some(q=>q.id===_ps.sel))_ps.sel=null;
   comps.filter(c=>c.a>=minA).sort((a,b)=>b.a-a.a).forEach(c=>{
-    if(c.id===la&&c.a<a4*1.4){if(c.a<a4*0.6)warn.push('דף הייחוס לא זוהה כראוי — בדוק את הפינות');return;}
-    if(c.id===la)warn.push('חלק נוגע בדף ה-'+_ps.paper+' — הרחק אותם וצלם שוב');
-    if(c.edge)warn.push('חלק נחתך בקצה התמונה');
+    if(c.id===la&&c.a<a4*1.4){if(c.a<a4*0.6)warn.push('דף הייחוס לא זוהה כראוי — בדוק את הפינות · لم يتم التعرف على الورقة — افحص الزوايا');return;}
+    if(c.id===la)warn.push('חלק נוגע בדף ה-'+_ps.paper+' — הרחק אותם וצלם שוב · قطعة تلمس الورقة — أبعدهما وصوّر من جديد');
+    if(c.edge)warn.push('חלק נחתך בקצה התמונה · قطعة مقصوصة عند حافة الصورة');
     const raw=_psTrace(lab,ow,oh,c.id,c.s%ow,Math.floor(c.s/ow)).map(([x,y])=>[ph.x0+(x+.5)/ppm,ph.y0+(y+.5)/ppm]);
     if(raw.length<8)return;const hp=0.5/ppm,pts=_psSimp(raw,hp),[a0,a1,b0,b1]=_psBB(pts),cx=(a0+a1)/2,cy=(b0+b1)/2;
     const gr=ph.hz?[[a0+(a1-a0)*.15,cy],[a1-(a1-a0)*.15,cy]]:[[cx,b0+(b1-b0)*.15],[cx,b1-(b1-b0)*.15]]; // ברירת מחדל: מקביל לצד הארוך של הדף
     k++;_ps.pcs.push({id:'p'+Date.now().toString(36)+k,n:'P'+k,q:1,raw,hp,pts,nt:[],gr,ph:_ps.cur});});
-  if(comps.filter(c=>c.a>=minA&&c.id!==la).length===0)warn.push('לא נמצאו חלקים — נסה "רקע בהיר" או סף −/+');
+  if(comps.filter(c=>c.a>=minA&&c.id!==la).length===0)warn.push('לא נמצאו חלקים — נסה "רקע בהיר" או סף −/+ · لم يتم العثور على قطع — جرّب خلفية فاتحة أو العتبة −/+');
   ph.warn=[...new Set(warn)].join(' · ');_psSave();
 }
 // מעקב קו מתאר (Moore) — מהפיקסל הראשון בסריקה (השכן משמאל בטוח רקע); עצירה כשחוזרים להתחלה בדרך לנקודה השנייה
@@ -25764,9 +25764,9 @@ function _psList(){
     return '<div style="display:flex;gap:8px;align-items:center;padding:6px;margin-bottom:4px;border-radius:8px;border:1px solid '+(q.id===_ps.sel?'#00a0ff':'var(--brd)')+'">'+sv
       +'<div style="flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
       +'<input value="'+esc(q.n)+'" dir="ltr" oninput="_psPc(\''+q.id+'\').n=this.value;_psPc(\''+q.id+'\').ed=1;_psSave();_psDraw()" style="'+inp+';width:110px" placeholder="FRONT">'
-      +'<label style="font-size:12px;color:var(--txt3)">כמות <input type="number" min="1" value="'+(q.q||1)+'" oninput="_psPc(\''+q.id+'\').q=Math.max(1,parseInt(this.value)||1);_psSave();_psDraw()" style="'+inp+';width:52px"></label>'
+      +'<label style="font-size:12px;color:var(--txt3)">כמות · الكمية <input type="number" min="1" value="'+(q.q||1)+'" oninput="_psPc(\''+q.id+'\').q=Math.max(1,parseInt(this.value)||1);_psSave();_psDraw()" style="'+inp+';width:52px"></label>'
       +'<span style="font-size:12px;color:var(--txt3)" dir="ltr">'+(wd/10).toFixed(1)+'×'+(ht/10).toFixed(1)+' cm · '+(ar/100).toFixed(0)+' cm² · ✂'+q.nt.length+'</span>'
-      +(q.ph<0?'<span style="font-size:11px;color:var(--txt3)">(מטיוטה)</span>':'')+'</div>'
+      +(q.ph<0?'<span style="font-size:11px;color:var(--txt3)">(מטיוטה · من المسودة)</span>':'')+'</div>'
       +(q.ph>=0?'<button class="btn" style="font-size:12px;padding:4px 8px" onclick="_ps.sel=\''+q.id+'\';_ps.cur='+q.ph+';renderPatScan()">👆</button>':'')
       +'<button class="btn" style="font-size:12px;padding:4px 8px" onclick="psDelPc(\''+q.id+'\')">🗑</button></div>';}).join('');
 }
@@ -25797,7 +25797,7 @@ function psExport(){
   ins.forEach(([bn,x])=>{g(0,'INSERT');g(8,1);g(2,bn);g(10,x);g(20,0);g(30,0);});
   g(0,'ENDSEC');g(0,'EOF');
   _dlFile(new Blob([L.join('\r\n')+'\r\n'],{type:'application/dxf'}),style.replace(/[^\w-]/g,'_')+'.dxf');
-  showToast('✅ '+_ps.pcs.length+' חלקים יוצאו ל-DXF');
+  showToast('✅ '+_ps.pcs.length+' חלקים יוצאו ל-DXF · تم تصدير القطع');
 }
 </script>
 </body>
