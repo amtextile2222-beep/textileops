@@ -177,6 +177,18 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
   await ok('אחראי: עריכת עובד (שם/מחלקה)', updateDoc(D(sup, 'workers/w1'), { name: 'wrk2', dept: 'pack' }));
   await ok('אחראי: fcmToken לעצמו', updateDoc(D(sup, 'workers/s1'), { fcmToken: 'mine' }));
   await ok('מנהל: fcmToken של עובד (ניקוי)', updateDoc(D(mgr, 'workers/w1'), { fcmToken: '' }));
+  // 🕵 חותמת עורך (19/12/2026) — editAt שהשתנה ⇒ editBy = המשתמש; auditLog — שרת בלבד
+  await ok('מנהל: עריכת נוכחות עם חותמת שלו', setDoc(D(mgr, 'attHistory/w1_2026-11-01'), { checkout: 'y', editBy: 'm1', editAt: 5 }, { merge: true }));
+  await no('עובד: חותמת מזויפת של המנהל בנוכחות', setDoc(D(wrk, 'attHistory/w1_2026-11-01'), { checkout: 'z', editBy: 'm1', editAt: 6 }, { merge: true }));
+  await ok('עובד: כתיבה בלי לגעת בחותמת (סגירת בוקר)', setDoc(D(wrk, 'attHistory/w1_2026-11-01'), { netMs: 1 }, { merge: true }));
+  await ok('עובד: חותמת שלו עצמו', setDoc(D(wrk, 'attHistory/w1_2026-11-01'), { editBy: 'w1', editAt: 7 }, { merge: true }));
+  await no('עובד: יצירת נוכחות עם חותמת מנהל', setDoc(D(wrk, 'attHistory/w1_2026-10-01'), { workerId: 'w1', editBy: 'm1', editAt: 8 }));
+  await ok('אחראי: עריכת משימה בהיסטוריה עם חותמת שלו', setDoc(D(sup, 'histTasks/hz'), { workerId: 'w1', qty: 1 }).then(() => setDoc(D(sup, 'histTasks/hz'), { qty: 2, editBy: 's1', editAt: 9 }, { merge: true })));
+  await no('עובד: חותמת מזויפת של אחראי במשימה', setDoc(D(wrk, 'histTasks/hz'), { qty: 3, editBy: 's1', editAt: 10 }, { merge: true }));
+  await ok('עובד: סגירת משימה ששוחזרה (create עם חותמת ישנה)', setDoc(D(wrk, 'histTasks/hy'), { workerId: 'w1', editBy: 's1', editAt: 9 }));
+  await ok('מנהל: קריאת auditLog', getDocs(collection(mgr, 'auditLog')));
+  await no('אחראי: קריאת auditLog', getDocs(collection(sup, 'auditLog')));
+  await no('מנהל: כתיבה ל-auditLog', setDoc(D(mgr, 'auditLog/x'), { a: 1 }));
 
   // ═══ עובד עם הרשאת תעודות משלוח ═══
   await ok('עובד+תעודות: מונה חשבוניות', runTransaction(wdn, async tx => { const r = D(wdn, 'appSettings/proformaInvoice'); const s = await tx.get(r); tx.set(r, { last: (s.data().last || 0) + 1 }, { merge: true }); }));

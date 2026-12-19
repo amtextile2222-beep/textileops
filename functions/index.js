@@ -2551,3 +2551,9 @@ exports.dnSign = functions.https.onRequest(async (req, res) => {
     res.status(500).json({ error: 'server' });
   }
 });
+
+// 🕵 יומן שינויים בנוכחות ובהיסטוריית משימות (19/12/2026) — ראה audit.js
+const { judgeAtt, judgeHist, makeAuditTrigger } = require('./audit');
+const auditTg = text => { const { token, chatId } = tgCfg(); return (token && chatId) ? sendTelegram(token, chatId, text).catch(() => {}) : Promise.resolve(); };
+exports.auditAtt = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'attHistory', judge: judgeAtt, label: 'נוכחות' });
+exports.auditHist = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'histTasks', judge: judgeHist, label: 'היסטוריית משימות' });

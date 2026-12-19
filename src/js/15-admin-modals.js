@@ -663,7 +663,9 @@ async function confirmModal(){
       const rec={workerId:w.id,workerName:w.name,dept:w.dept,date,
         sessions:newSessions,checkin:newSessions[0]?.in||null,
         checkout:newSessions[newSessions.length-1]?.out||null,
-        breakStart:brkStart,breakEnd:brkEnd,breakActive:brkActive,netMs};
+        breakStart:brkStart,breakEnd:brkEnd,breakActive:brkActive,netMs,
+        // 🕵 חותמת עורך — היומן בשרת (auditAtt) לא מתריע על עריכה ממסך מנהל/אחראי; ה-Rules: editBy = המשתמש
+        editBy:S.user?.id||'',editAt:Date.now()};
       if(idx>=0)S.attHistory[idx]=rec;else S.attHistory.unshift(rec);
       if(S.fbConnected)await fbSet('attHistory',w.id+'_'+date,rec);
       saveLS();renderAtt();renderMgrTasks();
@@ -770,6 +772,7 @@ async function confirmModal(){
       // elapsed נגרר לחלון הידני — אחרת הסוגר הלילי מחזיר את הערך הישן ב-23:30 (ראה edit-task)
       t.elapsed=t.duration;
     }
+    t.editBy=S.user?.id||'';t.editAt=Date.now(); // 🕵 חותמת עורך (auditHist)
     if(S.fbConnected)await fbSet('histTasks',t.id,{...t,startTime:t.startTime instanceof Date?t.startTime.toISOString():t.startTime,endTime:t.endTime instanceof Date?t.endTime.toISOString():t.endTime});
     saveLS();closeModal();renderTasks();renderMgrTasks();buildRep();return;
   }

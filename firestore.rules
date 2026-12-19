@@ -163,14 +163,28 @@ service cloud.firestore {
     // 👤 נוכחות לפי עובדת (14/11/2026): שאילתה (list) — עובד/עוזר רק על עצמו (הלקוח שולח
     // where workerId==uid). get של מסמך בודד — לכל מחובר: ניקוי הבוקר, האיפוס בחצות וסגירת
     // משימה של עובדת אחרת (מסירת מכונה) קוראים רשומה של אחר לפי המפתח workerId_date.
+    // 🕵 חותמת עורך (19/12/2026): editAt שהשתנה ⇒ editBy חייב להיות המשתמש עצמו — כך היומן (auditAtt/auditHist
+    // בשרת) מבחין בין עריכת מנהל/אחראי מהמסך לכתיבה ישירה, ואי אפשר לזייף "המנהל ערך".
+    // create של משימה בהיסטוריה — בלי בדיקה: משימה ששוחזרה ונסגרת שוב נושאת את החותמת הישנה (היומן מתעלם מ-create שם)
+    function editStampOk() {
+      return request.resource.data.get('editAt', 0) == (resource == null ? 0 : resource.data.get('editAt', 0))
+        || request.resource.data.get('editBy', '') == request.auth.uid;
+    }
     match /attHistory/{id} {
-      allow get, create, update: if hasRole();
+      allow get: if hasRole();
+      allow create, update: if hasRole() && editStampOk();
       allow list: if isMgr() || isSup() || (hasRole() && resource.data.workerId == request.auth.uid);
       allow delete: if isMgr();
     }
     match /histTasks/{id} {
-      allow read, create, update: if hasRole();
+      allow read, create: if hasRole();
+      allow update: if hasRole() && editStampOk();
       allow delete: if isMgr() || isSup();
+    }
+    // 🕵 היומן עצמו — נכתב רק בשרת
+    match /auditLog/{id} {
+      allow read: if isMgr();
+      allow write: if false;
     }
     match /products/{id} {
       allow read, create, update: if hasRole();
@@ -323,7 +337,8 @@ service cloud.firestore {
         && collection != 'mgrInbox'
         && collection != 'gateOverrides'
         && collection != 'intake'
-        && collection != 'dnSign';
+        && collection != 'dnSign'
+        && collection != 'auditLog';
     }
   }
 }
