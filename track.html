@@ -213,6 +213,57 @@ header.brand .logo .ic{width:26px;height:26px;vertical-align:0}
 h2 .ic{width:1.25em;height:1.25em;color:var(--blue)}
 .msg .ic{width:1.3em;height:1.3em}
 .cutb{gap:6px}
+/* 🎨 (19/12/2026) לשוניות, כרטיס קצר, חלון פרטים */
+header.brand{padding:18px 18px}header.brand h1{font-size:22px}
+.tabsb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:20px 0 12px;scroll-margin-top:12px}
+.tabs{display:flex;gap:4px;background:var(--track);border-radius:14px;padding:4px;flex-wrap:wrap}
+.tabs button{border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--txt2);padding:8px 14px;border-radius:11px;cursor:pointer;min-height:40px;font-variant-numeric:tabular-nums}
+.tabs button.on{background:var(--card);color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.tabs button:disabled{opacity:.45;cursor:default}
+#oq{margin-inline-start:auto;flex:1 1 180px;max-width:280px;font:inherit;font-size:15px;padding:9px 12px;border-radius:12px;border:1px solid var(--brd);background:var(--card);color:var(--txt);min-height:42px}
+#oq:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-bg)}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.oc{background:var(--card);border:1px solid var(--brd);border-radius:18px;overflow:hidden;box-shadow:var(--sh);cursor:pointer;display:flex;flex-direction:column;border-top:4px solid var(--blue)}
+.oc[hidden]{display:none}
+.oc.st-smp{border-top-color:var(--acc)}.oc.st-bad{border-top-color:var(--red)}.oc.st-shp{border-top-color:var(--green)}
+.oc .im{position:relative;height:140px;background:var(--blue-bg);display:flex;align-items:center;justify-content:center;color:var(--blue)}
+.oc .im>.ic{width:52px;height:52px;opacity:.45}
+.oc .ocimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.oc .chip,.oc .due{position:absolute;top:10px;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.oc .chip{right:10px;background:rgba(255,255,255,.94);color:#2D6470}
+.oc .due{left:10px;background:rgba(29,37,36,.8);color:#fff;font-variant-numeric:tabular-nums}.oc .due.late{background:var(--red)}
+.oc .bd{padding:12px 14px 14px}
+.oc .ln{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;font-size:14px;color:var(--blue)}.oc .ln b{margin-inline-start:auto;color:var(--txt);font-variant-numeric:tabular-nums}
+.oc.st-shp .ln{color:var(--green)}.oc.st-shp .pct b{background:var(--green)}
+.oc .dots{display:flex;gap:3px;margin-top:10px}.oc .dots i{flex:1;height:4px;border-radius:9px;background:var(--track)}
+.oc .dots .ok{background:var(--green)}.oc .dots .on{background:var(--blue)}.oc .dots .bad{background:var(--red)}
+.oc .tg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.oc .tg span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--blue-bg);color:var(--blue)}
+.oc .tg .t-smp{background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--acc)}.oc .tg .t-bad{background:var(--red-bg);color:var(--red)}
+@media (hover:hover){.oc:hover{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue),var(--sh)}}
+.oc:active{transform:scale(.99)}
+#det{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.38);display:flex;justify-content:flex-end}
+.det-b{background:var(--bg);width:min(460px,100%);height:100%;overflow-y:auto;overscroll-behavior:contain;padding-bottom:28px;box-shadow:0 0 40px rgba(0,0,0,.25);animation:detin .22s ease-out}
+@keyframes detin{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
+.det-h{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--brd)}
+.det-x{flex:none;min-width:44px;min-height:44px;border:0;border-radius:12px;background:var(--track);color:var(--txt);font-size:18px;cursor:pointer}
+.detimg{display:block;width:calc(100% - 32px);height:230px;margin:14px 16px 0;object-fit:cover;border-radius:18px;cursor:zoom-in;background:var(--track)}
+.det-c{padding:0 16px}
+.kv{display:flex;gap:8px;margin:14px 0 8px}.kv div{flex:1;background:var(--card);border:1px solid var(--brd);border-radius:14px;padding:10px 6px;text-align:center}
+.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kv span{font-size:12px;color:var(--txt3)}
+.tl{background:var(--card);border:1px solid var(--brd);border-radius:18px;padding:16px;margin:12px 0}
+.tl .it{display:flex;gap:12px;position:relative;padding-bottom:14px}.tl .it:last-child{padding-bottom:0}
+.tl .it:not(:last-child)::before{content:"";position:absolute;right:11px;top:26px;bottom:2px;width:2px;background:var(--track)}
+.tl .it.ok:not(:last-child)::before{background:var(--green)}
+.tl i{position:relative;z-index:1;flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:700;background:var(--card);border:2px solid var(--track);color:var(--txt3);font-variant-numeric:tabular-nums}
+.tl .ok i{background:var(--green);border-color:var(--green);color:#fff}.tl .on i{background:var(--blue);border-color:var(--blue);color:#fff}.tl .bad i{background:var(--red);border-color:var(--red);color:#fff}
+.tl .cur:not(.bad):not(.ok) i{animation:pulse 2s ease-out infinite}
+.tl b{display:block;font-size:14px;line-height:24px}.tl small{display:block;font-size:12px;color:var(--txt3)}
+.tl .fut b{color:var(--txt3);font-weight:500}.tl .cur b{color:var(--blue)}.tl .bad b{color:var(--red)}.tl .ok b{color:var(--txt)}
+body.noscr{overflow:hidden}
+.wrap.wide{max-width:1240px}
+/* 📱 בטלפון — ההזמנות קודם, המלאי אחריהן (האריח "חומרים לשלוח" גולל אליו) */
+@media (max-width:760px){.lay.has-stk aside{order:1}}
+@media (max-width:560px){.ogrid{grid-template-columns:1fr}#oq{max-width:none}.det-b{width:100%}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -264,36 +315,54 @@ const $=id=>document.getElementById(id);
 const appEl=$('app'),ft=$('ft');
 let busy=false,reauthMsg=false,pendT=0; // reauth = המייל הוסר והוסף מחדש ⇒ כל המכשירים נדרשים לקישור חדש
 
-function card(o){
-  const last=STAGES.length-1,done=o.stage===last;
-  const pct=o.stage===3?o.sewPct:o.stage===5?o.packPct:null;
-  const no=o.no?'הזמנה #'+String(o.no).padStart(3,'0')+' · ':'';
-  // ✂️ פיצול: חלק באריזה והתפירה עוד לא הסתיימה ⇒ "מוכן לאריזה" לא מסומן, ושורת אחוז נוספת לתפירה
-  const sp=!!o.split&&o.sewPct!=null;
-  // ⚠ חוסרים (25/10/2026): פתוחים צובעים את השלב שלהם באדום; שלב שעבר — ירוק, הנוכחי — כחול
+// 🎨 (19/12/2026, החלטת המשתמש) עיצוב חדש: לשוניות בייצור/מוכן/נשלח + חיפוש, כרטיס קצר (תמונה, שלב, אחוז, צפי),
+// לחיצה ⇒ חלון פרטים (במחשב — מגירה משמאל, בטלפון — מסך מלא) עם ציר זמן אנכי. כל התוכן הקודם של הכרטיס עבר לחלון.
+const LAST=STAGES.length-1,todayISO=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');};
+const oNm=o=>o.name||('דגם '+o.prod),oNo=o=>o.no?'הזמנה #'+String(o.no).padStart(3,'0'):'';
+const oTab=o=>o.stage===LAST?'shp':o.stage===LAST-1?'rdy':'act';
+const oSmpWait=o=>Array.isArray(o.smp)&&o.smp.length&&('so' in o?o.so:!o.smpOk);
+function oInfo(o){const done=o.stage===LAST,pct=o.stage===3?o.sewPct:o.stage===5?o.packPct:null,sp=!!o.split&&o.sewPct!=null;
   const sh=Array.isArray(o.short)?o.short:[],openSt=new Set(sh.filter(x=>!x.res).map(x=>x.st));
-  const segCls=i=>openSt.has(i)?'bad':!(i<=o.stage&&!(sp&&i===4))?'':(i<o.stage||done)?'ok':'on';
-  const segs=STAGES.map((s,i)=>`<span class="${segCls(i)}${i===o.stage?' cur':''}"><i aria-hidden="true">${openSt.has(i)?'!':(i<o.stage||done)&&!(sp&&i===4)?'✓':i+1}</i><em>${esc(s)}</em>${o.dates&&o.dates[i]?`<small>${esc(fmtDM(o.dates[i]))}</small>`:''}</span>`).join('');
+  const cls=i=>openSt.has(i)?'bad':!(i<=o.stage&&!(sp&&i===4))?'':(i<o.stage||done)?'ok':'on';
+  const mark=i=>openSt.has(i)?'!':(i<o.stage||done)&&!(sp&&i===4)?'✓':i+1;
+  const stc=done?'st-shp':oSmpWait(o)?'st-smp':openSt.size?'st-bad':'st-act';
+  return{done,pct,sp,sh,openSt,cls,mark,stc};}
+function oc(o){const{done,pct,openSt,cls,stc}=oInfo(o),nm=oNm(o);
+  const late=!done&&o.due&&o.due<todayISO();
+  const due=done?(o.ship?'נשלח '+fmtDM(o.ship):''):o.eta?'צפי '+fmtDM(o.eta):o.due?'אספקה '+fmtDM(o.due):'';
+  const bar=done?100:pct!=null?pct:Math.round(o.stage/LAST*100),srch=[nm,o.prod,o.no].join(' ').toLowerCase();
+  return `<div class="oc ${stc}" role="button" tabindex="0" data-open="${esc(o.pid||'')}" data-t="${oTab(o)}" data-s="${esc(srch)}">
+    <div class="im">${ic('ts')}${imgTag(o.img,o.iv,'ocimg',nm)}<span class="chip">${esc(STAGES[o.stage]||'')}</span>${due?`<span class="due${late?' late':''}">${late?'איחור · ':''}${esc(due)}</span>`:''}</div>
+    <div class="bd"><div class="nm">${esc(nm)}</div><div class="meta">${[oNo(o),o.qty?o.qty+" יח'":o.est?'~'+o.est+" יח' (משוער)":''].filter(Boolean).join(' · ')}</div>
+      <div class="ln">${esc(STAGES[o.stage]||'')}<b>${bar}%</b></div><div class="pct"><b style="width:${Math.max(0,Math.min(100,bar))}%"></b></div>
+      <div class="dots">${STAGES.map((_,i)=>`<i class="${cls(i)}"></i>`).join('')}</div>
+      ${oSmpWait(o)||openSt.size||o.out>0?`<div class="tg">${oSmpWait(o)?`<span class="t-smp">${ic('ts')} דגם לאישור</span>`:''}${openSt.size?`<span class="t-bad">${ic('wa')} חוסר</span>`:''}${o.out>0&&!done?`<span>${ic('tr')} נשלחו ${o.out}</span>`:''}</div>`:''}</div></div>`;}
+function det(o){const{done,pct,sp,sh,openSt,cls,mark}=oInfo(o),nm=oNm(o);
   const dm=ms=>{const d=new Date(+ms);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');}; // תאריך מקומי
   const shHtml=sh.slice().sort((a,b)=>(!!a.res-!!b.res)||(b.at-a.at)).map(x=>x.res
     ?`<div class="short res">✓ ${esc(STAGES[x.st]||'')}: ${esc(x.txt)} · ${dm(x.at)} · נפתר ${dm(x.res)}</div>`
     :`<div class="short">${ic('wa')} חוסר · ${esc(STAGES[x.st]||'')}: ${esc(x.txt)} · ${dm(x.at)}</div>`).join('');
-  const stc=done?'st-shp':Array.isArray(o.smp)&&o.smp.length&&('so' in o?o.so:!o.smpOk)?'st-smp':openSt.size?'st-bad':'st-act';
-  return `<div class="card ${stc}"${o.pid?' id="ord-'+esc(o.pid)+'"':''}>
-    <div class="top">${imgTag(o.img,o.iv,'thumb',o.name||('דגם '+o.prod))}<div style="flex:1;min-width:0"><div class="nm">${esc(o.name||('דגם '+o.prod))}</div>
-      <div class="meta">${no}${o.qty?o.qty+" יח' · ":o.est?'~'+o.est+" יח' (משוער) · ":''}${done?'נשלח '+fmtD(o.ship):'התקבל '+fmtD(o.entry)}</div></div>
-      <span class="badge ${done?'done':''}">${esc(STAGES[o.stage]||'')}${pct!=null?' '+pct+'%':''}</span></div>
-    <div class="bar ${done?'done':''}">${segs}</div>
-    <div class="stage">שלב ${o.stage+1} מתוך ${STAGES.length}</div>
-    ${sp?`<div class="stage">בתפירה ${o.sewPct}%</div><div class="pct" title="${o.sewPct}%"><b style="width:${Math.max(0,Math.min(100,o.sewPct))}%"></b></div><div class="stage">באריזה ${pct??0}%</div>`:''}
-    ${pct!=null?`<div class="pct" title="${pct}%"><b style="width:${Math.max(0,Math.min(100,pct))}%"></b></div>`:''}
-    ${o.out>0?`<div class="stage">${ic('tr')} נשלחו ${o.out} יח' · השאר: ${esc(STAGES[o.stage]||'בייצור')}</div>`:''}
+  const pIn=i=>i===3&&o.sewPct!=null&&(o.stage===3||sp)?' · '+o.sewPct+'%':i===5&&o.stage===5&&pct!=null?' · '+pct+'%':'';
+  const tl=STAGES.map((st,i)=>{const c=cls(i);return `<div class="it ${c||'fut'}${i===o.stage?' cur':''}"><i aria-hidden="true">${mark(i)}</i><div><b>${esc(st)}${pIn(i)}</b>${o.dates&&o.dates[i]?`<small>${esc(fmtDM(o.dates[i]))}</small>`:''}</div></div>`;}).join('');
+  const kv=[[o.qty||(o.est?'~'+o.est:'—'),'יח\' בהזמנה'],[done?'✓':pct!=null?pct+'%':(o.stage+1)+'/'+STAGES.length,done?'נשלח':pct!=null?'בשלב הנוכחי':'שלב'],...(o.out>0?[[o.out,'נשלחו']]:[])];
+  return `<div id="det"><div class="det-b" role="dialog" aria-modal="true" aria-label="${esc(nm)}">
+    <div class="det-h"><button class="det-x" aria-label="סגירה">✕</button><div style="min-width:0"><div class="nm">${esc(nm)}</div><div class="meta">${[oNo(o),done?'נשלח '+fmtD(o.ship):'התקבל '+fmtD(o.entry)].filter(Boolean).join(' · ')}</div></div></div>
+    ${imgTag(o.img,o.iv,'detimg',nm)}<div class="det-c">
+    <div class="kv">${kv.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
     ${!done&&(o.due||o.eta)?`<div class="stage">${o.due?'אספקה מבוקשת: <b>'+esc(fmtD(o.due))+'</b>':''}${o.due&&o.eta?' · ':''}${o.eta?ic('tr')+' צפי הגעה: <b>'+esc(fmtD(o.eta))+'</b>':''}</div>`:''}
-    ${shHtml}
-    ${smpHtml(o)}
-    ${o.cut?`<button class="cutb" data-cut="${esc(o.cut)}" data-nm="${esc(o.name||('דגם '+o.prod))}">${ic('sc')} דוח גזירה <span>‹</span></button>`:''}
-  </div>`;
-}
+    ${o.out>0&&!done?`<div class="stage">${ic('tr')} נשלחו ${o.out} יח' · השאר: ${esc(STAGES[o.stage]||'בייצור')}</div>`:''}
+    <div class="tl">${tl}</div>
+    ${shHtml}${smpHtml(o)}
+    ${o.cut?`<button class="cutb" data-cut="${esc(o.cut)}" data-nm="${esc(nm)}">${ic('sc')} דוח גזירה <span>‹</span></button>`:''}
+  </div></div></div>`;}
+let ordMap=new Map(),curTab='',selPid='',qStr='';
+function applyF(){const q=qStr.trim().toLowerCase();let n=0;
+  appEl.querySelectorAll('.oc').forEach(c=>{const on=c.dataset.t===curTab&&(!q||c.dataset.s.includes(q));c.hidden=!on;if(on)n++;});
+  appEl.querySelectorAll('.tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===curTab));
+  const e=$('o-none');if(e)e.hidden=!!n;}
+function openDet(pid){const o=ordMap.get(pid);$('det')?.remove();document.body.classList.toggle('noscr',!!o);selPid=o?pid:'';if(!o)return;
+  appEl.insertAdjacentHTML('beforeend',det(o));loadImgs();$('det').querySelector('.det-x').focus({preventScroll:true});}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('det')&&!document.querySelector('.imgm,.cutm'))openDet('');});
 // 👕 דגם לאישור (15/11/2026): הדגמים שנשלחו לבדיקה (o.smp=[{d,n}]) + אישור. הלקוח מאשר בכפתור (POST approve) —
 // המפעל מקבל הודעה. בתצוגת מנהל — בלי כפתור (המנהל מסמן באפליקציה)
 // 👕 ריכוז בראש הדף (15/11/2026): כל הזמנה עם דגם שמחכה להחלטה — שם, מספר הזמנה, מה נשלח ומתי, ההערה מהתעודה.
@@ -379,11 +448,15 @@ async function openCut(pid,nm){
 appEl.addEventListener('click',e=>{const b=e.target.closest('.cutb');if(b)openCut(b.dataset.cut,b.dataset.nm);
   const sb=e.target.closest('.smpb');if(sb&&!sb.disabled)approveSmp(sb);
   // 📊 אריח סיכום ⇒ גלילה לחלק שלו + הבהוב
-  const sm=e.target.closest('[data-sum]');if(sm){const t=$(sm.dataset.sum);if(t){t.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});const h=t.closest('.card,.smp-top,.ord-sum')||t;h.classList.remove('hl');void h.offsetWidth;h.classList.add('hl');}}
-  const go=e.target.closest('.smp-go');if(go){const c=$('ord-'+go.dataset.go);if(c)c.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});}
+  const tb=e.target.closest('[data-tab]');if(tb&&!tb.disabled){curTab=tb.dataset.tab;applyF();}
+  if(e.target.id==='det'||e.target.closest('.det-x')){openDet('');return;}
+  const sm=e.target.closest('[data-sum]');if(sm&&sm.dataset.sum.startsWith('t:')){curTab=sm.dataset.sum.slice(2);applyF();$('h-ord')?.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});}
+  else if(sm){const t=$(sm.dataset.sum);if(t){t.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});const h=t.closest('.card,.smp-top,.ord-sum')||t;h.classList.remove('hl');void h.offsetWidth;h.classList.add('hl');}}
+  const go=e.target.closest('.smp-go');if(go)openDet(go.dataset.go);
+  const oc0=e.target.closest('.oc[data-open]');if(oc0){if(oc0.dataset.open)openDet(oc0.dataset.open);return;}
   const im=e.target.closest('img[data-img][src]');if(im&&IMG_OK.test(im.src))bigImg(im.src,im.alt);});
 // ⌨ תמונה במקלדת (16/11/2026): Enter / רווח = הגדלה, כמו לחיצה
-appEl.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const im=e.target.closest?.('img[data-img][src]');if(im&&IMG_OK.test(im.src)){e.preventDefault();bigImg(im.src,im.alt);}});
+appEl.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const oc1=e.target.closest?.('.oc[data-open]');if(oc1&&e.target===oc1){e.preventDefault();openDet(oc1.dataset.open);return;}const im=e.target.closest?.('img[data-img][src]');if(im&&IMG_OK.test(im.src)){e.preventDefault();bigImg(im.src,im.alt);}});
 // 🖼 תמונות (08/11/2026) — דגם בכרטיס, חומר במלאי. נטענות מהשרת (?img=) פעם אחת לכל מועד (v) ונשמרות בזיכרון,
 // כך שהרענון כל דקה לא טוען שוב. לחיצה = הגדלה
 const imgMem=new Map(),imgBusy=new Set();
@@ -564,7 +637,7 @@ async function load(fresh){
     }
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();
-    if(d.name){$('sub').textContent=d.name;document.title='מעקב הזמנות — '+d.name;}
+    if(d.name){$('ttl').textContent='שלום, '+d.name;$('sub').textContent='מעקב הזמנות';document.title='מעקב הזמנות — '+d.name;}
     const act=d.orders.filter(o=>o.stage<STAGES.length-1),shp=d.orders.filter(o=>o.stage===STAGES.length-1);
     // 📦 חומר האריזה שהלקוח סיפק ונמצא במפעל (23/10/2026) — רק חומר שהמפעל סופר; שרת ישן = אין stock
     const stk=Array.isArray(d.stock)?d.stock:[];
@@ -625,13 +698,20 @@ async function load(fresh){
     // 📊 סיכום בראש הדף (15/11/2026): בייצור · מחכה לאישורכם · חוסרים · חומר לשלוח (בלי מלאי — נשלחו). 0 = אפור ובלי לחיצה
     const nSmp=d.orders.filter(o=>Array.isArray(o.smp)&&o.smp.length&&('so' in o?o.so:!o.smpOk)).length;
     const tile=(lbl,n,cls,go)=>`<button class="sumt ${n?cls:'zero'}"${n&&go?' data-sum="'+go+'"':''}><span>${lbl}</span><b>${n}</b></button>`;
-    const sumHtml=d.orders.length?'<div class="sumg">'+tile('בייצור',act.length,'blue','h-act')+tile('מחכה לאישורכם',nSmp,'acc','smp-top')
-      +tile('חוסרים בהזמנות',ordShort.length,'red','ord-sum')+(stk.length?tile('חומרים לשלוח',nBad,'red','stk-box'):tile('נשלחו (30 יום)',shp.length,'ok','h-shp'))+'</div>':'';
+    const sumHtml=d.orders.length?'<div class="sumg">'+tile('בייצור',act.filter(o=>o.stage<STAGES.length-2).length,'blue','t:act')+tile('מחכה לאישורכם',nSmp,'acc','smp-top')
+      +tile('חוסרים בהזמנות',ordShort.length,'red','ord-sum')+(stk.length?tile('חומרים לשלוח',nBad,'red','stk-box'):tile('נשלחו (30 יום)',shp.length,'ok','t:shp'))+'</div>':'';
+    ordMap=new Map(d.orders.filter(o=>o.pid).map(o=>[String(o.pid),o]));
+    const TABS=[['act','בייצור'],['rdy','מוכן ליציאה'],['shp','נשלחו (30 יום)']],cnt=t=>d.orders.filter(o=>oTab(o)===t).length;
+    if(!curTab||!cnt(curTab))curTab=(TABS.find(([t])=>cnt(t))||TABS[0])[0];
+    const att=smpTop(d.orders)+ordHtml;
     appEl.innerHTML=sumHtml+`<div class="lay${stk.length?' has-stk':''}"><main>`+(!d.orders.length?'<div class="msg">אין כרגע הזמנות פעילות.</div>':
-      smpTop(d.orders)+
-      (act.length?`<h2 id="h-act">${ic('fa')} בייצור (${act.length})</h2>`+ordHtml+act.map(card).join(''):'')+
-      (shp.length?`<h2 id="h-shp">${ic('cc')} נשלחו ב-30 הימים האחרונים (${shp.length})</h2>`+shp.map(card).join(''):''))+
+      (att?`<h2>${ic('be')} דורש את תשומת לבכם</h2>`+att:'')+
+      `<div class="tabsb" id="h-ord"><div class="tabs" role="tablist">${TABS.map(([t,l])=>`<button role="tab" data-tab="${t}"${cnt(t)?'':' disabled'}>${l} · ${cnt(t)}</button>`).join('')}</div>
+        <input id="oq" type="search" placeholder="חיפוש דגם / הזמנה" value="${esc(qStr)}" aria-label="חיפוש"></div>
+      <div class="ogrid">${d.orders.map(oc).join('')}</div><div class="msg" id="o-none" hidden>אין הזמנות שמתאימות לחיפוש.</div>`)+
       `</main>${stk.length?'<aside>'+stkHtml+'</aside>':''}</div>`;
+    applyF();const oq=$('oq');if(oq)oq.oninput=()=>{qStr=oq.value;applyF();};
+    if(selPid)openDet(selPid);
     const sp=$('stkp');if(sp)sp.onclick=()=>window._stkPrint&&window._stkPrint();
     const op=$('ordp');if(op)op.onclick=()=>window._ordPrint&&window._ordPrint();
     loadImgs();
