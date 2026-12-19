@@ -159,6 +159,24 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
   await ok('מנהל: הדלקת בדיקת "חי" לעובד', updateDoc(D(mgr, 'workers/w1'), { faceLive: true }));
   await no('עובד: כיבוי בדיקת "חי" שהמנהל הדליק', updateDoc(D(wrk, 'workers/w1'), { faceLive: false }));
   await ok('עובד: החתמה לא נוגעת ב-faceLive', updateDoc(D(wrk, 'workers/w1'), { status: 'in' }));
+  // 🔒 (19/12/2026) כרטיס של עובד אחר — רק נוכחות/תחנה/הפסקות (workerOtherOk)
+  await ok('עובד: fcmToken לעצמו', setDoc(D(wrk, 'workers/w1'), { fcmToken: 'mine' }, { merge: true }));
+  await ok('עובד: שפה ושם לעצמו', updateDoc(D(wrk, 'workers/w1'), { lang: 'ar' }));
+  await no('עובד: fcmToken של עובדת אחרת', updateDoc(D(wrk, 'workers/h1'), { fcmToken: 'steal' }));
+  await no('עובד: fcmToken של המנהל', updateDoc(D(wrk, 'workers/m1'), { fcmToken: 'steal' }));
+  await no('עוזר: fcmToken של עובד', updateDoc(D(hlp, 'workers/w1'), { fcmToken: 'steal' }));
+  await no('עובד: שם/מחלקה של אחרת', updateDoc(D(wrk, 'workers/h1'), { name: 'x', dept: 'y' }));
+  await no('עובד: שדה זר + נוכחות של אחרת', updateDoc(D(wrk, 'workers/h1'), { status: 'in', lang: 'he' }));
+  await ok('עובד: איפוס חצות לאחרת (נוכחות+תחנה)', setDoc(D(wrk, 'workers/h1'), { sessions: [], status: 'out', checkin: null, checkout: null, currentStation: null, stationLogId: null }, { merge: true }));
+  await ok('עובד: מסירת מכונה (תחנה של אחרת)', setDoc(D(wrk, 'workers/h1'), { currentStation: null, stationLogId: null }, { merge: true }));
+  await ok('עובד: תיקון הפסקה לאחרת', setDoc(D(wrk, 'workers/h1'), { breakStart: '10:30', breakEnd: '11:00', breakActive: true }, { merge: true }));
+  await ok('עובד: כתיבה זהה בלי שינוי (merge) לאחרת', setDoc(D(wrk, 'workers/h1'), { name: 'hlp' }, { merge: true }));
+  await no('עובד תעודות: fcmToken של אחרת', updateDoc(D(wdn, 'workers/h1'), { fcmToken: 'steal' }));
+  await ok('עובד תעודות: שינוי שם מחלקה לאחרת', updateDoc(D(wdn, 'workers/h1'), { dept: 'sew2', skills: { 'sew2::a': 1 } }));
+  await no('אחראי: fcmToken של המנהל', updateDoc(D(sup, 'workers/m1'), { fcmToken: 'steal' }));
+  await ok('אחראי: עריכת עובד (שם/מחלקה)', updateDoc(D(sup, 'workers/w1'), { name: 'wrk2', dept: 'pack' }));
+  await ok('אחראי: fcmToken לעצמו', updateDoc(D(sup, 'workers/s1'), { fcmToken: 'mine' }));
+  await ok('מנהל: fcmToken של עובד (ניקוי)', updateDoc(D(mgr, 'workers/w1'), { fcmToken: '' }));
 
   // ═══ עובד עם הרשאת תעודות משלוח ═══
   await ok('עובד+תעודות: מונה חשבוניות', runTransaction(wdn, async tx => { const r = D(wdn, 'appSettings/proformaInvoice'); const s = await tx.get(r); tx.set(r, { last: (s.data().last || 0) + 1 }, { merge: true }); }));

@@ -52,7 +52,21 @@ service cloud.firestore {
         && request.resource.data.get('permissions', []) == resource.data.get('permissions', [])
         // 🎙 הרשאת קשר קולי (06/11/2026) — המנהל קובע; עובד לא פותח לעצמו ערוץ
         && request.resource.data.get('voiceMode', '') == resource.data.get('voiceMode', '')
-        && request.resource.data.get('voiceTo', []) == resource.data.get('voiceTo', []));
+        && request.resource.data.get('voiceTo', []) == resource.data.get('voiceTo', [])
+        // 🔒 (19/12/2026) כרטיס של עובד אחר: רק מה שהאפליקציה כותבת בשם אחרים (workerOtherOk)
+        && (request.auth.uid == id || workerOtherOk()));
+    }
+    // 🔒 (19/12/2026) כתיבה לכרטיס של עובד אחר. עד היום כל מחובר שינה כל שדה לא נעול — כולל fcmToken
+    // (הטלפון שמקבל את ההתראות שלה) ושם/מחלקה. מה שהאפליקציה באמת כותבת בשם אחרים:
+    // נוכחות ותחנה (סגירת בוקר, איפוס חצות, מסירת מכונה, אחראית שמחתימה) והפסקות (תיקון ברירת מחדל).
+    // אחראי — הכל חוץ מ-fcmToken · canPricing — גם dept/skills (שינוי שם מחלקה ב-appSettings/depts).
+    // fcmToken נכתב רק על עצמך (initWorkerFCM(S.user.id)); השרת מוחק טוקן מת דרך Admin SDK.
+    function workerOtherOk() {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      let att = ['sessions', 'status', 'checkin', 'checkout', 'currentStation', 'stationLogId', 'breakStart', 'breakEnd', 'breakActive'];
+      return (isSup() && !k.hasAny(['fcmToken']))
+        || k.hasOnly(att)
+        || (canPricing() && k.hasOnly(att.concat(['dept', 'skills'])));
     }
 
     // 🎙 הודעות קוליות (מכשיר קשר, 06/11/2026). to = רשימת נמענים, aud = הקלטה (data URL).
