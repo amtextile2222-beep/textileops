@@ -113,10 +113,8 @@ async function _trLoadIntake(from,to,force){
   const sn=await getDocs(query(collection(db,'intake'),where('date','>=',from),where('date','<=',to)));
   _trIntake=sn.docs.map(d=>d.data()).filter(x=>x&&x.id);_trIntakeKey=key;
 }
-async function renderTransport(force){
-  const box=document.getElementById('tr-body');if(!box)return;
-  const from=document.getElementById('tr-from')?.value||'0000',to=document.getElementById('tr-to')?.value||'9999',cf=document.getElementById('tr-car')?.value||'';
-  try{await _trLoadIntake(from,to,force);}catch(e){box.innerHTML='<div style="color:var(--red-txt)">⚠ לא ניתן לטעון את יומן הקליטה: '+esc(e?.code||e?.message||e)+'</div>';return;}
+// 🧮 (19/12/2026) החישוב לפי מוביל — משותף לחלון ההובלות וללשונית רואה החשבון (acLoad). דורש _trLoadIntake(from,to) לפני
+function _trCompute(from,to,cf){
   const okCar=x=>{const l=trCarsOf(x);return !cf||(cf==='_none'?!l.length:l.includes(cf));};
   const allR=allDeliveryNotes().map(r=>({...r,day:trShipDay(r.p,r.s)}));
   const waiting=allR.filter(r=>!r.day&&String(r.s.date||'').slice(0,10)>=from&&String(r.s.date||'').slice(0,10)<=to).length; // תעודה בטווח שעוד לא יצאה
@@ -129,7 +127,6 @@ async function renderTransport(force){
   const carsIn=x=>{const l=trCarsOf(x);return !l.length?['']:cf&&cf!=='_none'?l.filter(c=>c===cf):l;};
   outs.forEach(r=>carsIn(r.s).forEach(c=>{const x=g(c);_trSum(x.out,r.q);x.nOut++;}));
   ins.forEach(r=>carsIn(r).forEach(c=>{const x=g(c);_trSum(x.in,r);x.nIn++;}));
-  const mg=_trMgr(),th='style="text-align:right;padding:6px 8px;font-size:12px;color:var(--txt3);font-weight:600;border-bottom:1px solid var(--brd)"',td='style="padding:6px 8px;border-bottom:1px solid var(--brd);font-size:13px"';
   const keys=Object.keys(by).sort((a,b)=>(a?0:1)-(b?0:1)||trCarName(a).localeCompare(trCarName(b),'he'));
   // 📍 הגעות ללקוח עם תוספת — ימים שונים שבהם המוביל מסר ללקוח או אסף ממנו
   const visits=c=>_trTrips.filter(x=>x.car===c&&+x.a>0).map(x=>{const d=new Set();
@@ -137,8 +134,18 @@ async function renderTransport(force){
     ins.forEach(r=>{if(String(r.cust)===String(x.cust)&&carsIn(r).includes(c))d.add(String(r.date||'').slice(0,10));});
     const days=[...d].sort(),skip=days.filter(k=>_trNoTrip.includes(_trNoKey(c,x.cust,k)));
     return{cust:x.cust,a:+x.a,n:days.length-skip.length,days,skip};}).filter(v=>v.days.length);
+  return {outs,ins,waiting,by,keys,visits,carsIn};
+}
+// לתשלום למוביל c: מחירון × כמויות (יצא+נכנס) + תוספות הגעה ללקוח
+function _trCarCost(c,x,vs){const all=_trSum(_trSum(_trZero(),x.out),x.in);return c?_trCost(c,all)+vs.reduce((s,v)=>s+v.n*v.a,0):0;}
+async function renderTransport(force){
+  const box=document.getElementById('tr-body');if(!box)return;
+  const from=document.getElementById('tr-from')?.value||'0000',to=document.getElementById('tr-to')?.value||'9999',cf=document.getElementById('tr-car')?.value||'';
+  try{await _trLoadIntake(from,to,force);}catch(e){box.innerHTML='<div style="color:var(--red-txt)">⚠ לא ניתן לטעון את יומן הקליטה: '+esc(e?.code||e?.message||e)+'</div>';return;}
+  const {outs,ins,waiting,by,keys,visits,carsIn}=_trCompute(from,to,cf);
+  const mg=_trMgr(),th='style="text-align:right;padding:6px 8px;font-size:12px;color:var(--txt3);font-weight:600;border-bottom:1px solid var(--brd)"',td='style="padding:6px 8px;border-bottom:1px solid var(--brd);font-size:13px"';
   let tot=0;const tripRows=[];
-  const sumRows=keys.map(c=>{const x=by[c],all=_trSum(_trSum(_trZero(),x.out),x.in),vs=c?visits(c):[],cost=c?_trCost(c,all)+vs.reduce((s,v)=>s+v.n*v.a,0):0;
+  const sumRows=keys.map(c=>{const x=by[c],all=_trSum(_trSum(_trZero(),x.out),x.in),vs=c?visits(c):[],cost=_trCarCost(c,x,vs);
     if(c&&mg)vs.forEach(v=>v.days.forEach(k=>tripRows.push({c,cust:v.cust,a:v.a,day:k,off:v.skip.includes(k)})));tot+=cost;
     const noPrice=mg&&c&&trK().some(([k])=>all[k]>0&&!(+(_trPrices[c]||{})[k]));
     return `<tr><td ${td}><b>${esc(trCarName(c))}</b></td>

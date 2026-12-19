@@ -191,6 +191,12 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
   await ok('מנהל: קריאת auditLog', getDocs(collection(mgr, 'auditLog')));
   await no('אחראי: קריאת auditLog', getDocs(collection(sup, 'auditLog')));
   await no('מנהל: כתיבה ל-auditLog', setDoc(D(mgr, 'auditLog/x'), { a: 1 }));
+  // 📒 קבצי רואה חשבון — מנהל בלבד
+  await ok('מנהל: כתיבה ל-acctFiles', setDoc(D(mgr, 'acctFiles/am1'), { files: [] }));
+  await ok('מנהל: קריאת acctFiles', getDoc(D(mgr, 'acctFiles/am1')));
+  await no('אחראי: קריאת acctFiles', getDoc(D(sup, 'acctFiles/am1')));
+  await no('אחראי: כתיבה ל-acctFiles', setDoc(D(sup, 'acctFiles/am2'), { files: [] }));
+  await ok('מנהל: מחיקת acctFiles', deleteDoc(D(mgr, 'acctFiles/am1')));
 
   // ═══ עובד עם הרשאת תעודות משלוח ═══
   await ok('עובד+תעודות: מונה חשבוניות', runTransaction(wdn, async tx => { const r = D(wdn, 'appSettings/proformaInvoice'); const s = await tx.get(r); tx.set(r, { last: (s.data().last || 0) + 1 }, { merge: true }); }));

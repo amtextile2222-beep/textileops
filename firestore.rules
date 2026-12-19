@@ -29,6 +29,10 @@ service cloud.firestore {
     match /adminSettings/{docId} {
       allow read, write: if isMgr();
     }
+    // 📒 (19/12/2026) קבצי הוצאות ידניות בלשונית רואה החשבון — מנהל בלבד (לא ב-adminSettings: המנהל מאזין לכל האוסף)
+    match /acctFiles/{id} {
+      allow read, write: if isMgr();
+    }
 
     // עובדים: קריאה לכל מחובר; יצירה/מחיקה למנהל; עדכון מותר לכולם (חתימות
     // נוכחות/משימות כותבות לעובדים אחרים) אבל בלי לשנות שדות אבטחה/תפקיד
@@ -340,7 +344,8 @@ service cloud.firestore {
         && collection != 'gateOverrides'
         && collection != 'intake'
         && collection != 'dnSign'
-        && collection != 'auditLog';
+        && collection != 'auditLog'
+        && collection != 'acctFiles';
     }
   }
 }
