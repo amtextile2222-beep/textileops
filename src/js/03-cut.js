@@ -572,6 +572,7 @@ function renderCutReport(){
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div style="font-size:16px;font-weight:800">✂️ דוח גזירה · ${esc(p.cust)}/${esc(p.prod)}${(parseInt(p.orderNo,10)||0)?' #'+String(p.orderNo).padStart(3,'0'):''}</div>
       <span style="display:flex;gap:6px"><button class="btn" style="font-size:12px;padding:4px 10px" onclick="openMrkMap('${escj(String(p.id))}')">🧵 מפת פריסה${p.mrkMap?' ✓':''}</button>
+      <button class="btn" style="font-size:12px;padding:4px 10px" onclick="openPatScan('${escj(String(p.id))}')">📐 סריקת גזרה</button>
       <button class="btn" style="font-size:12px;padding:4px 10px" onclick="crClose()">✕</button></span>
     </div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:10px">${esc(p.name||'')}${at}</div>
