@@ -1115,11 +1115,16 @@
   <div class="page" id="page-acct">
     <div class="card" style="margin-bottom:12px">
       <div class="sec">📒 חומר לרואה החשבון</div>
-      <div style="font-size:11px;color:var(--txt3);margin-bottom:8px">חשבוניות מס (הכנסות) + הוצאות וקבלות של החודש. הקובץ נפתח באקסל, עם תיקיית צילומים.</div>
+      <div style="font-size:11px;color:var(--txt3);margin-bottom:8px">חשבוניות מס (הכנסות) + הוצאות וקבלות לתקופה. ה-ZIP כולל דוח PDF, קבצי אקסל ותיקיית צילומים.</div>
       <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
-        <div class="field" style="margin:0;flex:1;min-width:140px"><label>חודש</label><input type="month" id="ac-month" style="font-size:14px" onchange="acLoad()"/></div>
+        <div class="field" style="margin:0;flex:1;min-width:130px"><label>מחודש</label><input type="month" id="ac-from" style="font-size:14px" onchange="acLoad()"/></div>
+        <div class="field" style="margin:0;flex:1;min-width:130px"><label>עד חודש</label><input type="month" id="ac-to" style="font-size:14px" onchange="acLoad()"/></div>
+        <button class="btn" style="font-size:13px" onclick="acBiMonth()" title="תקופת מע&quot;מ דו-חודשית (ינו'–פבר', מרץ–אפר'...)">📆 דו-חודשי</button>
         <button class="btn" style="font-size:13px" onclick="acLoad()">🔄 רענן</button>
-        <button class="btn primary" id="ac-zip" style="font-size:13px" onclick="acZip()">⬇ הורד ZIP לרואה החשבון</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn" id="ac-pdf" style="font-size:13px;flex:1" onclick="acPdf()">📄 PDF</button>
+        <button class="btn primary" id="ac-zip" style="font-size:13px;flex:2" onclick="acZip()">⬇ הורד ZIP לרואה החשבון</button>
       </div>
     </div>
     <div id="ac-body"></div>
