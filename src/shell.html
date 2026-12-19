@@ -171,6 +171,7 @@
       <button class="nb hidden" onclick="goPage('taskscan')" id="nb-taskscan">📷 <span data-i18n="nav_taskscan">סורק משימות</span></button>
       <button class="nb hidden" onclick="goPage('setup')" id="nb-setup">🔗 <span data-i18n="nav_setup">Firebase</span></button>
       <button class="nb hidden" onclick="goPage('costs')" id="nb-costs">💰 <span data-i18n="nav_costs">עלויות</span></button>
+      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span>רואה חשבון</span></button>
       <button class="nb hidden" onclick="goPage('expenses')" id="nb-expenses">💸 <span data-i18n="nav_expenses">הוצאות</span></button>
       <button class="nb hidden" onclick="goPage('cashbox')" id="nb-cashbox">🧾 <span data-i18n="nav_cashbox">קופה</span></button>
       <button class="nb hidden" onclick="goPage('products')" id="nb-products">👗 <span data-i18n="nav_products">מוצרים</span></button>
@@ -1108,6 +1109,20 @@
       <div style="font-size:11px;color:var(--txt3);margin-bottom:.5rem">לכל חודש: מה המקדם היה צופה (ממוצע עד 3 חודשים קודמים + מרווח ביטחון) מול מה שיצא בפועל. המקדם מתעדכן אוטומטית ככל שנוספים חודשים.</div>
       <div id="recon-list"></div>
     </div>
+  </div>
+
+  <!-- 📒 ACCOUNTANT PAGE (מנהל) -->
+  <div class="page" id="page-acct">
+    <div class="card" style="margin-bottom:12px">
+      <div class="sec">📒 חומר לרואה החשבון</div>
+      <div style="font-size:11px;color:var(--txt3);margin-bottom:8px">חשבוניות מס (הכנסות) + הוצאות וקבלות של החודש. הקובץ נפתח באקסל, עם תיקיית צילומים.</div>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+        <div class="field" style="margin:0;flex:1;min-width:140px"><label>חודש</label><input type="month" id="ac-month" style="font-size:14px" onchange="acLoad()"/></div>
+        <button class="btn" style="font-size:13px" onclick="acLoad()">🔄 רענן</button>
+        <button class="btn primary" id="ac-zip" style="font-size:13px" onclick="acZip()">⬇ הורד ZIP לרואה החשבון</button>
+      </div>
+    </div>
+    <div id="ac-body"></div>
   </div>
 
   <!-- EXPENSES PAGE -->

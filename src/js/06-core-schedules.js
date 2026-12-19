@@ -427,7 +427,7 @@ function applyPerms(w){
   document.getElementById('ai-chat-btn')?.classList.toggle('hidden',w.role!=='manager');
   if(w.role!=='manager')closeAIChat();
   if(w.role==='manager'){
-    [...ALL_SUPERVISOR_PAGE_IDS,'admin','setup','costs','products'].forEach(p=>document.getElementById('nb-'+p)?.classList.remove('hidden'));
+    [...ALL_SUPERVISOR_PAGE_IDS,'admin','setup','costs','products','acct'].forEach(p=>document.getElementById('nb-'+p)?.classList.remove('hidden'));
   } else {
     ['admin','setup'].forEach(p=>document.getElementById('nb-'+p)?.classList.add('hidden'));
     const availPages=w.role==='supervisor'?ALL_SUPERVISOR_PAGE_IDS:ALL_WORKER_PAGE_IDS; // helper ו-worker מקבלים אותן הרשאות

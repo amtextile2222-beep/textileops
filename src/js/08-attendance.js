@@ -30,6 +30,7 @@ function goPage(p){
   if(p==='attrep')initAttRep();
   if(p==='workplan')renderWorkPlanPage();
   if(p==='costs')initCostsPage();
+  if(p==='acct')renderAcct();
   if(p==='products')renderProducts();
   if(p==='dnotes')renderDNotes();
   if(p==='expenses')renderExpenses();
