@@ -496,7 +496,7 @@ async function _mdLoad(id){
     const r=await _mdCall({action:'listMgrDevices',targetId:id,deviceId:await getDeviceId()});
     const l=r.list||[];
     el.innerHTML=l.length?l.map(d=>`<div style="display:flex;gap:8px;align-items:center;border:1px solid var(--bdr,#ddd);border-radius:10px;padding:8px 10px;margin-bottom:6px${d.cur?';background:rgba(0,128,0,.07)':''}">
-      <div style="flex:1;min-width:0"><div style="font-weight:600">${d.label||'מכשיר (אושר לפני שנשמר שם)'}${d.cur?' <span style="color:green;font-size:11px">· המכשיר הזה</span>':''}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(d.label||'מכשיר (אושר לפני שנשמר שם)')}${d.cur?' <span style="color:green;font-size:11px">· המכשיר הזה</span>':''}</div>
       <div style="font-size:11px;color:var(--txt3);line-height:1.6">אושר: ${_mdFmt(d.at)} · ${d.via||''}<br>נראה לאחרונה: ${_mdFmt(d.last)} · IP ${d.lastIp||'?'}</div></div>
       <button class="btn warn" style="padding:4px 10px" title="בטל את המכשיר" onclick="removeMgrDevice('${id}','${d.k}',${d.cur?1:0})">🗑</button></div>`).join(''):'<div style="color:var(--txt3)">אין מכשירים מאושרים — הכניסה הבאה מכל מכשיר תבקש קוד.</div>';
   }catch(e){el.textContent='שגיאה בטעינה: '+e.message;}

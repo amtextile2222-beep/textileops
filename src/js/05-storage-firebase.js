@@ -137,6 +137,28 @@ function _metaSkip(name,snap){
 // ⚠️ ניתוק WiFi רגיל *אינו* שגיאה — Firestore מתחבר מחדש לבד. זה רק לדחיית שרת.
 // הרישום לפי שם גם מונע כפילות: listenWorkerMessages/listenMgrInbox נקראות בכל כניסה.
 const _liveReg={};
+// 🔒 (19/12/2026) הגנה מהזרקת קוד: באוספים האלה כל מחובר כותב (משימות, מוצרים, נוכחות, הודעות), והאפליקציה מציגה
+// עשרות שדות ב-innerHTML — לא כולם עוברים esc. אין בהם HTML אמיתי (תמונות = data URL), ולכן כל < > במחרוזת
+// מגיעה מהקלדה או מהזרקה ⇒ מוחלפים בתווים דומים (‹ ›) ברגע שהמסמך מגיע מהשרת, לפני שמישהו מציג אותו.
+// אוסף חדש שעובד כותב אליו ומוצג — להוסיף כאן. לא לאוספים ששומרים HTML (cutPrints, dnSign).
+const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
+function _neutr(v){
+  if(typeof v==='string')return /[<>]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›'):v;
+  if(Array.isArray(v))return v.map(_neutr);
+  if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){const o={};for(const k in v)o[k]=_neutr(v[k]);return o;}
+  return v; // Timestamp וכו' — כמו שהם
+}
+function _safeSnap(snap){
+  const fn=(t,k)=>{const v=t[k];return typeof v==='function'?v.bind(t):v;};
+  const wd=d=>new Proxy(d,{get:(t,k)=>k==='data'?(...a)=>_neutr(t.data(...a)):fn(t,k)});
+  return new Proxy(snap,{get:(t,k)=>{
+    if(k==='docs')return t.docs.map(wd);
+    if(k==='forEach')return (cb,th)=>t.docs.map(wd).forEach(cb,th);
+    if(k==='docChanges')return (...a)=>t.docChanges(...a).map(c=>({type:c.type,oldIndex:c.oldIndex,newIndex:c.newIndex,doc:wd(c.doc)}));
+    if(k==='data')return (...a)=>_neutr(t.data(...a));
+    return fn(t,k);
+  }});
+}
 function _live(name,refFn,cb,opts,when){
   const{onSnapshot}=window._fb;
   const st=_liveReg[name]||(_liveReg[name]={fails:0,unsub:null,dead:false,timer:null});
@@ -144,7 +166,7 @@ function _live(name,refFn,cb,opts,when){
   clearTimeout(st.timer);
   try{if(st.unsub)st.unsub();}catch(e){}
   st.unsub=null;
-  const next=snap=>{if(st.fails){st.fails=0;_liveBanner();}cb(snap);};
+  const next=snap=>{if(st.fails){st.fails=0;_liveBanner();}cb(_LIVE_NEUTR.has(name)?_safeSnap(snap):snap);};
   const onErr=err=>{
     st.unsub=null;
     console.warn('📡 מאזין '+name+' נפל:',err&&err.code,err&&err.message);

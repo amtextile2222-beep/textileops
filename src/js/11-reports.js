@@ -32,7 +32,7 @@ async function loadHistRange(fromD,toD){
     const toISO=toD?new Date(new Date(toD+'T23:59:59').getTime()+86400000).toISOString():'9999';
     const qy=query(collection(db,'histTasks'),where('endTime','>=',fromISO),where('endTime','<=',toISO),orderBy('endTime','desc'));
     const snap=await getDocs(qy);
-    const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+    const data=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
     _histRangeCache={key,ts:Date.now(),data};
     return data;
   }catch(e){console.error('loadHistRange:',e);return S.histTasks.slice();}
@@ -47,7 +47,7 @@ async function loadHistProd(prod){
   try{
     const{collection,query,where,getDocs}=window._fb;
     const snap=await getDocs(query(collection(db,'histTasks'),where('prod','==',prod)));
-    const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};})
+    const data=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};})
       .sort((a,b)=>new Date(b.endTime)-new Date(a.endTime));
     _histProdCache={key:prod,ts:Date.now(),data};
     return data;
@@ -68,7 +68,7 @@ async function _profitNdWide(fl){
     try{const{collection,query,where,getDocs}=window._fb;
       const a=new Date(new Date(from+'T00:00:00').getTime()-864e5).toISOString(),b=new Date(new Date(to+'T23:59:59').getTime()+864e5).toISOString();
       const snap=await getDocs(query(collection(db,'histTasks'),where('endTime','>=',a),where('endTime','<=',b)));
-      wide=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+      wide=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
       _histWideCache={key,ts:Date.now(),data:wide};
     }catch(e){console.warn('_profitNdWide:',e);return null;}
   }
@@ -96,7 +96,7 @@ async function loadAttRange(fromD,toD){
     if(toD)cs.push(where('date','<=',toD));
     cs.push(orderBy('date','desc'));
     const snap=await getDocs(query(collection(db,'attHistory'),...cs));
-    const data=snap.docs.map(d=>({...d.data()}));
+    const data=snap.docs.map(d=>_neutr(d.data()));
     _attRangeCache={key,ts:Date.now(),data};
     return data;
   }catch(e){console.error('loadAttRange:',e);return (S.attHistory||[]).slice();}

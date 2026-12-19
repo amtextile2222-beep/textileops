@@ -161,7 +161,9 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
   await ok('עובד: החתמה לא נוגעת ב-faceLive', updateDoc(D(wrk, 'workers/w1'), { status: 'in' }));
   // 🔒 (19/12/2026) כרטיס של עובד אחר — רק נוכחות/תחנה/הפסקות (workerOtherOk)
   await ok('עובד: fcmToken לעצמו', setDoc(D(wrk, 'workers/w1'), { fcmToken: 'mine' }, { merge: true }));
-  await ok('עובד: שפה ושם לעצמו', updateDoc(D(wrk, 'workers/w1'), { lang: 'ar' }));
+  await ok('עובד: שפה לעצמו', updateDoc(D(wrk, 'workers/w1'), { lang: 'ar' }));
+  await no('עובד: שינוי שם לעצמו', updateDoc(D(wrk, 'workers/w1'), { name: '<img src=x onerror=alert(1)>' }));
+  await no('עוזר: שינוי שם לעצמו', updateDoc(D(hlp, 'workers/h1'), { name: 'x' }));
   await no('עובד: fcmToken של עובדת אחרת', updateDoc(D(wrk, 'workers/h1'), { fcmToken: 'steal' }));
   await no('עובד: fcmToken של המנהל', updateDoc(D(wrk, 'workers/m1'), { fcmToken: 'steal' }));
   await no('עוזר: fcmToken של עובד', updateDoc(D(hlp, 'workers/w1'), { fcmToken: 'steal' }));

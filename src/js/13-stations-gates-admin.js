@@ -309,9 +309,9 @@ function printWorkerBarcodes(mode){
       const body=`<div class="grid">${items.map(w=>`<div class="bc-card">
         <div>${w.src?`<img src="${w.src}"/>`:''}</div>
         <div>
-          <div style="font-size:15px;font-weight:800;color:#000">${w.name}</div>
-          <div style="font-size:11px;color:#555">${w.dept}</div>
-          <div style="font-size:11px;color:#555">${w.role}</div>
+          <div style="font-size:15px;font-weight:800;color:#000">${esc(w.name)}</div>
+          <div style="font-size:11px;color:#555">${esc(w.dept)}</div>
+          <div style="font-size:11px;color:#555">${esc(w.role)}</div>
         </div>
       </div>`).join('')}</div>`;
       printViaIframe(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>מדבקות עובדים</title>
@@ -341,8 +341,8 @@ function printWorkerBarcodes(mode){
     <div class="grid">
       ${items.map(w=>`<div class="card">
         ${w.src?`<img src="${w.src}"/>`:''}
-        <div class="name">${w.name}</div>
-        <div class="sub">${w.dept} · ${w.role}</div>
+        <div class="name">${esc(w.name)}</div>
+        <div class="sub">${esc(w.dept)} · ${esc(w.role)}</div>
       </div>`).join('')}
     </div>
     </body></html>`);
@@ -918,9 +918,9 @@ function printStationBarcodes(mode){
       const body=`<div class="grid">${items.map(s=>`<div class="bc-card">
         <div>${s.src?`<img src="${s.src}"/>`:''}</div>
         <div>
-          <div style="font-size:15px;font-weight:800;color:#000">${s.name}</div>
-          <div style="font-size:11px;color:#555">${s.dept}</div>
-          ${s.ch?`<div style="font-size:11px;color:#555">📹 ערוץ ${s.ch}</div>`:''}
+          <div style="font-size:15px;font-weight:800;color:#000">${esc(s.name)}</div>
+          <div style="font-size:11px;color:#555">${esc(s.dept)}</div>
+          ${s.ch?`<div style="font-size:11px;color:#555">📹 ערוץ ${esc(s.ch)}</div>`:''}
         </div>
       </div>`).join('')}</div>`;
       printViaIframe(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>מדבקות תחנות</title>
@@ -949,8 +949,8 @@ function printStationBarcodes(mode){
     <div class="grid">
       ${items.map(s=>`<div class="card">
         ${s.src?`<img src="${s.src}"/>`:''}
-        <div class="name">🏭 ${s.name}</div>
-        <div class="sub">${s.dept}${s.ch?' · 📹 ערוץ '+s.ch:''}</div>
+        <div class="name">🏭 ${esc(s.name)}</div>
+        <div class="sub">${esc(s.dept)}${s.ch?' · 📹 ערוץ '+esc(s.ch):''}</div>
       </div>`).join('')}
     </div>
     </body></html>`);

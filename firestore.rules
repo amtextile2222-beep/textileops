@@ -54,7 +54,9 @@ service cloud.firestore {
         && request.resource.data.get('voiceMode', '') == resource.data.get('voiceMode', '')
         && request.resource.data.get('voiceTo', []) == resource.data.get('voiceTo', [])
         // 🔒 (19/12/2026) כרטיס של עובד אחר: רק מה שהאפליקציה כותבת בשם אחרים (workerOtherOk)
-        && (request.auth.uid == id || workerOtherOk()));
+        && (request.auth.uid == id || workerOtherOk())
+        // 🔒 (19/12/2026) שם העובד מוצג בכל מסך של המנהל — רק מנהל/אחראי משנים (גם עובד לא משנה לעצמו)
+        && (isSup() || request.resource.data.get('name', '') == resource.data.get('name', '')));
     }
     // 🔒 (19/12/2026) כתיבה לכרטיס של עובד אחר. עד היום כל מחובר שינה כל שדה לא נעול — כולל fcmToken
     // (הטלפון שמקבל את ההתראות שלה) ושם/מחלקה. מה שהאפליקציה באמת כותבת בשם אחרים:

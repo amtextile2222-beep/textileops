@@ -246,7 +246,7 @@ function renderTsBatchQueue(){
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--brd);border-radius:8px;padding:8px;font-size:12px">
     <div style="font-weight:600;margin-bottom:6px;color:var(--txt)">${T.scan_cart} (${_tsBatch.length} ${T.scan_barcodes}):</div>
     ${_tsBatch.map((b,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--brd)">
-      <span style="color:var(--txt)">${b.prod} · ${b.qty} יח'${_partLbl(b)} · ${COLORS[b.col]||b.col}${b.taskType?' · '+b.taskType:''}</span>
+      <span style="color:var(--txt)">${esc(b.prod)} · ${esc(b.qty)} יח'${_partLbl(b)} · ${esc(COLORS[b.col]||b.col)}${b.taskType?' · '+esc(b.taskType):''}</span>
       <button onclick="_tsBatch.splice(${i},1);renderTsBatchQueue()" style="background:none;border:none;cursor:pointer;color:var(--red-txt);font-size:14px;padding:0 4px">✕</button>
     </div>`).join('')}
   </div>`;
@@ -258,7 +258,7 @@ function renderMgrBatchQueue(){
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--brd);border-radius:8px;padding:8px;font-size:12px">
     <div style="font-weight:600;margin-bottom:6px;color:var(--txt)">${T.scan_cart} (${_mgrBatch.length} ${T.scan_barcodes}):</div>
     ${_mgrBatch.map((b,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--brd)">
-      <span style="color:var(--txt)">${b.prod} · ${b.qty} יח'${_partLbl(b)} · ${COLORS[b.col]||b.col}${b.taskType?' · '+b.taskType:''}</span>
+      <span style="color:var(--txt)">${esc(b.prod)} · ${esc(b.qty)} יח'${_partLbl(b)} · ${esc(COLORS[b.col]||b.col)}${b.taskType?' · '+esc(b.taskType):''}</span>
       <button onclick="_mgrBatch.splice(${i},1);renderMgrBatchQueue()" style="background:none;border:none;cursor:pointer;color:var(--red-txt);font-size:14px;padding:0 4px">✕</button>
     </div>`).join('')}
   </div>`;

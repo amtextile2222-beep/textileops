@@ -130,9 +130,9 @@ function renderProducts(){
     const imgHtml=_ic
       ?`<div style="margin-top:8px"><button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="loadProdImgs('${p.id}')">📷 ${_ic} ${_ic===1?'תמונה':'תמונות'}</button><div id="pimg-${p.id}"></div></div>`:'';
     const qtyRows=p.quantities&&p.quantities.length
-      ?`<div style="margin-top:8px;font-size:11px;color:var(--txt3)">${p.quantities.map(q=>`מידה ${esc(szLbl(q.size,p))} | ${COLORS[q.color]||q.color}: <b style="color:var(--txt)">${q.qty}</b>`).join(' &nbsp;·&nbsp; ')}</div>`:'';
+      ?`<div style="margin-top:8px;font-size:11px;color:var(--txt3)">${p.quantities.map(q=>`מידה ${esc(szLbl(q.size,p))} | ${esc(COLORS[q.color]||q.color)}: <b style="color:var(--txt)">${esc(q.qty)}</b>`).join(' &nbsp;·&nbsp; ')}</div>`:'';
     const docHtml=p.docs&&p.docs.length
-      ?`<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${p.docs.map((d,i)=>`<a href="${d.data}" download="${d.name}" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--bg2);color:var(--blue-txt);text-decoration:none">📄 ${esc(d.name)}</a>`).join('')}</div>`:'';
+      ?`<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${p.docs.map((d,i)=>`<a href="${/^data:[\w.+\/-]+;base64,[A-Za-z0-9+\/=]+$/.test(String(d.data||''))?d.data:'#'}" download="${esc(d.name)}" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--bg2);color:var(--blue-txt);text-decoration:none">📄 ${esc(d.name)}</a>`).join('')}</div>`:'';
     // שלב נוכחי — Array.isArray מגן מנתונים ישנים שנשמרו כאובייקט
     const log=Array.isArray(p.stageLog)?p.stageLog:[];
     const skipped=Array.isArray(p.stageSkipped)?p.stageSkipped:[];

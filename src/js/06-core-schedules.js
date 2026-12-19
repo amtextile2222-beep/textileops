@@ -73,11 +73,25 @@ function showToast(txt,color='var(--green-txt)',dur=3500){
 }
 // ─── CONFIRM MODAL (במקום confirm() שנחסם ב-iOS) ───────────
 let _cfmResolve=null;
+// 🔒 (19/12/2026) showConfirm מציג HTML: חלק מהקוראים שולחים <b>/<br> בכוונה, וחלק שרשרו שם עובד/שלב גולמי
+// (שדות שעובד יכול לכתוב) ⇒ הזרקת קוד אצל המנהל. מסננים: רק תגיות עיצוב, בלי מאפיינים חוץ מ-style
+const _SAFE_TAGS=new Set(['B','STRONG','I','EM','U','BR','SMALL','SPAN','DIV','P','UL','OL','LI','HR']);
+function _safeHtml(h){
+  const t=document.createElement('template');t.innerHTML=String(h??'');
+  const walk=n=>{for(const c of [...n.childNodes]){
+    if(c.nodeType===1){
+      if(!_SAFE_TAGS.has(c.tagName)){c.replaceWith(document.createTextNode(c.textContent||''));continue;}
+      for(const a of [...c.attributes])if(a.name!=='style')c.removeAttribute(a.name);
+      walk(c);
+    }else if(c.nodeType!==3)c.remove();
+  }};
+  walk(t.content);const d=document.createElement('div');d.appendChild(t.content);return d.innerHTML;
+}
 function showConfirm(title,msg,okText='אישור',cancelText='ביטול'){
   return new Promise(res=>{
     _cfmResolve=res;
     document.getElementById('cfm-title').textContent=title;
-    document.getElementById('cfm-msg').innerHTML=msg.replace(/\n/g,'<br>');
+    document.getElementById('cfm-msg').innerHTML=_safeHtml(String(msg??'').replace(/\n/g,'<br>'));
     document.getElementById('cfm-ok').textContent=okText;
     document.getElementById('cfm-cancel').textContent=cancelText;
     document.getElementById('cfm-wrap').classList.remove('hidden');

@@ -5336,6 +5336,28 @@ function _metaSkip(name,snap){
 // ⚠️ ניתוק WiFi רגיל *אינו* שגיאה — Firestore מתחבר מחדש לבד. זה רק לדחיית שרת.
 // הרישום לפי שם גם מונע כפילות: listenWorkerMessages/listenMgrInbox נקראות בכל כניסה.
 const _liveReg={};
+// 🔒 (19/12/2026) הגנה מהזרקת קוד: באוספים האלה כל מחובר כותב (משימות, מוצרים, נוכחות, הודעות), והאפליקציה מציגה
+// עשרות שדות ב-innerHTML — לא כולם עוברים esc. אין בהם HTML אמיתי (תמונות = data URL), ולכן כל < > במחרוזת
+// מגיעה מהקלדה או מהזרקה ⇒ מוחלפים בתווים דומים (‹ ›) ברגע שהמסמך מגיע מהשרת, לפני שמישהו מציג אותו.
+// אוסף חדש שעובד כותב אליו ומוצג — להוסיף כאן. לא לאוספים ששומרים HTML (cutPrints, dnSign).
+const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
+function _neutr(v){
+  if(typeof v==='string')return /[<>]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›'):v;
+  if(Array.isArray(v))return v.map(_neutr);
+  if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){const o={};for(const k in v)o[k]=_neutr(v[k]);return o;}
+  return v; // Timestamp וכו' — כמו שהם
+}
+function _safeSnap(snap){
+  const fn=(t,k)=>{const v=t[k];return typeof v==='function'?v.bind(t):v;};
+  const wd=d=>new Proxy(d,{get:(t,k)=>k==='data'?(...a)=>_neutr(t.data(...a)):fn(t,k)});
+  return new Proxy(snap,{get:(t,k)=>{
+    if(k==='docs')return t.docs.map(wd);
+    if(k==='forEach')return (cb,th)=>t.docs.map(wd).forEach(cb,th);
+    if(k==='docChanges')return (...a)=>t.docChanges(...a).map(c=>({type:c.type,oldIndex:c.oldIndex,newIndex:c.newIndex,doc:wd(c.doc)}));
+    if(k==='data')return (...a)=>_neutr(t.data(...a));
+    return fn(t,k);
+  }});
+}
 function _live(name,refFn,cb,opts,when){
   const{onSnapshot}=window._fb;
   const st=_liveReg[name]||(_liveReg[name]={fails:0,unsub:null,dead:false,timer:null});
@@ -5343,7 +5365,7 @@ function _live(name,refFn,cb,opts,when){
   clearTimeout(st.timer);
   try{if(st.unsub)st.unsub();}catch(e){}
   st.unsub=null;
-  const next=snap=>{if(st.fails){st.fails=0;_liveBanner();}cb(snap);};
+  const next=snap=>{if(st.fails){st.fails=0;_liveBanner();}cb(_LIVE_NEUTR.has(name)?_safeSnap(snap):snap);};
   const onErr=err=>{
     st.unsub=null;
     console.warn('📡 מאזין '+name+' נפל:',err&&err.code,err&&err.message);
@@ -6032,11 +6054,25 @@ function showToast(txt,color='var(--green-txt)',dur=3500){
 }
 // ─── CONFIRM MODAL (במקום confirm() שנחסם ב-iOS) ───────────
 let _cfmResolve=null;
+// 🔒 (19/12/2026) showConfirm מציג HTML: חלק מהקוראים שולחים <b>/<br> בכוונה, וחלק שרשרו שם עובד/שלב גולמי
+// (שדות שעובד יכול לכתוב) ⇒ הזרקת קוד אצל המנהל. מסננים: רק תגיות עיצוב, בלי מאפיינים חוץ מ-style
+const _SAFE_TAGS=new Set(['B','STRONG','I','EM','U','BR','SMALL','SPAN','DIV','P','UL','OL','LI','HR']);
+function _safeHtml(h){
+  const t=document.createElement('template');t.innerHTML=String(h??'');
+  const walk=n=>{for(const c of [...n.childNodes]){
+    if(c.nodeType===1){
+      if(!_SAFE_TAGS.has(c.tagName)){c.replaceWith(document.createTextNode(c.textContent||''));continue;}
+      for(const a of [...c.attributes])if(a.name!=='style')c.removeAttribute(a.name);
+      walk(c);
+    }else if(c.nodeType!==3)c.remove();
+  }};
+  walk(t.content);const d=document.createElement('div');d.appendChild(t.content);return d.innerHTML;
+}
 function showConfirm(title,msg,okText='אישור',cancelText='ביטול'){
   return new Promise(res=>{
     _cfmResolve=res;
     document.getElementById('cfm-title').textContent=title;
-    document.getElementById('cfm-msg').innerHTML=msg.replace(/\n/g,'<br>');
+    document.getElementById('cfm-msg').innerHTML=_safeHtml(String(msg??'').replace(/\n/g,'<br>'));
     document.getElementById('cfm-ok').textContent=okText;
     document.getElementById('cfm-cancel').textContent=cancelText;
     document.getElementById('cfm-wrap').classList.remove('hidden');
@@ -7799,7 +7835,7 @@ function renderTsBatchQueue(){
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--brd);border-radius:8px;padding:8px;font-size:12px">
     <div style="font-weight:600;margin-bottom:6px;color:var(--txt)">${T.scan_cart} (${_tsBatch.length} ${T.scan_barcodes}):</div>
     ${_tsBatch.map((b,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--brd)">
-      <span style="color:var(--txt)">${b.prod} · ${b.qty} יח'${_partLbl(b)} · ${COLORS[b.col]||b.col}${b.taskType?' · '+b.taskType:''}</span>
+      <span style="color:var(--txt)">${esc(b.prod)} · ${esc(b.qty)} יח'${_partLbl(b)} · ${esc(COLORS[b.col]||b.col)}${b.taskType?' · '+esc(b.taskType):''}</span>
       <button onclick="_tsBatch.splice(${i},1);renderTsBatchQueue()" style="background:none;border:none;cursor:pointer;color:var(--red-txt);font-size:14px;padding:0 4px">✕</button>
     </div>`).join('')}
   </div>`;
@@ -7811,7 +7847,7 @@ function renderMgrBatchQueue(){
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--brd);border-radius:8px;padding:8px;font-size:12px">
     <div style="font-weight:600;margin-bottom:6px;color:var(--txt)">${T.scan_cart} (${_mgrBatch.length} ${T.scan_barcodes}):</div>
     ${_mgrBatch.map((b,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--brd)">
-      <span style="color:var(--txt)">${b.prod} · ${b.qty} יח'${_partLbl(b)} · ${COLORS[b.col]||b.col}${b.taskType?' · '+b.taskType:''}</span>
+      <span style="color:var(--txt)">${esc(b.prod)} · ${esc(b.qty)} יח'${_partLbl(b)} · ${esc(COLORS[b.col]||b.col)}${b.taskType?' · '+esc(b.taskType):''}</span>
       <button onclick="_mgrBatch.splice(${i},1);renderMgrBatchQueue()" style="background:none;border:none;cursor:pointer;color:var(--red-txt);font-size:14px;padding:0 4px">✕</button>
     </div>`).join('')}
   </div>`;
@@ -9186,7 +9222,7 @@ function _kOldLoad(prods){
     (async()=>{
       try{const{collection,query,where,getDocs}=window._fb;
         const snap=await getDocs(query(collection(db,'histTasks'),where('prod','==',pr)));
-        const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+        const data=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
         _kOld[pr]={ts:Date.now(),data};
         if(_kioskOpen)renderKiosk();
       }catch(e){console.warn('kiosk hist:',pr,e);_kOld[pr]={ts:Date.now(),data:c?.data||[]};}
@@ -9455,7 +9491,7 @@ async function loadHistRange(fromD,toD){
     const toISO=toD?new Date(new Date(toD+'T23:59:59').getTime()+86400000).toISOString():'9999';
     const qy=query(collection(db,'histTasks'),where('endTime','>=',fromISO),where('endTime','<=',toISO),orderBy('endTime','desc'));
     const snap=await getDocs(qy);
-    const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+    const data=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
     _histRangeCache={key,ts:Date.now(),data};
     return data;
   }catch(e){console.error('loadHistRange:',e);return S.histTasks.slice();}
@@ -9470,7 +9506,7 @@ async function loadHistProd(prod){
   try{
     const{collection,query,where,getDocs}=window._fb;
     const snap=await getDocs(query(collection(db,'histTasks'),where('prod','==',prod)));
-    const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};})
+    const data=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};})
       .sort((a,b)=>new Date(b.endTime)-new Date(a.endTime));
     _histProdCache={key:prod,ts:Date.now(),data};
     return data;
@@ -9491,7 +9527,7 @@ async function _profitNdWide(fl){
     try{const{collection,query,where,getDocs}=window._fb;
       const a=new Date(new Date(from+'T00:00:00').getTime()-864e5).toISOString(),b=new Date(new Date(to+'T23:59:59').getTime()+864e5).toISOString();
       const snap=await getDocs(query(collection(db,'histTasks'),where('endTime','>=',a),where('endTime','<=',b)));
-      wide=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+      wide=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
       _histWideCache={key,ts:Date.now(),data:wide};
     }catch(e){console.warn('_profitNdWide:',e);return null;}
   }
@@ -9519,7 +9555,7 @@ async function loadAttRange(fromD,toD){
     if(toD)cs.push(where('date','<=',toD));
     cs.push(orderBy('date','desc'));
     const snap=await getDocs(query(collection(db,'attHistory'),...cs));
-    const data=snap.docs.map(d=>({...d.data()}));
+    const data=snap.docs.map(d=>_neutr(d.data()));
     _attRangeCache={key,ts:Date.now(),data};
     return data;
   }catch(e){console.error('loadAttRange:',e);return (S.attHistory||[]).slice();}
@@ -11916,9 +11952,9 @@ function printWorkerBarcodes(mode){
       const body=`<div class="grid">${items.map(w=>`<div class="bc-card">
         <div>${w.src?`<img src="${w.src}"/>`:''}</div>
         <div>
-          <div style="font-size:15px;font-weight:800;color:#000">${w.name}</div>
-          <div style="font-size:11px;color:#555">${w.dept}</div>
-          <div style="font-size:11px;color:#555">${w.role}</div>
+          <div style="font-size:15px;font-weight:800;color:#000">${esc(w.name)}</div>
+          <div style="font-size:11px;color:#555">${esc(w.dept)}</div>
+          <div style="font-size:11px;color:#555">${esc(w.role)}</div>
         </div>
       </div>`).join('')}</div>`;
       printViaIframe(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>מדבקות עובדים</title>
@@ -11948,8 +11984,8 @@ function printWorkerBarcodes(mode){
     <div class="grid">
       ${items.map(w=>`<div class="card">
         ${w.src?`<img src="${w.src}"/>`:''}
-        <div class="name">${w.name}</div>
-        <div class="sub">${w.dept} · ${w.role}</div>
+        <div class="name">${esc(w.name)}</div>
+        <div class="sub">${esc(w.dept)} · ${esc(w.role)}</div>
       </div>`).join('')}
     </div>
     </body></html>`);
@@ -12525,9 +12561,9 @@ function printStationBarcodes(mode){
       const body=`<div class="grid">${items.map(s=>`<div class="bc-card">
         <div>${s.src?`<img src="${s.src}"/>`:''}</div>
         <div>
-          <div style="font-size:15px;font-weight:800;color:#000">${s.name}</div>
-          <div style="font-size:11px;color:#555">${s.dept}</div>
-          ${s.ch?`<div style="font-size:11px;color:#555">📹 ערוץ ${s.ch}</div>`:''}
+          <div style="font-size:15px;font-weight:800;color:#000">${esc(s.name)}</div>
+          <div style="font-size:11px;color:#555">${esc(s.dept)}</div>
+          ${s.ch?`<div style="font-size:11px;color:#555">📹 ערוץ ${esc(s.ch)}</div>`:''}
         </div>
       </div>`).join('')}</div>`;
       printViaIframe(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>מדבקות תחנות</title>
@@ -12556,8 +12592,8 @@ function printStationBarcodes(mode){
     <div class="grid">
       ${items.map(s=>`<div class="card">
         ${s.src?`<img src="${s.src}"/>`:''}
-        <div class="name">🏭 ${s.name}</div>
-        <div class="sub">${s.dept}${s.ch?' · 📹 ערוץ '+s.ch:''}</div>
+        <div class="name">🏭 ${esc(s.name)}</div>
+        <div class="sub">${esc(s.dept)}${s.ch?' · 📹 ערוץ '+esc(s.ch):''}</div>
       </div>`).join('')}
     </div>
     </body></html>`);
@@ -14025,7 +14061,7 @@ async function _mdLoad(id){
     const r=await _mdCall({action:'listMgrDevices',targetId:id,deviceId:await getDeviceId()});
     const l=r.list||[];
     el.innerHTML=l.length?l.map(d=>`<div style="display:flex;gap:8px;align-items:center;border:1px solid var(--bdr,#ddd);border-radius:10px;padding:8px 10px;margin-bottom:6px${d.cur?';background:rgba(0,128,0,.07)':''}">
-      <div style="flex:1;min-width:0"><div style="font-weight:600">${d.label||'מכשיר (אושר לפני שנשמר שם)'}${d.cur?' <span style="color:green;font-size:11px">· המכשיר הזה</span>':''}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(d.label||'מכשיר (אושר לפני שנשמר שם)')}${d.cur?' <span style="color:green;font-size:11px">· המכשיר הזה</span>':''}</div>
       <div style="font-size:11px;color:var(--txt3);line-height:1.6">אושר: ${_mdFmt(d.at)} · ${d.via||''}<br>נראה לאחרונה: ${_mdFmt(d.last)} · IP ${d.lastIp||'?'}</div></div>
       <button class="btn warn" style="padding:4px 10px" title="בטל את המכשיר" onclick="removeMgrDevice('${id}','${d.k}',${d.cur?1:0})">🗑</button></div>`).join(''):'<div style="color:var(--txt3)">אין מכשירים מאושרים — הכניסה הבאה מכל מכשיר תבקש קוד.</div>';
   }catch(e){el.textContent='שגיאה בטעינה: '+e.message;}
@@ -21597,9 +21633,9 @@ function renderProducts(){
     const imgHtml=_ic
       ?`<div style="margin-top:8px"><button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="loadProdImgs('${p.id}')">📷 ${_ic} ${_ic===1?'תמונה':'תמונות'}</button><div id="pimg-${p.id}"></div></div>`:'';
     const qtyRows=p.quantities&&p.quantities.length
-      ?`<div style="margin-top:8px;font-size:11px;color:var(--txt3)">${p.quantities.map(q=>`מידה ${esc(szLbl(q.size,p))} | ${COLORS[q.color]||q.color}: <b style="color:var(--txt)">${q.qty}</b>`).join(' &nbsp;·&nbsp; ')}</div>`:'';
+      ?`<div style="margin-top:8px;font-size:11px;color:var(--txt3)">${p.quantities.map(q=>`מידה ${esc(szLbl(q.size,p))} | ${esc(COLORS[q.color]||q.color)}: <b style="color:var(--txt)">${esc(q.qty)}</b>`).join(' &nbsp;·&nbsp; ')}</div>`:'';
     const docHtml=p.docs&&p.docs.length
-      ?`<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${p.docs.map((d,i)=>`<a href="${d.data}" download="${d.name}" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--bg2);color:var(--blue-txt);text-decoration:none">📄 ${esc(d.name)}</a>`).join('')}</div>`:'';
+      ?`<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${p.docs.map((d,i)=>`<a href="${/^data:[\w.+\/-]+;base64,[A-Za-z0-9+\/=]+$/.test(String(d.data||''))?d.data:'#'}" download="${esc(d.name)}" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--bg2);color:var(--blue-txt);text-decoration:none">📄 ${esc(d.name)}</a>`).join('')}</div>`:'';
     // שלב נוכחי — Array.isArray מגן מנתונים ישנים שנשמרו כאובייקט
     const log=Array.isArray(p.stageLog)?p.stageLog:[];
     const skipped=Array.isArray(p.stageSkipped)?p.stageSkipped:[];

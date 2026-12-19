@@ -39,6 +39,18 @@ function passOk(stored, p) {
 function ilTime() { return new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' }); }
 function ilTimeOfIso(iso) { try { const d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' }); } catch (e) { return ''; } }
 function callerRole(context) { return (context.auth && context.auth.token && context.auth.token.role) || ''; }
+// 📱 (19/12/2026) מי שלח באמת — tgSend/sendPush/sendPushToWorker מקבלים טקסט חופשי מכל מחובר; בלי זה עובד יכול
+// לשלוח הודעה שנראית כמו התראת מערכת ("קוד אימות", קישור). מנהל — בלי תוספת. השם מהמסמך שלו (מטמון 10 דק').
+const _callerNm = new Map();
+async function callerTag(context) {
+  if (callerRole(context) === 'manager') return '';
+  const uid = String(context.auth.uid || ''), hit = _callerNm.get(uid);
+  if (hit && Date.now() - hit.at < 600000) return hit.nm;
+  let nm = uid;
+  try { const s = await db.collection('workers').doc(uid.replace(/\//g, '_')).get(); if (s.exists) nm = s.data().name || uid; } catch (e) {}
+  _callerNm.set(uid, { nm, at: Date.now() });
+  return nm;
+}
 
 // כתובת ה-IP האמיתית של הלקוח — האיבר הלפני-אחרון ב-x-forwarded-for
 // (הראשונים ניתנים לזיוף ע"י הלקוח; האחרון הוא ה-LB של גוגל)
@@ -897,8 +909,10 @@ exports.calcTaskExpected = functions.https.onCall(async (data, context) => {
 // שליחת Push Notification
 exports.sendPush = functions.https.onCall(async (data, context) => {
   if (!callerRole(context)) throw new functions.https.HttpsError('unauthenticated', 'יש להתחבר תחילה');
-  const { title, body, alertType } = data || {};
+  const { title, alertType } = data || {};
+  let body = data && data.body;
   if (!title && !body) return { sent: false, reason: 'empty' };
+  { const who = await callerTag(context); if (who) body = String(body || '') + '\n📱 ' + who; } // 📱 השולח האמיתי
   try {
     const settingsSnap = await db.collection('appSettings').doc('pushSettings').get();
     if (!settingsSnap.exists) return { sent: false, reason: 'no settings' };
@@ -949,7 +963,9 @@ exports.sendPush = functions.https.onCall(async (data, context) => {
 // שליחת Push לעובד ספציפי
 exports.sendPushToWorker = functions.https.onCall(async (data, context) => {
   if (!callerRole(context)) throw new functions.https.HttpsError('unauthenticated', 'יש להתחבר תחילה');
-  const { workerId, title, body } = data || {};
+  const { workerId, title } = data || {};
+  let body = data && data.body;
+  { const who = await callerTag(context); if (who) body = String(body || '') + '\n📱 ' + who; } // 📱 השולח האמיתי
   if (!workerId || typeof workerId !== 'string' || workerId.includes('/')) return { sent: false, reason: 'worker not found' };
   try {
     const workerSnap = await db.collection('workers').doc(workerId).get();
@@ -977,11 +993,12 @@ exports.tgSend = functions.https.onCall(async (data, context) => {
   const { token, chatId } = tgCfg();
   if (!token || !chatId) throw new functions.https.HttpsError('failed-precondition', 'הגדרות טלגרם חסרות בשרת');
   const kind = data && data.kind;
+  const who = await callerTag(context); // 📱 השולח האמיתי — שורה אחרונה בכל הודעה (לא מנהל)
   try {
     if (kind === 'message') {
       const text = String(data.text || '').slice(0, 4000);
       if (!text) throw new functions.https.HttpsError('invalid-argument', 'טקסט ריק');
-      return { ok: await sendTelegram(token, chatId, text) };
+      return { ok: await sendTelegram(token, chatId, text + (who ? '\n📱 ' + escTg(who) : '')) };
     }
     if (kind === 'photo' || kind === 'document') {
       const b64 = String(data.dataB64 || '');
@@ -989,7 +1006,8 @@ exports.tgSend = functions.https.onCall(async (data, context) => {
       const buf = Buffer.from(b64, 'base64');
       const fd = new FormData();
       fd.append('chat_id', chatId);
-      if (data.caption) fd.append('caption', String(data.caption).slice(0, 1000));
+      const cap = String(data.caption || '').slice(0, 1000) + (who ? (data.caption ? '\n' : '') + '📱 ' + who : '');
+      if (cap) fd.append('caption', cap);
       if (kind === 'photo') {
         fd.append('photo', new Blob([buf], { type: 'image/jpeg' }), 'image.jpg');
       } else {

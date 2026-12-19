@@ -693,7 +693,7 @@ function _kOldLoad(prods){
     (async()=>{
       try{const{collection,query,where,getDocs}=window._fb;
         const snap=await getDocs(query(collection(db,'histTasks'),where('prod','==',pr)));
-        const data=snap.docs.map(d=>{const dd=d.data();return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
+        const data=snap.docs.map(d=>{const dd=_neutr(d.data());return{...dd,id:d.id,startTime:dd.startTime?.toDate?dd.startTime.toDate():new Date(dd.startTime),endTime:dd.endTime?.toDate?dd.endTime.toDate():new Date(dd.endTime)};});
         _kOld[pr]={ts:Date.now(),data};
         if(_kioskOpen)renderKiosk();
       }catch(e){console.warn('kiosk hist:',pr,e);_kOld[pr]={ts:Date.now(),data:c?.data||[]};}
