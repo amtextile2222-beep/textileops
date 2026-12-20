@@ -1,0 +1,250 @@
+// 🧩 בניית שולחן (20/12/2026, בקשת המשתמש): מהחלקים הסרוקים (_ps.pcs, מ"מ) ⇒ שולחן על רוחב הבד.
+// אוטומטי: שמאל-למעלה על רשת (R מ"מ לתא), מהגדול לקטן, 0°/180° (ומראה אם מותר) — הקצה הימני הקטן ביותר. ידני: גרירה, 180°, מראה, הטיה ±3°, הצמדה בשחרור, התנגשות באדום, "דחוף שמאלה".
+// x = אורך השולחן, y = רוחב הבד (0 = שפה עליונה), כיוון החוט = לאורך x. מרווח = הרחבת החלקים שכבר הונחו (_mkDil). פלט: HPGL לפלוטר (40 יח' למ"מ, X=אורך — כמו הקובץ של אופטקס), PDF 1:1, DXF.
+// שמירה ב-localStorage (txops_mk_<pid>) — כמו טיוטת הסריקה, מיקומים במ"מ.
+let _mk=null;
+const _mkKey=pid=>'txops_mk_'+pid;
+const MK_COL=['#8ecae6','#ffb703','#90be6d','#f4a3c4','#c3aed6','#f9c74f','#76c7b7','#f8961e'];
+function openMarker(){
+  if(!_ps?.pcs.length)return;
+  let d=null;try{d=JSON.parse(localStorage.getItem(_mkKey(_ps.pid))||'null');}catch(e){}
+  _mk={W:d?.W||1500,gap:d?.gap??3,sets:d?.sets||1,rot:d?.rot??true,mir:!!d?.mir,items:d?.items||[],sel:null,z:0,cache:{}};
+  _mkSetR();_mkSync();
+  document.getElementById('mk-wrap')?.remove();
+  const w=document.createElement('div');w.id='mk-wrap';
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:10002;padding:8px;overflow-y:auto';
+  document.body.appendChild(w);renderMarker();
+  if(!_mk.items.some(i=>i.on))mkAuto(true);
+}
+function mkClose(){_mkSave();document.getElementById('mk-wrap')?.remove();_mk=null;}
+function _mkSetR(){const m=_mk;m.R=Math.max(1.5,m.W/800);m.NR=Math.floor(m.W/m.R);m.cache={};}
+// חלקים ⇒ צורת בסיס (כיוון החוט לאורך x) + עותקים לפי כמות × סטים (עותק קיים נשמר)
+function _mkSync(){
+  const m=_mk;m.base={};m.cache={};
+  _ps.pcs.forEach((q,i)=>{const a=q.gr?Math.atan2(q.gr[1][1]-q.gr[0][1],q.gr[1][0]-q.gr[0][0]):0,c=Math.cos(a),s=Math.sin(a),T=v=>[v[0]*c+v[1]*s,-v[0]*s+v[1]*c];
+    const P=_psWithNt(q).map(T),[a0,,b0]=_psBB(P),N=v=>[v[0]-a0,v[1]-b0],pts=P.map(N);
+    const ar=Math.abs(pts.reduce((t,v,k)=>{const u=pts[(k+1)%pts.length];return t+v[0]*u[1]-u[0]*v[1];},0))/2;
+    m.base[q.id]={n:q.n,i,pts,nt:(q.nt||[]).map(v=>N(T(v))),ar};});
+  const old={};m.items.forEach(it=>{old[it.p+'#'+it.k]=it;});const R=m.R;
+  m.items=[];_ps.pcs.forEach(q=>{for(let k=0;k<(q.q||1)*m.sets;k++){const o=old[q.id+'#'+k];
+    m.items.push(o?Object.assign(o,{ix:o.ix??Math.round((o.x||0)/R),iy:o.iy??Math.round((o.y||0)/R)}):{p:q.id,k,on:0,ix:0,iy:0,r:0,f:0,t:0});}});
+  if(m.sel&&!m.items.includes(m.sel))m.sel=null;
+}
+function _mkSave(){const m=_mk;if(!m)return;
+  try{localStorage.setItem(_mkKey(_ps.pid),JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,rot:m.rot,mir:m.mir,
+    items:m.items.map(it=>({p:it.p,k:it.k,on:it.on?1:0,x:Math.round(it.ix*m.R*10)/10,y:Math.round(it.iy*m.R*10)/10,r:it.r,f:it.f,t:it.t}))}));}catch(e){}}
+// צורה של עותק לפי סיבוב/מראה/הטיה — מנורמלת ל-0, עם רשת (ra) ורשת מורחבת במרווח (di, שורה 0 = ra שורה -g)
+function _mkShape(it){
+  const m=_mk,key=it.p+'|'+it.r+'|'+it.f+'|'+it.t;if(m.cache[key])return m.cache[key];
+  const b=m.base[it.p];if(!b)return null;const[,w0,,h0]=_psBB(b.pts),ca=Math.cos((it.t||0)*Math.PI/180),sa=Math.sin((it.t||0)*Math.PI/180);
+  const tr=v=>{let x=v[0],y=v[1];if(it.f)y=h0-y;if(it.r){x=w0-x;y=h0-y;}if(it.t){const dx=x-w0/2,dy=y-h0/2;x=w0/2+dx*ca-dy*sa;y=h0/2+dx*sa+dy*ca;}return[x,y];};
+  let P=b.pts.map(tr);const[a0,a1,b0,b1]=_psBB(P),N=v=>[v[0]-a0,v[1]-b0];P=P.map(N);
+  const ra=_mkRas(P,m.R),g=Math.ceil(m.gap/m.R-1e-9);
+  return m.cache[key]={pts:P,nt:b.nt.map(tr).map(N),gr:[N(tr([w0*.2,h0/2])),N(tr([w0*.8,h0/2]))],w:a1-a0,h:b1-b0,ra,g,di:_mkDil(ra,g),cw:ra.cw,ch:ra.rows.length};
+}
+function _mkMerge(iv){iv.sort((a,b)=>a[0]-b[0]);const o=[];iv.forEach(v=>{const l=o[o.length-1];if(l&&v[0]<=l[1]+1)l[1]=Math.max(l[1],v[1]);else o.push(v.slice());});return o;}
+// רשת שמרנית: 3 קווי סריקה לכל שורה + קודקודים בשורה (קוצים דקים)
+function _mkRas(P,R){
+  const h=_psBB(P)[3],nr=Math.max(1,Math.ceil(h/R-1e-9)),rows=[];let cw=1;
+  for(let j=0;j<nr;j++){const iv=[];
+    [0.02,0.5,0.98].forEach(f=>{const y=Math.min(h-1e-6,(j+f)*R),xs=[];
+      for(let i=0,k=P.length-1;i<P.length;k=i++){const[x1,y1]=P[k],[x2,y2]=P[i];if((y1>y)!==(y2>y))xs.push(x1+(y-y1)*(x2-x1)/(y2-y1));}
+      xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2){const c0=Math.floor(xs[i]/R);iv.push([c0,Math.max(c0,Math.ceil(xs[i+1]/R)-1)]);}});
+    P.forEach(([x,y])=>{if(y>=j*R&&y<(j+1)*R){const c=Math.floor(x/R);iv.push([c,c]);}});
+    const mr=_mkMerge(iv);mr.forEach(v=>{if(v[1]+1>cw)cw=v[1]+1;});rows.push(mr);}
+  return{rows,cw};
+}
+function _mkDil(ra,g){if(!g)return ra.rows;const n=ra.rows.length,o=[];
+  for(let j=-g;j<n+g;j++){const iv=[];for(let k=Math.max(0,j-g);k<=Math.min(n-1,j+g);k++)ra.rows[k].forEach(v=>iv.push([v[0]-g,v[1]+g]));o.push(_mkMerge(iv));}return o;}
+const _mkLen=()=>_mk.items.reduce((L,it)=>{if(!it.on)return L;const s=_mkShape(it);return s?Math.max(L,it.ix*_mk.R+s.w):L;},0);
+// רשת תפוסה: occ + ne (התא הפנוי הבא) + no (התא התפוס הבא) לכל שורה
+function _mkGrid(list,C){
+  const m=_mk,NR=m.NR;
+  if(!C){let ext=0,ar=0,mw=0;list.forEach(it=>{const s=_mkShape(it);ext=Math.max(ext,it.ix+s.cw+s.g+1);});
+    m.items.forEach(it=>{if(it.on)return;const s=_mkShape(it);ar+=m.base[it.p].ar;mw=Math.max(mw,s.cw,s.ch);});
+    C=ext+Math.ceil((2.2*ar/m.W)/m.R)+mw*2+40;}
+  C=Math.min(65000,Math.max(64,C));
+  const G={C,NR,occ:new Uint8Array(NR*C),ne:new Uint16Array(NR*C),no:new Uint16Array(NR*C)};
+  list.forEach(it=>_mkMark(G,it,true));for(let y=0;y<NR;y++)_mkRow(G,y);return G;
+}
+function _mkRow(G,y){const{C,occ,ne,no}=G,o=y*C;let e=C,q=C;for(let c=C-1;c>=0;c--){if(occ[o+c])q=c;else e=c;ne[o+c]=e;no[o+c]=q;}}
+function _mkMark(G,it,noRow){const s=_mkShape(it),y0=it.iy-s.g;
+  s.di.forEach((r,j)=>{const y=y0+j;if(y<0||y>=G.NR)return;const o=y*G.C;
+    r.forEach(([c0,c1])=>{for(let c=Math.max(0,it.ix+c0);c<=Math.min(G.C-1,it.ix+c1);c++)G.occ[o+c]=1;});if(!noRow)_mkRow(G,y);});}
+function _mkFits(G,s,x,y){if(x<0||y<0||y+s.ch>G.NR||x+s.cw>G.C)return false;
+  for(let j=0;j<s.ch;j++){const o=(y+j)*G.C;for(const[c0,c1]of s.ra.rows[j]){if(G.no[o+x+c0]<=x+c1)return false;}}return true;}
+// המיקום השמאלי ביותר (ואז העליון) לצורה; קפיצות לפי רצפי תאים תפוסים
+function _mkFind(G,s,xMax){
+  const{C,NR,ne,no}=G,rows=s.ra.rows,ch=rows.length;let best=null;if(ch>NR)return null;
+  for(let y=0;y+ch<=NR;y++){let x=0;
+    for(let it=0;it<200000;it++){if(x+s.cw>C||x>xMax||(best&&x>=best[0]))break;let jump=-1;
+      for(let j=0;j<ch&&jump<0;j++){const o=(y+j)*C;
+        for(const[c0,c1]of rows[j]){const a=x+c0,b=Math.min(C-1,x+c1);if(a>=C){jump=C;break;}
+          if(ne[o+a]!==a){jump=ne[o+a]-c0;break;}const q=no[o+a];if(q<=b){jump=ne[o+q]-c0;break;}}}
+      if(jump<0){best=[x,y];break;}x=Math.max(x+1,jump);}}
+  return best;
+}
+function _mkPlace(G,it){const m=_mk;let best=null;
+  for(let tries=0;tries<3&&!best;tries++){
+    for(const r of(m.rot?[0,1]:[it.r||0]))for(const f of(m.mir?[0,1]:[0])){const v={r,f,t:0},s=_mkShape({...it,...v});if(!s)continue;
+      const p=_mkFind(G,s,best?best.e-s.cw-1:1e9);if(p&&(!best||p[0]+s.cw<best.e||(p[0]+s.cw===best.e&&p[1]<best.y)))best={x:p[0],y:p[1],e:p[0]+s.cw,v};}
+    if(!best){if(G.C>=65000)break;G=_mkGrid(m.items.filter(i=>i.on),G.C*2);}}
+  if(!best)return{G,ok:false};
+  Object.assign(it,best.v,{ix:best.x,iy:best.y,on:1});_mkMark(G,it);return{G,ok:true};
+}
+function mkAuto(all){
+  const m=_mk;if(!m)return;
+  if(all&&m.items.some(i=>i.on)&&m.items.some(i=>i.on&&(i.t||i.man))&&!confirm('סידור מחדש יזיז גם חלקים שסידרת ידנית. להמשיך? · إعادة الترتيب ستحرّك القطع المرتّبة يدوياً. متابعة؟'))return;
+  if(all)m.items.forEach(i=>{i.on=0;i.man=0;});
+  const todo=m.items.filter(i=>!i.on).sort((a,b)=>m.base[b.p].ar-m.base[a.p].ar);if(!todo.length)return;
+  const st=document.getElementById('mk-st');if(st)st.textContent='⏳ מסדר… · جاري الترتيب…';
+  setTimeout(()=>{let G=_mkGrid(m.items.filter(i=>i.on)),fail=0;
+    todo.forEach(it=>{const r=_mkPlace(G,it);G=r.G;if(!r.ok)fail++;});
+    m.z=0;_mkSave();_mkDraw();_mkSide();
+    if(fail)showToast('⚠ '+fail+' חלקים לא נכנסים ברוחב הבד · قطع لا تدخل في عرض القماش','var(--amber-txt)');},30);
+}
+function mkPlaceOne(p){const m=_mk,it=m.items.find(i=>i.p===p&&!i.on);if(!it)return;
+  const r=_mkPlace(_mkGrid(m.items.filter(i=>i.on)),it);
+  if(!r.ok)showToast('⚠ החלק לא נכנס ברוחב הבד · القطعة لا تدخل في عرض القماش','var(--amber-txt)');else{it.man=1;m.sel=it;}
+  _mkSave();_mkDraw();_mkSide();}
+// ⇤ כל חלק זז שמאלה עד שנוגע (לפי סדר הקצה השמאלי)
+function mkPush(){const m=_mk,its=m.items.filter(i=>i.on).sort((a,b)=>a.ix-b.ix||a.iy-b.iy),G=_mkGrid([],_mkGrid(its).C);
+  its.forEach(it=>{const s=_mkShape(it);if(_mkFits(G,s,it.ix,it.iy))while(it.ix>0&&_mkFits(G,s,it.ix-1,it.iy))it.ix--;_mkMark(G,it);});
+  _mkSave();_mkDraw();_mkSide();}
+// התנגשויות: חלק שעולה על אחר (כולל המרווח) או יוצא מרוחב הבד
+function _mkHit(A,B){const a=_mkShape(A),b=_mkShape(B),g=b.g;
+  if(A.ix+a.cw<=B.ix-g||B.ix+b.cw+g<=A.ix||A.iy+a.ch<=B.iy-g||B.iy+b.ch+g<=A.iy)return false;
+  for(let j=0;j<a.ch;j++){const k=A.iy+j-(B.iy-g);if(k<0||k>=b.di.length)continue;
+    for(const[p0,p1]of a.ra.rows[j])for(const[q0,q1]of b.di[k])if(A.ix+p0<=B.ix+q1&&B.ix+q0<=A.ix+p1)return true;}
+  return false;}
+function _mkBad(){const m=_mk,on=m.items.filter(i=>i.on),bad=new Set();
+  on.forEach(it=>{const s=_mkShape(it);if(it.ix<0||it.iy<0||it.iy+s.ch>m.NR)bad.add(it);});
+  for(let i=0;i<on.length;i++)for(let j=i+1;j<on.length;j++)if(_mkHit(on[i],on[j])){bad.add(on[i]);bad.add(on[j]);}
+  return bad;}
+function renderMarker(){
+  const w=document.getElementById('mk-wrap'),m=_mk;if(!w||!m)return;
+  const inp='font-size:14px;padding:5px;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)',lbl='font-size:11px;color:var(--txt3);display:flex;flex-direction:column;gap:2px',b='class="btn" style="font-size:12px"';
+  w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:12px;max-width:1400px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
+    +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧩 בניית שולחן · بناء الماركر · '+esc(_ps.style)+(_ps.size?' · '+esc(_ps.size):'')+'</div>'
+    +'<button '+b+' onclick="mkHpgl()">🖨 פלוטר HPGL · للبلوتر</button><button '+b+' onclick="mkPdf()">📄 PDF 1:1</button><button '+b+' onclick="mkDxf()">💾 DXF</button>'
+    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="mkClose()">✕</button></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">'
+    +'<label style="'+lbl+'">רוחב בד (ס"מ) · عرض القماش (سم)<input type="number" min="20" step="0.5" value="'+(m.W/10)+'" onchange="mkSet(\'W\',Math.max(200,(+this.value||150)*10))" style="'+inp+';width:80px"></label>'
+    +'<label style="'+lbl+'">מרווח (מ"מ) · المسافة (مم)<input type="number" min="0" max="30" value="'+m.gap+'" onchange="mkSet(\'gap\',Math.max(0,Math.min(30,+this.value||0)))" style="'+inp+';width:64px"></label>'
+    +'<label style="'+lbl+'">סטים · أطقم<input type="number" min="1" max="50" value="'+m.sets+'" onchange="mkSet(\'sets\',Math.max(1,Math.min(50,parseInt(this.value)||1)))" style="'+inp+';width:56px"></label>'
+    +'<label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(m.rot?' checked':'')+' onchange="mkSet(\'rot\',this.checked)">סיבוב 180° · تدوير</label>'
+    +'<label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(m.mir?' checked':'')+' onchange="mkSet(\'mir\',this.checked)">היפוך מראה · قلب</label>'
+    +'<span style="flex:1"></span><button class="btn primary" style="font-size:12px" onclick="mkAuto(true)">⚙ סדר הכל · رتّب الكل</button>'
+    +'<button '+b+' onclick="mkAuto(false)">➕ מלא את השאר · املأ الباقي</button><button '+b+' onclick="mkPush()">⇤ דחוף שמאלה · ادفع يساراً</button>'
+    +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'
+    +'<div id="mk-st" style="font-size:14px;font-weight:700;margin-bottom:6px"></div><div id="mk-sel" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;margin-bottom:6px"></div>'
+    +'<div id="mk-box" style="overflow:auto;border:1px solid var(--brd);border-radius:8px;background:#ddd;max-height:70vh" dir="ltr">'
+    +'<canvas id="mk-cv" onpointerdown="_mkDown(event)" onpointermove="_mkMove(event)" onpointerup="_mkUp(event)" onpointercancel="_mkUp(event)" style="display:block;touch-action:none;cursor:grab"></canvas></div>'
+    +'<div style="font-size:12px;color:var(--txt3);margin:6px 0">גוררים חלק כדי להזיז אותו · כיוון החוט לאורך השולחן · אדום = עולה על חלק אחר או יוצא מהבד. · اسحب القطعة لتحريكها · الأحمر = تداخل أو خارج القماش.</div>'
+    +'<div id="mk-tray"></div></div>';
+  _mkDraw();_mkSide();
+}
+function mkSet(k,v){const m=_mk;if(!m)return;const R0=m.R;m[k]=v;
+  if(k==='W'||k==='gap'){const its=m.items.map(i=>[i,i.ix*R0,i.iy*R0]);_mkSetR();its.forEach(([i,x,y])=>{i.ix=Math.round(x/m.R);i.iy=Math.round(y/m.R);});}
+  if(k==='sets')_mkSync();if(k==='mir'&&!v)m.items.forEach(i=>{i.f=0;});m.cache={};
+  _mkSave();renderMarker();}
+function mkZoom(f){const m=_mk;if(!m)return;m.z=f?Math.max(0.05,Math.min(8,m.z*f)):0;_mkDraw();}
+function _mkSide(){
+  const m=_mk;if(!m)return;const L=_mkLen(),on=m.items.filter(i=>i.on),bad=_mkBad(),ar=on.reduce((t,i)=>t+m.base[i.p].ar,0),off=m.items.length-on.length;
+  const st=document.getElementById('mk-st');
+  if(st)st.innerHTML='אורך · الطول: <b dir="ltr">'+(L/1000).toFixed(3)+' m</b> · ניצול · الاستغلال: <b>'+(L?(ar/(L*m.W)*100).toFixed(1):0)+'%</b> · '+on.length+'/'+m.items.length+' חלקים · قطع'
+    +(off?' · <span style="color:var(--amber-txt)">'+off+' לא הונחו · لم توضع</span>':'')+(bad.size?' · <span style="color:#c0392b">⚠ '+bad.size+' באדום · بالأحمر</span>':'');
+  const se=document.getElementById('mk-sel'),it=m.sel,b='class="btn" style="font-size:12px"';
+  if(se)se.innerHTML=it?'<b style="font-size:13px">'+esc(m.base[it.p]?.n||'')+'</b>'
+    +'<button '+b+' onclick="mkTr(\'r\')">↻ 180°</button>'+(m.mir?'<button '+b+' onclick="mkTr(\'f\')">⇋ מראה · قلب</button>':'')
+    +'<button '+b+' onclick="mkTr(\'t\',-1)">⤺ 1°</button><button '+b+' onclick="mkTr(\'t\',1)">⤻ 1°</button>'+(it.t?'<span style="font-size:12px" dir="ltr">'+it.t+'°</span>':'')
+    +'<button '+b+' onclick="mkTr(\'off\')">📥 למגש · للصينية</button>'
+    :'<span style="font-size:12px;color:var(--txt3)">בחר חלק בשולחן לפעולות · اختر قطعة للتحكم بها</span>';
+  const tr=document.getElementById('mk-tray');if(!tr)return;
+  const cnt={};m.items.forEach(i=>{if(!i.on)cnt[i.p]=(cnt[i.p]||0)+1;});
+  tr.innerHTML=Object.keys(cnt).length?'<div style="font-size:13px;font-weight:700;margin-bottom:4px">📥 לא הונחו — לחץ להנחה · لم توضع — اضغط لوضعها</div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +Object.keys(cnt).map(p=>{const bs=m.base[p],[,w,,h]=_psBB(bs.pts);
+      return '<button class="btn" style="display:flex;align-items:center;gap:6px;font-size:12px" onclick="mkPlaceOne(\''+p+'\')"><svg viewBox="-2 -2 '+(w+4)+' '+(h+4)+'" style="width:44px;height:30px;background:#fff;border-radius:4px"><polygon points="'+bs.pts.map(v=>v[0].toFixed(1)+','+v[1].toFixed(1)).join(' ')+'" fill="'+MK_COL[bs.i%MK_COL.length]+'" stroke="#333" stroke-width="'+Math.max(w,h)/60+'"/></svg>'+esc(bs.n)+' ×'+cnt[p]+'</button>';}).join('')+'</div>':'';
+}
+function mkTr(k,d){const m=_mk,it=m?.sel;if(!it)return;
+  if(k==='off'){it.on=0;m.sel=null;}
+  else{if(k==='r')it.r=it.r?0:1;else if(k==='f')it.f=it.f?0:1;else it.t=Math.max(-3,Math.min(3,(it.t||0)+d));it.man=1;
+    const s=_mkShape(it);it.iy=Math.max(0,Math.min(it.iy,m.NR-s.ch));}
+  _mkSave();_mkDraw();_mkSide();}
+function _mkPt(e){const r=e.currentTarget.getBoundingClientRect();return[(e.clientX-r.left)/_mk.z,(e.clientY-r.top)/_mk.z];}
+function _mkDown(e){const m=_mk;if(!m)return;const[mx,my]=_mkPt(e),R=m.R,c=e.currentTarget;
+  const hit=m.items.slice().reverse().find(it=>it.on&&_psIn(_mkShape(it).pts,mx-it.ix*R,my-it.iy*R));
+  try{c.setPointerCapture(e.pointerId);}catch(er){}
+  if(hit){m.sel=hit;m.drag={it:hit,dx:mx-hit.ix*R,dy:my-hit.iy*R,x:hit.ix*R,y:hit.iy*R};c.style.cursor='grabbing';}
+  else{m.sel=null;const bx=document.getElementById('mk-box');m.pan={x:e.clientX,y:e.clientY,sl:bx.scrollLeft,st:bx.scrollTop};}
+  _mkDraw();_mkSide();}
+function _mkMove(e){const m=_mk;if(!m)return;
+  if(m.drag){const[mx,my]=_mkPt(e);m.drag.x=mx-m.drag.dx;m.drag.y=my-m.drag.dy;_mkDraw();}
+  else if(m.pan){const bx=document.getElementById('mk-box');bx.scrollLeft=m.pan.sl-(e.clientX-m.pan.x);bx.scrollTop=m.pan.st-(e.clientY-m.pan.y);}}
+// שחרור: לתא הקרוב, בתוך רוחב הבד; אם פנוי — נצמד שמאלה ולמעלה עד 10 מ"מ
+function _mkUp(e){const m=_mk;if(!m)return;m.pan=null;e.currentTarget.style.cursor='grab';const d=m.drag;if(!d)return;m.drag=null;
+  const it=d.it,s=_mkShape(it),R=m.R;it.ix=Math.max(0,Math.round(d.x/R));it.iy=Math.max(0,Math.min(Math.round(d.y/R),m.NR-s.ch));it.man=1;
+  const G=_mkGrid(m.items.filter(i=>i.on&&i!==it)),S=Math.ceil(10/R);
+  if(_mkFits(G,s,it.ix,it.iy)){for(let n=0;n<S&&it.ix>0&&_mkFits(G,s,it.ix-1,it.iy);n++)it.ix--;for(let n=0;n<S&&it.iy>0&&_mkFits(G,s,it.ix,it.iy-1);n++)it.iy--;}
+  _mkSave();_mkDraw();_mkSide();}
+function _mkDraw(){
+  const c=document.getElementById('mk-cv'),m=_mk;if(!c||!m)return;const R=m.R,L=_mkLen(),Lv=Math.max(L+300,1000),bx=document.getElementById('mk-box');
+  if(!m.z)m.z=Math.max(0.05,Math.min(((bx?.clientWidth||800)-20)/Lv,(window.innerHeight*.7-20)/m.W));const z=m.z,dpr=window.devicePixelRatio||1;
+  c.style.width=Math.round(Lv*z)+'px';c.style.height=Math.round(m.W*z)+'px';c.width=Math.round(Lv*z*dpr);c.height=Math.round(m.W*z*dpr);
+  const x=c.getContext('2d');x.setTransform(z*dpr,0,0,z*dpr,0,0);x.fillStyle='#f6f1e4';x.fillRect(0,0,Lv,m.W);
+  x.strokeStyle='#bbb';x.lineWidth=1/z;x.fillStyle='#888';x.font=(11/z)+'px Arial';
+  for(let t=100;t<Lv;t+=100){x.beginPath();x.moveTo(t,0);x.lineTo(t,t%500?6/z:12/z);x.stroke();if(!(t%500))x.fillText((t/1000)+'m',t+2/z,22/z);}
+  x.strokeStyle='#c0392b';x.lineWidth=2/z;x.beginPath();x.moveTo(L,0);x.lineTo(L,m.W);x.stroke();
+  const bad=m.drag?new Set():_mkBad();
+  m.items.forEach(it=>{if(!it.on)return;const s=_mkShape(it),d=m.drag?.it===it?m.drag:null,ox=d?d.x:it.ix*R,oy=d?d.y:it.iy*R,b=m.base[it.p],sel=it===m.sel;
+    x.beginPath();s.pts.forEach((v,k)=>k?x.lineTo(ox+v[0],oy+v[1]):x.moveTo(ox+v[0],oy+v[1]));x.closePath();
+    x.fillStyle=bad.has(it)?'rgba(231,76,60,.75)':MK_COL[b.i%MK_COL.length]+(d?'aa':'');x.fill();
+    x.strokeStyle=sel?'#0060df':'#333';x.lineWidth=(sel?2.5:1)/z;x.stroke();
+    x.strokeStyle='#1d3557';x.lineWidth=1/z;x.beginPath();x.moveTo(ox+s.gr[0][0],oy+s.gr[0][1]);x.lineTo(ox+s.gr[1][0],oy+s.gr[1][1]);x.stroke();
+    x.fillStyle='#c0392b';s.nt.forEach(v=>{x.beginPath();x.arc(ox+v[0],oy+v[1],2.5/z+1,0,7);x.fill();});
+    const fs=Math.max(10/z,Math.min(s.w/6,s.h/3,40));x.font='bold '+fs+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#111';
+    x.fillText(b.n+(it.t?' '+it.t+'°':''),ox+s.w/2,oy+s.h/2);x.textAlign='start';x.textBaseline='alphabetic';});
+}
+// ── פלט ──
+const _mkAsc=s=>String(s||'').normalize('NFKD').replace(/[^\x20-\x7e]/g,'').trim();
+const _mkName=()=>(_mkAsc(_ps.style)||'MARKER').replace(/[^\w-]/g,'_')+(_mkAsc(_ps.size)?'_'+_mkAsc(_ps.size):'')+'_marker';
+// כל החלקים במ"מ (y למטה) — משותף ל-HPGL/PDF/DXF
+function _mkOut(){const m=_mk,R=m.R;if(_mkBad().size&&!confirm('יש חלקים באדום (חפיפה או מחוץ לבד). להמשיך בכל זאת? · توجد قطع بالأحمر. متابعة؟'))return null;
+  const on=m.items.filter(i=>i.on);if(!on.length){showToast('אין חלקים בשולחן · لا توجد قطع','var(--amber-txt)');return null;}
+  return on.map((it,i)=>{const s=_mkShape(it),ox=it.ix*R,oy=it.iy*R,T=v=>[ox+v[0],oy+v[1]],P=s.pts.map(T);
+    let A=0;P.forEach((v,k)=>{const u=P[(k+1)%P.length];A+=v[0]*u[1]-u[0]*v[1];});const sg=A>0?1:-1;
+    // חיתוך סימון ⇒ קו של 5 מ"מ פנימה (כמו באופטקס)
+    const nt=s.nt.map(T).map(p=>{const sn=_psSnap(P,p[0],p[1]),k=sn.p?sn.p[2]:0,a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+      return[p,[p[0]-sg*dy/l*5,p[1]+sg*dx/l*5]];});
+    return{P,nt,gr:s.gr.map(T),c:[ox+s.w/2,oy+s.h/2],n:_mkAsc(m.base[it.p].n)||('P'+(i+1))};});}
+function mkHpgl(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),U=v=>Math.round(v*40),XY=(x,y)=>U(x)+','+U(m.W-y),h=['PU;','SP3;','LT;'];
+  h.push('PU'+XY(0,0)+';','PD'+XY(0,m.W)+';','PU'+XY(L,0)+';','PD'+XY(L,m.W)+';','SI0.25,0.35;','DI1,0;',
+    'PU'+XY(10,m.W-10)+';','LB'+_mkAsc(_ps.style)+' '+_mkAsc(_ps.size)+'  L='+(L/1000).toFixed(3)+'m  W='+(m.W/10)+'cm\x03','SP2;');
+  o.forEach(q=>{h.push('PU'+XY(...q.P[0])+';');q.P.slice(1).concat([q.P[0]]).forEach(v=>h.push('PD'+XY(...v)+';'));
+    q.nt.forEach(([a,b])=>h.push('PU'+XY(...a)+';','PD'+XY(...b)+';'));
+    const[a,b]=q.gr,ang=Math.atan2(b[1]-a[1],b[0]-a[0]);h.push('PU'+XY(...a)+';','PD'+XY(...b)+';');
+    [[b,ang],[a,ang+Math.PI]].forEach(([p,an])=>h.push('PU'+XY(p[0]-8*Math.cos(an-.4),p[1]-8*Math.sin(an-.4))+';','PD'+XY(...p)+';','PD'+XY(p[0]-8*Math.cos(an+.4),p[1]-8*Math.sin(an+.4))+';'));
+    h.push('PU'+XY(q.c[0]-q.n.length*3,q.c[1]-6)+';','LB'+q.n+'\x03');});
+  h.push('PU;','SP0;','PG;');
+  _dlFile(new Blob([h.join('\r\n')+'\r\n'],{type:'application/octet-stream'}),_mkName()+'.hpg');showToast('✅ HPGL');}
+// PDF וקטורי בגודל אמיתי (בלי ספרייה); עמוד ארוך מ-~5 מ' ⇒ UserUnit
+function mkPdf(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),M=10,Wm=L+2*M,Hm=m.W+2*M,pt=v=>v*72/25.4,k=Math.max(1,Math.ceil(pt(Math.max(Wm,Hm))/14000)),P=v=>(pt(v)/k).toFixed(2);
+  const XY=(x,y)=>P(M+x)+' '+P(M+m.W-y),s=[(0.4/k).toFixed(3)+' w','0.6 g'],pe=t=>t.replace(/[\\()]/g,'\\$&');
+  s.push(XY(0,0)+' m '+XY(L,0)+' l S',XY(0,m.W)+' m '+XY(L,m.W)+' l S','0 g',XY(0,0)+' m '+XY(0,m.W)+' l S',XY(L,0)+' m '+XY(L,m.W)+' l S');
+  o.forEach(q=>{s.push(q.P.map((v,i)=>XY(...v)+(i?' l':' m')).join(' ')+' h S');q.nt.forEach(([a,b])=>s.push(XY(...a)+' m '+XY(...b)+' l S'));
+    s.push(XY(...q.gr[0])+' m '+XY(...q.gr[1])+' l S','BT /F1 '+(pt(6)/k).toFixed(2)+' Tf '+XY(q.c[0]-q.n.length*1.7,q.c[1])+' Td ('+pe(q.n)+') Tj ET');});
+  s.push('BT /F1 '+(pt(5)/k).toFixed(2)+' Tf '+XY(2,m.W+6)+' Td ('+pe(_mkAsc(_ps.style)+' '+_mkAsc(_ps.size)+'  L='+(L/1000).toFixed(3)+'m  W='+(m.W/10)+'cm')+') Tj ET');
+  const cs=s.join('\n'),ob=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+P(Wm)+' '+P(Hm)+']'+(k>1?' /UserUnit '+k:'')+' /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let pdf='%PDF-1.6\n';const off=[];ob.forEach((b,i)=>{off.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+b+'\nendobj\n';});
+  const xr=pdf.length;pdf+='xref\n0 '+(ob.length+1)+'\n0000000000 65535 f \n'+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(ob.length+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF\n';
+  _dlFile(new Blob([pdf],{type:'application/pdf'}),_mkName()+'.pdf');showToast('✅ PDF 1:1 · הדפס בגודל אמיתי (100%) · اطبع بالحجم الفعلي');}
+function mkDxf(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),D=[],g=(c,v)=>D.push(String(c),typeof v==='number'?String(Math.round(v*1000)/1000):String(v)),Y=y=>m.W-y;
+  const ln=(l,a,b)=>{g(0,'LINE');g(8,l);g(10,a[0]);g(20,Y(a[1]));g(30,0);g(11,b[0]);g(21,Y(b[1]));g(31,0);};
+  g(0,'SECTION');g(2,'HEADER');g(9,'$ACADVER');g(1,'AC1009');g(9,'$INSUNITS');g(70,4);g(0,'ENDSEC');g(0,'SECTION');g(2,'ENTITIES');
+  [[[0,0],[L,0]],[[L,0],[L,m.W]],[[L,m.W],[0,m.W]],[[0,m.W],[0,0]]].forEach(([a,b])=>ln(0,a,b));
+  o.forEach(q=>{g(0,'POLYLINE');g(8,1);g(66,1);g(70,1);g(10,0);g(20,0);g(30,0);q.P.forEach(v=>{g(0,'VERTEX');g(8,1);g(10,v[0]);g(20,Y(v[1]));g(30,0);});g(0,'SEQEND');g(8,1);
+    q.nt.forEach(([a,b])=>ln(4,a,b));ln(7,q.gr[0],q.gr[1]);g(0,'TEXT');g(8,1);g(10,q.c[0]);g(20,Y(q.c[1]));g(30,0);g(40,6);g(1,q.n);});
+  g(0,'ENDSEC');g(0,'EOF');_dlFile(new Blob([D.join('\r\n')+'\r\n'],{type:'application/dxf'}),_mkName()+'.dxf');showToast('✅ DXF');}
