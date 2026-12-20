@@ -262,10 +262,9 @@ function renderWorkPlan(noSave){
   if(!noSave)_wpSaveEta(_wpLastRows);
 }
 function printWorkPlan(){
-  const co=S.settings?.company||{};
   printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="${currentLang==='ar'?'ar':'he'}"><head><meta charset="UTF-8"/><title>${_wpT('title').replace('🗓 ','')}</title><style>
     *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:12px;margin:0;padding:10mm}
     h1{font-size:18px;margin:0 0 4px}@page{size:A4 landscape;margin:8mm}@media print{body{padding:0}}</style></head><body>
-    <h1>${_wpT('title')}${co.name?' — '+esc(co.name):''}</h1><div style="color:#555;margin-bottom:6px">${new Date().toLocaleDateString('he-IL')}</div>
+    <h1>${_wpT('title')}</h1><div style="color:#555;margin-bottom:6px">${new Date().toLocaleDateString('he-IL')}</div>
     ${_wpHtml(true)}</body></html>`);
 }
