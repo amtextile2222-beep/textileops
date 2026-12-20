@@ -26282,6 +26282,8 @@ function renderMarker(){
     +'<label style="'+lbl+'">סטים · أطقم<input type="number" min="1" max="50" value="'+m.sets+'" onchange="mkSet(\'sets\',Math.max(1,Math.min(50,parseInt(this.value)||1)))" style="'+inp+';width:56px"></label>'
     +'<label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(m.rot?' checked':'')+' onchange="mkSet(\'rot\',this.checked)">סיבוב 180° · تدوير</label>'
     +'<label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(m.mir?' checked':'')+' onchange="mkSet(\'mir\',this.checked)">היפוך מראה · قلب</label>'
+    +'<label style="'+lbl+'">🖨 רוחב נייר בפלוטר (ס"מ, 0=רחב) · عرض ورق البلوتر<input type="number" min="0" step="1" value="'+(_mkPl().pw||0)+'" onchange="mkPlSet(\'pw\',Math.max(0,+this.value||0))" style="'+inp+';width:70px"></label>'
+    +'<label style="'+lbl+'">חפיפה (ס"מ) · تداخل<input type="number" min="0" max="10" step="0.5" value="'+(_mkPl().ov/10)+'" onchange="mkPlSet(\'ov\',Math.max(0,Math.min(100,(+this.value||0)*10)))" style="'+inp+';width:56px"></label>'
     +'<span style="flex:1"></span><button class="btn primary" style="font-size:12px" onclick="mkAuto(true)">⚙ סדר הכל · رتّب الكل</button>'
     +'<button '+b+' onclick="mkAuto(false)">➕ מלא את השאר · املأ الباقي</button><button '+b+' onclick="mkPush()">⇤ דחוף שמאלה · ادفع يساراً</button>'
     +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'
@@ -26301,7 +26303,8 @@ function _mkSide(){
   const m=_mk;if(!m)return;const L=_mkLen(),on=m.items.filter(i=>i.on),bad=_mkBad(),ar=on.reduce((t,i)=>t+m.base[i.p].ar,0),off=m.items.length-on.length;
   const st=document.getElementById('mk-st');
   if(st)st.innerHTML='אורך · الطول: <b dir="ltr">'+(L/1000).toFixed(3)+' m</b> · ניצול · الاستغلال: <b>'+(L?(ar/(L*m.W)*100).toFixed(1):0)+'%</b> · '+on.length+'/'+m.items.length+' חלקים · قطع'
-    +(off?' · <span style="color:var(--amber-txt)">'+off+' לא הונחו · لم توضع</span>':'')+(bad.size?' · <span style="color:#c0392b">⚠ '+bad.size+' באדום · بالأحمر</span>':'');
+    +(off?' · <span style="color:var(--amber-txt)">'+off+' לא הונחו · لم توضع</span>':'')+(bad.size?' · <span style="color:#c0392b">⚠ '+bad.size+' באדום · بالأحمر</span>':'')
+    +(_mkStrips().length>1?' · <span style="color:#0060df">🖨 '+_mkStrips().length+' פסים בפלוטר · أجزاء</span>':'');
   const se=document.getElementById('mk-sel'),it=m.sel,b='class="btn" style="font-size:12px"';
   if(se)se.innerHTML=it?'<b style="font-size:13px">'+esc(m.base[it.p]?.n||'')+'</b>'
     +'<button '+b+' onclick="mkTr(\'r\')">↻ 180°</button>'+(m.mir?'<button '+b+' onclick="mkTr(\'f\')">⇋ מראה · قلب</button>':'')
@@ -26365,29 +26368,49 @@ function _mkOut(){const m=_mk,R=m.R;if(_mkBad().size&&!confirm('יש חלקים 
     const nt=s.nt.map(T).map(p=>{const sn=_psSnap(P,p[0],p[1]),k=sn.p?sn.p[2]:0,a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
       return[p,[p[0]-sg*dy/l*5,p[1]+sg*dx/l*5]];});
     return{P,nt,gr:s.gr.map(T),c:[ox+s.w/2,oy+s.h/2],n:_mkAsc(m.base[it.p].n)||('P'+(i+1))};});}
-function mkHpgl(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),U=v=>Math.round(v*40),XY=(x,y)=>U(x)+','+U(m.W-y),h=['PU;','SP3;','LT;'];
-  h.push('PU'+XY(0,0)+';','PD'+XY(0,m.W)+';','PU'+XY(L,0)+';','PD'+XY(L,m.W)+';','SI0.25,0.35;','DI1,0;',
-    'PU'+XY(10,m.W-10)+';','LB'+_mkAsc(_ps.style)+' '+_mkAsc(_ps.size)+'  L='+(L/1000).toFixed(3)+'m  W='+(m.W/10)+'cm\x03','SP2;');
-  o.forEach(q=>{h.push('PU'+XY(...q.P[0])+';');q.P.slice(1).concat([q.P[0]]).forEach(v=>h.push('PD'+XY(...v)+';'));
-    q.nt.forEach(([a,b])=>h.push('PU'+XY(...a)+';','PD'+XY(...b)+';'));
-    const[a,b]=q.gr,ang=Math.atan2(b[1]-a[1],b[0]-a[0]);h.push('PU'+XY(...a)+';','PD'+XY(...b)+';');
-    [[b,ang],[a,ang+Math.PI]].forEach(([p,an])=>h.push('PU'+XY(p[0]-8*Math.cos(an-.4),p[1]-8*Math.sin(an-.4))+';','PD'+XY(...p)+';','PD'+XY(p[0]-8*Math.cos(an+.4),p[1]-8*Math.sin(an+.4))+';'));
-    h.push('PU'+XY(q.c[0]-q.n.length*3,q.c[1]-6)+';','LB'+q.n+'\x03');});
-  h.push('PU;','SP0;','PG;');
-  _dlFile(new Blob([h.join('\r\n')+'\r\n'],{type:'application/octet-stream'}),_mkName()+'.hpg');showToast('✅ HPGL');}
-// PDF וקטורי בגודל אמיתי (בלי ספרייה); עמוד ארוך מ-~5 מ' ⇒ UserUnit
-function mkPdf(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),M=10,Wm=L+2*M,Hm=m.W+2*M,pt=v=>v*72/25.4,k=Math.max(1,Math.ceil(pt(Math.max(Wm,Hm))/14000)),P=v=>(pt(v)/k).toFixed(2);
-  const XY=(x,y)=>P(M+x)+' '+P(M+m.W-y),s=[(0.4/k).toFixed(3)+' w','0.6 g'],pe=t=>t.replace(/[\\()]/g,'\\$&');
-  s.push(XY(0,0)+' m '+XY(L,0)+' l S',XY(0,m.W)+' m '+XY(L,m.W)+' l S','0 g',XY(0,0)+' m '+XY(0,m.W)+' l S',XY(L,0)+' m '+XY(L,m.W)+' l S');
-  o.forEach(q=>{s.push(q.P.map((v,i)=>XY(...v)+(i?' l':' m')).join(' ')+' h S');q.nt.forEach(([a,b])=>s.push(XY(...a)+' m '+XY(...b)+' l S'));
-    s.push(XY(...q.gr[0])+' m '+XY(...q.gr[1])+' l S','BT /F1 '+(pt(6)/k).toFixed(2)+' Tf '+XY(q.c[0]-q.n.length*1.7,q.c[1])+' Td ('+pe(q.n)+') Tj ET');});
-  s.push('BT /F1 '+(pt(5)/k).toFixed(2)+' Tf '+XY(2,m.W+6)+' Td ('+pe(_mkAsc(_ps.style)+' '+_mkAsc(_ps.size)+'  L='+(L/1000).toFixed(3)+'m  W='+(m.W/10)+'cm')+') Tj ET');
-  const cs=s.join('\n'),ob=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+P(Wm)+' '+P(Hm)+']'+(k>1?' /UserUnit '+k:'')+' /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    '<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+// 🖨 פלוטר (20/12/2026): רוחב נייר (ס"מ, 0 = רחב מספיק) + חפיפה — נשמר במכשיר (txops_plotter). בד רחב מהנייר ⇒ פסים לאורך השולחן, כל פס קובץ HPGL / עמוד PDF משלו, עם קו חיבור וסימני ✕ כל 50 ס"מ באזור החפיפה.
+const _mkPl=()=>{let p=null;try{p=JSON.parse(localStorage.getItem('txops_plotter')||'null');}catch(e){}return{pw:p?.pw||0,ov:p?.ov??20};};
+function mkPlSet(k,v){const p=_mkPl();p[k]=v;try{localStorage.setItem('txops_plotter',JSON.stringify(p));}catch(e){}_mkSide();}
+function _mkStrips(){const m=_mk,p=_mkPl(),U=p.pw?p.pw*10-20:0;if(!U||U>=m.W)return[[0,m.W]];const ov=Math.min(p.ov||0,U/3),n=Math.ceil((m.W-ov)/(U-ov)),s=[];
+  for(let k=0;k<n;k++){const a=k*(U-ov);s.push([a,Math.min(m.W,a+U)]);}return s;}
+function _mkGeom(o){const m=_mk,L=_mkLen(),ln=[[[0,0],[0,m.W]],[[L,0],[L,m.W]]],tx=[];
+  o.forEach(q=>{ln.push(q.P.concat([q.P[0]]));q.nt.forEach(s=>ln.push(s));const[a,b]=q.gr,an=Math.atan2(b[1]-a[1],b[0]-a[0]);ln.push([a,b]);
+    [[b,an],[a,an+Math.PI]].forEach(([p,t])=>ln.push([[p[0]-8*Math.cos(t-.4),p[1]-8*Math.sin(t-.4)],p,[p[0]-8*Math.cos(t+.4),p[1]-8*Math.sin(t+.4)]]));
+    tx.push({x:q.c[0]-q.n.length*3,y:q.c[1]+3,s:q.n});});
+  return{ln,tx,L};}
+// חיתוך קו שבור לפס y∈[a,b]
+function _mkClip(pl,a,b){const out=[];let cur=null;
+  for(let i=0;i+1<pl.length;i++){const p=pl[i],q=pl[i+1],dy=q[1]-p[1];let t0=0,t1=1;
+    if(Math.abs(dy)<1e-9){if(p[1]<a||p[1]>b){cur=null;continue;}}
+    else{let ta=(a-p[1])/dy,tb=(b-p[1])/dy;if(ta>tb)[ta,tb]=[tb,ta];t0=Math.max(0,ta);t1=Math.min(1,tb);if(t0>t1){cur=null;continue;}}
+    const P=t=>[p[0]+(q[0]-p[0])*t,p[1]+dy*t];if(cur&&t0===0)cur.push(P(t1));else{cur=[P(t0),P(t1)];out.push(cur);}if(t1<1)cur=null;}
+  return out;}
+// פס ⇒ קווים + טקסטים בקואורדינטות הפס (y מ-a), כולל קווי החיבור לפסים השכנים
+function _mkStripGeo(g,st,k){const m=_mk,[a,b]=st[k],n=st.length,ln=[],tx=[];
+  g.ln.forEach(pl=>_mkClip(pl,a,b).forEach(c=>ln.push(c)));
+  const join=y=>{ln.push([[0,y],[g.L,y]]);for(let x=0;x<=g.L;x+=500)ln.push([[x-6,y-6],[x+6,y+6]],[[x-6,y+6],[x+6,y-6]]);};
+  if(k>0)join(st[k-1][1]);if(k<n-1)join(st[k+1][0]);
+  g.tx.forEach(t=>{if(t.y>=a&&t.y<=b)tx.push(t);});
+  const hd=_mkAsc(_ps.style)+' '+_mkAsc(_ps.size)+'  L='+(g.L/1000).toFixed(3)+'m  W='+(m.W/10)+'cm'+(n>1?'  PART '+(k+1)+'/'+n:'');
+  tx.push({x:10,y:Math.min(b,a+15),s:hd});
+  return{ln,tx,a,b};}
+function mkHpgl(){const m=_mk,o=_mkOut();if(!o)return;const g=_mkGeom(o),st=_mkStrips(),U=v=>Math.round(v*40);
+  st.forEach((s,k)=>{const sg=_mkStripGeo(g,st,k),XY=(x,y)=>U(x)+','+U(sg.b-y),h=['PU;','SP2;','LT;'];
+    sg.ln.forEach(pl=>{h.push('PU'+XY(...pl[0])+';');pl.slice(1).forEach(v=>h.push('PD'+XY(...v)+';'));});
+    h.push('SP3;','SI0.25,0.35;','DI1,0;');sg.tx.forEach(t=>h.push('PU'+XY(t.x,t.y)+';','LB'+t.s+'\x03'));h.push('PU;','SP0;','PG;');
+    setTimeout(()=>_dlFile(new Blob([h.join('\r\n')+'\r\n'],{type:'application/octet-stream'}),_mkName()+(st.length>1?'_'+(k+1)+'of'+st.length:'')+'.hpg'),k*700);});
+  showToast(st.length>1?'✅ HPGL · '+st.length+' חלקים לפלוטר — חפיפה '+(_mkPl().ov/10)+' ס"מ · '+st.length+' أجزاء للبلوتر':'✅ HPGL');}
+// PDF וקטורי בגודל אמיתי (בלי ספרייה): עמוד לכל פס; עמוד ארוך מ-~5 מ' ⇒ UserUnit
+function mkPdf(){const m=_mk,o=_mkOut();if(!o)return;const g=_mkGeom(o),st=_mkStrips(),M=10,pt=v=>v*72/25.4,pe=t=>t.replace(/[\\()]/g,'\\$&'),ob=[],kids=[];
+  ob.push('<< /Type /Catalog /Pages 2 0 R >>',null,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  st.forEach((s,k)=>{const sg=_mkStripGeo(g,st,k),Wm=g.L+2*M,Hm=sg.b-sg.a+2*M,u=Math.max(1,Math.ceil(pt(Math.max(Wm,Hm))/14000)),P=v=>(pt(v)/u).toFixed(2),XY=(x,y)=>P(M+x)+' '+P(M+sg.b-y);
+    const c=[(0.4/u).toFixed(3)+' w'];sg.ln.forEach(pl=>c.push(pl.map((v,i)=>XY(...v)+(i?' l':' m')).join(' ')+' S'));
+    sg.tx.forEach(t=>c.push('BT /F1 '+(pt(5)/u).toFixed(2)+' Tf '+XY(t.x,t.y)+' Td ('+pe(t.s)+') Tj ET'));const cs=c.join('\n'),pi=ob.length+1;
+    ob.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+P(Wm)+' '+P(Hm)+']'+(u>1?' /UserUnit '+u:'')+' /Contents '+(pi+1)+' 0 R /Resources << /Font << /F1 3 0 R >> >> >>','<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');kids.push(pi+' 0 R');});
+  ob[1]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+kids.length+' >>';
   let pdf='%PDF-1.6\n';const off=[];ob.forEach((b,i)=>{off.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+b+'\nendobj\n';});
   const xr=pdf.length;pdf+='xref\n0 '+(ob.length+1)+'\n0000000000 65535 f \n'+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(ob.length+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF\n';
-  _dlFile(new Blob([pdf],{type:'application/pdf'}),_mkName()+'.pdf');showToast('✅ PDF 1:1 · הדפס בגודל אמיתי (100%) · اطبع بالحجم الفعلي');}
+  _dlFile(new Blob([pdf],{type:'application/pdf'}),_mkName()+'.pdf');showToast('✅ PDF 1:1'+(st.length>1?' · '+st.length+' עמודים · صفحات':'')+' · הדפס ב-100% · اطبع بالحجم الفعلي');}
 function mkDxf(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),D=[],g=(c,v)=>D.push(String(c),typeof v==='number'?String(Math.round(v*1000)/1000):String(v)),Y=y=>m.W-y;
   const ln=(l,a,b)=>{g(0,'LINE');g(8,l);g(10,a[0]);g(20,Y(a[1]));g(30,0);g(11,b[0]);g(21,Y(b[1]));g(31,0);};
   g(0,'SECTION');g(2,'HEADER');g(9,'$ACADVER');g(1,'AC1009');g(9,'$INSUNITS');g(70,4);g(0,'ENDSEC');g(0,'SECTION');g(2,'ENTITIES');
