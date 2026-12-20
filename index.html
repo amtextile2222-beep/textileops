@@ -25663,7 +25663,7 @@ function renderPatScan(){
         +'<span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox"'+(_ps.lightBg?' checked':'')+' onchange="_ps.lightBg=this.checked;_psSave();psRedetect()">רקע בהיר · خلفية فاتحة</label>'
         +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj-=8;psRedetect()">סף − · ناقص −</button><button class="btn" style="font-size:12px" onclick="_ps.thrAdj+=8;psRedetect()">סף + · زائد +</button>'
         +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj=0;psRedetect()">🔄 זהה מחדש · إعادة التعرف</button></div>'
-        +(ph.warn?'<div style="font-size:12px;padding:6px 8px;margin-bottom:6px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+ph.warn+'</div>':'')
+        +(_psWarn(ph)?'<div style="font-size:12px;padding:6px 8px;margin-bottom:6px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+_psWarn(ph)+'</div>':'')
         +'<div style="font-size:12px;color:var(--txt3);margin-bottom:4px">'+({sel:'לחץ על חלק כדי לבחור אותו. · اضغط على قطعة لاختيارها.',nt:'בחר חלק, ולחץ על הקו שלו במקום חיתוך הסימון. לחיצה על סימון קיים מוחקת אותו. · اختر قطعة واضغط على حافتها مكان النوتش. الضغط على نوتش موجود يحذفه.',gr:'בחר חלק, ולחץ על שתי נקודות לאורך כיוון החוט. · اختر قطعة واضغط على نقطتين على طول اتجاه الخيط.'}[_ps.mode])
         +' · '+ph.ppm.toFixed(1)+' פיקסלים למ"מ · بكسل/مم</div>'
         +'<canvas id="ps-cv" onclick="_psClick(event)" style="width:100%;height:auto;display:block;cursor:crosshair;border-radius:8px;touch-action:manipulation"></canvas>'
@@ -25719,6 +25719,10 @@ function _psWarp(){
   _ps.ph.push({bg,g,ins,ow,oh,x0,y0,ppm,pw,phh,hz,thr:0,warn:''});_ps.cur=_ps.ph.length-1;_ps.src=null;_ps.cor=[];_ps.mode='sel';_ps.thrAdj=0;
   _psDetect();renderPatScan();
 }
+// אזהרת "נחתך בקצה" — רק כשנשאר חלק כזה (חלק שנמחק — האזהרה יורדת)
+const PS_CUTW='חלק נחתך בקצה התמונה · قطعة مقصوصة عند حافة الصورة';
+function _psWarn(ph){const w=(ph.warn||'').split(' · '+PS_CUTW).join('').split(PS_CUTW).join('').replace(/^ · | · $/g,'');
+  return [w,_ps.pcs.some(q=>q.ph===_ps.cur&&q.cut)?PS_CUTW:''].filter(Boolean).join(' · ');}
 function psRedetect(){const ph=_ps?.ph[_ps.cur];if(!ph)return;
   if(_ps.pcs.some(q=>q.ph===_ps.cur&&(q.nt.length||q.ed))&&!confirm('זיהוי מחדש ימחק את השינויים בחלקים של התמונה הזו. להמשיך? · إعادة التعرف ستحذف تعديلات قطع هذه الصورة. متابعة؟'))return;
   _psDetect();renderPatScan();}
@@ -25744,11 +25748,10 @@ function _psDetect(){
   comps.filter(c=>c.a>=minA).sort((a,b)=>b.a-a.a).forEach(c=>{
     if(c.id===la&&c.a<a4*1.4){if(c.a<a4*0.6)warn.push('דף הייחוס לא זוהה כראוי — בדוק את הפינות · لم يتم التعرف على الورقة — افحص الزوايا');return;}
     if(c.id===la)warn.push('חלק נוגע בדף ה-'+_ps.paper+' — הרחק אותם וצלם שוב · قطعة تلمس الورقة — أبعدهما وصوّر من جديد');
-    if(c.edge)warn.push('חלק נחתך בקצה התמונה · قطعة مقصوصة عند حافة الصورة');
     const raw=_psTrace(lab,ow,oh,c.id,c.s%ow,Math.floor(c.s/ow)).map(([x,y])=>[ph.x0+(x+.5)/ppm,ph.y0+(y+.5)/ppm]);
     if(raw.length<8)return;const hp=0.5/ppm,pts=_psSimp(raw,hp),[a0,a1,b0,b1]=_psBB(pts),cx=(a0+a1)/2,cy=(b0+b1)/2;
     const gr=ph.hz?[[a0+(a1-a0)*.15,cy],[a1-(a1-a0)*.15,cy]]:[[cx,b0+(b1-b0)*.15],[cx,b1-(b1-b0)*.15]]; // ברירת מחדל: מקביל לצד הארוך של הדף
-    k++;_ps.pcs.push({id:'p'+Date.now().toString(36)+k,n:'P'+k,q:1,raw,hp,pts,nt:[],gr,ph:_ps.cur});});
+    k++;_ps.pcs.push({id:'p'+Date.now().toString(36)+k,n:'P'+k,q:1,raw,hp,pts,nt:[],gr,ph:_ps.cur,...(c.edge?{cut:1}:{})});});
   if(comps.filter(c=>c.a>=minA&&c.id!==la).length===0)warn.push('לא נמצאו חלקים — נסה "רקע בהיר" או סף −/+ · لم يتم العثور على قطع — جرّب خلفية فاتحة أو ناقص/زائد');
   ph.warn=[...new Set(warn)].join(' · ');_psSave();
 }
@@ -25830,6 +25833,7 @@ function _psList(){
     return '<div style="display:flex;gap:8px;align-items:center;padding:6px;margin-bottom:4px;border-radius:8px;border:1px solid '+(q.id===_ps.sel?'#00a0ff':'var(--brd)')+'">'+sv
       +'<div style="flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
       +'<input value="'+esc(q.n)+'" dir="ltr" oninput="_psPc(\''+q.id+'\').n=this.value;_psPc(\''+q.id+'\').ed=1;_psSave();_psDraw()" style="'+inp+';width:110px" placeholder="FRONT">'
+      +(q.cut?'<span style="font-size:11px;color:var(--amber-txt);background:var(--amber-bg);padding:2px 6px;border-radius:6px">⚠ נחתך בקצה · مقصوص</span>':'')
       +'<label style="font-size:12px;color:var(--txt3)">כמות · الكمية <input type="number" min="1" value="'+(q.q||1)+'" oninput="_psPc(\''+q.id+'\').q=Math.max(1,parseInt(this.value)||1);_psSave();_psDraw()" style="'+inp+';width:52px"></label>'
       +'<span style="font-size:12px;color:var(--txt3)" dir="ltr">'+(wd/10).toFixed(1)+'×'+(ht/10).toFixed(1)+' cm · '+(ar/100).toFixed(0)+' cm² · ✂'+q.nt.length+'</span>'
       +(q.ph<0?'<span style="font-size:11px;color:var(--txt3)">(מטיוטה · من المسودة)</span>':'')+'</div>'
