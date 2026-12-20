@@ -26274,7 +26274,7 @@ function renderMarker(){
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:12px;max-width:1400px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
     +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧩 בניית שולחן · بناء الماركر · '+esc(_ps.style)+(_ps.size?' · '+esc(_ps.size):'')+'</div>'
-    +'<button '+b+' onclick="mkHpgl()">🖨 פלוטר HPGL · للبلوتر</button><button '+b+' onclick="mkPdf()">📄 PDF 1:1</button><button '+b+' onclick="mkDxf()">💾 DXF</button>'
+    +'<button '+b+' onclick="mkA4()">🖨 דף A4 · ورقة A4</button><button '+b+' onclick="mkHpgl()">🖨 פלוטר HPGL · للبلوتر</button><button '+b+' onclick="mkPdf()">📄 PDF 1:1</button><button '+b+' onclick="mkDxf()">💾 DXF</button>'
     +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="mkClose()">✕</button></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">'
     +'<label style="'+lbl+'">רוחב בד (ס"מ) · عرض القماش (سم)<input type="number" min="20" step="0.5" value="'+(m.W/10)+'" onchange="mkSet(\'W\',Math.max(200,(+this.value||150)*10))" style="'+inp+';width:80px"></label>'
@@ -26418,6 +26418,38 @@ function mkDxf(){const m=_mk,o=_mkOut();if(!o)return;const L=_mkLen(),D=[],g=(c,
   o.forEach(q=>{g(0,'POLYLINE');g(8,1);g(66,1);g(70,1);g(10,0);g(20,0);g(30,0);q.P.forEach(v=>{g(0,'VERTEX');g(8,1);g(10,v[0]);g(20,Y(v[1]));g(30,0);});g(0,'SEQEND');g(8,1);
     q.nt.forEach(([a,b])=>ln(4,a,b));ln(7,q.gr[0],q.gr[1]);g(0,'TEXT');g(8,1);g(10,q.c[0]);g(20,Y(q.c[1]));g(30,0);g(40,6);g(1,q.n);});
   g(0,'ENDSEC');g(0,'EOF');_dlFile(new Blob([D.join('\r\n')+'\r\n'],{type:'application/dxf'}),_mkName()+'.dxf');showToast('✅ DXF');}
+// 🖨 דף A4 לרוחב (20/12/2026, בקשת המשתמש): השולחן מוקטן (SVG) + נתונים + טבלת חלקים + צריכת בד (מטר לסט × כמות ההזמנה — quantities, אחרת estQty)
+function mkA4(){
+  const m=_mk;if(!m)return;const on=m.items.filter(i=>i.on);if(!on.length){showToast('אין חלקים בשולחן · لا توجد قطع','var(--amber-txt)');return;}
+  const R=m.R,L=_mkLen(),ar=on.reduce((t,i)=>t+m.base[i.p].ar,0),p=(S.products||[]).find(x=>String(x.id)===String(_ps.pid))||{};
+  const oq=(p.quantities||[]).reduce((t,q)=>t+(parseInt(q.qty)||0),0),qty=oq||(+p.estQty||0),perSet=L/1000/m.sets,bad=_mkBad().size,off=m.items.length-on.length;
+  const f=v=>v.toFixed(1),svg='<svg viewBox="-4 -4 '+(L+8)+' '+(m.W+8)+'" style="width:100%;max-height:105mm;display:block;margin:auto;direction:ltr" preserveAspectRatio="xMidYMid meet">'
+    +'<rect x="0" y="0" width="'+L+'" height="'+m.W+'" fill="#faf6ec" stroke="#999" stroke-width="'+(L/600)+'"/>'
+    +on.map(it=>{const s=_mkShape(it),ox=it.ix*R,oy=it.iy*R,b=m.base[it.p],fs=Math.max(m.W/45,Math.min(s.w/6,s.h/3,60));
+      return '<polygon points="'+s.pts.map(v=>f(ox+v[0])+','+f(oy+v[1])).join(' ')+'" fill="'+(bad&&_mkBad().has(it)?'#f08080':MK_COL[b.i%MK_COL.length])+'" stroke="#222" stroke-width="'+(L/900)+'"/>'
+        +'<line x1="'+f(ox+s.gr[0][0])+'" y1="'+f(oy+s.gr[0][1])+'" x2="'+f(ox+s.gr[1][0])+'" y2="'+f(oy+s.gr[1][1])+'" stroke="#1d3557" stroke-width="'+(L/1200)+'"/>'
+        +'<text x="'+f(ox+s.w/2)+'" y="'+f(oy+s.h/2)+'" font-size="'+f(fs)+'" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="bold">'+esc(b.n)+'</text>';}).join('')+'</svg>';
+  const cnt={};on.forEach(i=>{cnt[i.p]=(cnt[i.p]||0)+1;});
+  const rows=_ps.pcs.filter(q=>cnt[q.id]||m.items.some(i=>i.p===q.id)).map(q=>{const b=m.base[q.id],[,w,,h]=_psBB(b.pts),n=m.items.filter(i=>i.p===q.id).length;
+    return '<tr><td><span style="display:inline-block;width:10px;height:10px;background:'+MK_COL[b.i%MK_COL.length]+';border:1px solid #333"></span> '+esc(q.n)+'</td><td>'+(q.q||1)+'</td><td>'+n+(cnt[q.id]!==n?' <span style="color:#b45309">('+(cnt[q.id]||0)+' בשולחן)</span>':'')+'</td>'
+      +'<td dir="ltr">'+(w/10).toFixed(1)+' × '+(h/10).toFixed(1)+'</td><td>'+(b.ar/100).toFixed(0)+'</td><td>'+(b.ar*n/100).toFixed(0)+'</td></tr>';}).join('');
+  const d=new Date(),dt=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+  const kv=(k,v)=>'<div style="border:1px solid #ccc;border-radius:6px;padding:4px 8px"><div style="font-size:9pt;color:#666">'+k+'</div><div style="font-size:12pt;font-weight:700">'+v+'</div></div>';
+  const html='<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>'+esc(_mkName())+'</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:Arial,sans-serif;margin:0;color:#111}'
+    +'table{border-collapse:collapse;width:100%;font-size:10pt}td,th{border:1px solid #bbb;padding:3px 6px;text-align:right}th{background:#eee}</style></head><body>'
+    +'<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><div style="font-size:16pt;font-weight:800">🧩 שולחן גזירה · ماركر القص — '+esc(_ps.style)+(_ps.size?' · מידה '+esc(_ps.size):'')+'</div>'
+    +'<div style="font-size:10pt">'+(p.cust?'לקוח '+esc(p.cust)+' · ':'')+(p.orderNo?'הזמנה '+esc(p.orderNo)+' · ':'')+dt+'</div></div>'
+    +'<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:6px">'
+    +kv('רוחב בד · عرض القماش',(m.W/10)+' ס"מ')+kv('אורך שולחן · طول الماركر','<span dir="ltr">'+(L/1000).toFixed(3)+' m</span>')+kv('ניצול · الاستغلال',(ar/(L*m.W)*100).toFixed(1)+'%')
+    +kv('סטים בשולחן · أطقم',m.sets)+kv('מרווח · المسافة',m.gap+' מ"מ')+kv('מטר לסט · متر للطقم','<span dir="ltr">'+perSet.toFixed(3)+' m</span>')
+    +kv('כמות הזמנה · كمية',qty?qty+(oq?'':' (משוער)'):'—')+kv('בד להזמנה · قماش للطلبية',qty?'<span dir="ltr">'+(perSet*qty).toFixed(1)+' m</span>':'—')+'</div>'
+    +(bad||off?'<div style="color:#b91c1c;font-size:10pt;margin-bottom:4px">⚠ '+(bad?bad+' חלקים חופפים · ':'')+(off?off+' חלקים לא הונחו':'')+'</div>':'')
+    +svg
+    +'<div style="font-size:9pt;color:#666;margin:2px 0 6px">החץ לאורך השולחן = כיוון החוט · ציור מוקטן — לא לגזירה · رسم مصغّر — ليس للقص</div>'
+    +'<table><tr><th>חלק · القطعة</th><th>לסט · للطقم</th><th>בשולחן · في الماركر</th><th>מידות (ס"מ)</th><th>שטח (סמ"ר)</th><th>סה"כ (סמ"ר)</th></tr>'+rows+'</table>'
+    +'</body></html>';
+  _printViaIframe(html);
+}
 </script>
 </body>
 </html>
