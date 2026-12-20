@@ -30,6 +30,8 @@ function renderPatScan(){
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
     +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📷 '+(_ps.ph.length?'תמונה נוספת · صورة أخرى':'צלם / בחר תמונה · صوّر / اختر صورة')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="psPick(this)"></label>'
+    +'<label class="btn" style="font-size:12px;cursor:pointer">📂 מקובץ פלוטר (+MRK) · من ملف البلوتر<input type="file" accept=".hpg,.plt,.hpgl,.mrk,.HPG,.PLT,.MRK" multiple style="display:none" onchange="psPlt(this)"></label>'
+    +(p?.mrkMap?.plt?'<button class="btn" style="font-size:12px" onclick="psFromMrk()">🧵 ממפת הפריסה · من خريطة الفرش</button>':'')
     +(_ps.pcs.length?'<button class="btn primary" style="font-size:12px" onclick="psExport()">💾 DXF לאופטקס · لأوبتكس</button>':'')
     +(_ps.pcs.length?'<button class="btn" style="font-size:12px" onclick="openMarker()">🧩 בניית שולחן · بناء الماركر</button>':'')
     +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="psClose()">✕</button></div>'
