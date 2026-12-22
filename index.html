@@ -26494,8 +26494,8 @@ function psPlt(inp){const fs=[...(inp.files||[])];inp.value='';if(!fs.length||!_
     _plApply(loops.map((L,i)=>_plPiece(L,'P'+(i+1),i)),'מקובץ הפלוטר');
     if(loops.length)setTimeout(()=>alert('⚠ בלי קובץ ה-MRK החלקים נבנים מחיבור הקווים בלבד — חלקים שנגעו זה בזה בשולחן עלולים לצאת לא נכון. בדוק את הרשימה, או בחר את שני הקבצים יחד (HPG + MRK).\nبدون ملف MRK قد تخرج قطع غير صحيحة — اختر الملفين معاً.'),300);
   }catch(e){alert('⚠ '+e.message);}});}
-// mrkMap (מהקובץ או השמור בהזמנה, אחרי _mmAttachPlt) ⇒ חלקים: לכל חלק רק הקווים שלו, הלולאה הגדולה
-function _plFromMap(mm){const out=[];mm.pcs.forEach((r,i)=>{if(!r.o)return;const L=_plChain(_mmOl(r).map(l=>l.map(v=>[v[0]*10,-v[1]*10])),0.8).sort((a,b)=>b.ar-a.ar)[0];
+// mrkMap (מהקובץ או השמור בהזמנה, אחרי _mmAttachPlt) ⇒ חלקים: לכל חלק רק הקווים שלו, הלולאה הגדולה. סובלנות 8 מ"מ: אופטקס משאיר רווח ~6 מ"מ בין קטעי המתאר (14778, גרסה 21)
+function _plFromMap(mm){const out=[];mm.pcs.forEach((r,i)=>{if(!r.o)return;const L=_plChain(_mmOl(r).map(l=>l.map(v=>[v[0]*10,-v[1]*10])),8).sort((a,b)=>b.ar-a.ar)[0];
     if(L)out.push(_plPiece(L,(String(r.n)+' '+String(r.s)).trim(),i));});return out;}
 // 🧵 מהצורות שכבר שמורות ב"מפת פריסה" של ההזמנה (mrkMap.pcs[].o) — בלי לבחור קובץ
 function psFromMrk(){const p=(S.products||[]).find(x=>String(x.id)===String(_ps?.pid)),mm=_mmClean(p?.mrkMap);if(!mm?.plt)return;_plApply(_plFromMap(mm),'ממפת הפריסה');}
