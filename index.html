@@ -243,7 +243,10 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
   #tabbar,.nav-bg{display:none}
 }
 /* מסך נמוך (לפטופ) — התפריט צפוף יותר כדי שייכנס בלי גלילה */
-@media(min-width:900px) and (max-height:900px){.nav{padding:8px 10px}.nav .nb{padding:5px 12px;font-size:13px;line-height:1.3}.nav-g+.nav-g{margin-top:7px}.nav-t{padding-bottom:1px}}
+@media(min-width:900px) and (max-height:900px){.nav{padding:8px 10px}.nav .nb{padding:5px 12px;font-size:13px;line-height:1.3}.nav-g+.nav-g{margin-top:7px}.nav-t{padding-bottom:3px}}
+@media(min-width:900px) and (max-width:1300px){#app-screen{grid-template-columns:180px minmax(0,1fr)}.nav{padding-inline:6px}}
+/* היסטוריית משימות: שהכפתורים יישארו בשורה של השלב */
+#tk-hist .btn{padding:3px 6px!important}#tk-hist .badge{padding:2px 7px}#tk-hist .task-stage-row{gap:5px}
 @media(max-width:899.98px){
   #tabbar{position:fixed;bottom:0;left:0;right:0;z-index:150;display:flex;background:var(--bg);border-top:1px solid var(--b);box-shadow:0 -2px 12px rgba(20,50,58,.08);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .tb{flex:1 1 0;min-width:0;height:54px;border:none;background:none;color:var(--txt2);font:500 12px/1.2 inherit;font-family:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--r);position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -266,6 +269,10 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
   /* כל מה שצף בתחתית עולה מעל הסרגל */
   #floating-msg-btn{bottom:calc(78px + env(safe-area-inset-bottom))!important}
   #vc-fab{bottom:calc(138px + env(safe-area-inset-bottom))!important}
+  /* בלי כפתור "הודעה למנהל" (מנהל) — המיקרופון יורד למקומו */
+  body:has(#floating-msg-btn:is([style*="display: none"],[style*="display:none"])) #vc-fab{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+  /* חלון "עוד" פתוח — הכפתורים הצפים כיסו עמודים בתוכו */
+  body.nav-open :is(#vc-fab,#floating-msg-btn){display:none!important}
   #ai-chat-panel{bottom:calc(74px + env(safe-area-inset-bottom))!important}
   #mgr-bulk-bar{bottom:calc(63px + env(safe-area-inset-bottom))!important}
   #fb-status{bottom:calc(74px + env(safe-area-inset-bottom))}
@@ -469,7 +476,7 @@ body [style*="font-size:11px"],body [style*="font-size: 11px"],body [style*="fon
       <button class="nb hidden" onclick="goPage('costs')" id="nb-costs">💰 <span data-i18n="nav_costs">עלויות</span></button>
       <button class="nb hidden" onclick="goPage('expenses')" id="nb-expenses">💸 <span data-i18n="nav_expenses">הוצאות</span></button>
       <button class="nb hidden" onclick="goPage('cashbox')" id="nb-cashbox">🧾 <span data-i18n="nav_cashbox">קופה</span></button>
-      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span>רואה חשבון</span></button>
+      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span data-i18n="nav_acct">רואה חשבון</span></button>
     </div>
     <div class="nav-g">
       <div class="nav-t" data-i18n="nav_g_set">הגדרות</div>
@@ -672,13 +679,13 @@ body [style*="font-size:11px"],body [style*="font-size: 11px"],body [style*="fon
       <div class="card"><div class="mlbl" data-i18n="tasks_units">יחידות</div><div class="mval" id="tk-units">0</div></div>
     </div>
     <div class="g2">
-      <div><div class="sec">משימות פעילות</div><div id="tk-active-list"></div></div>
+      <div><div class="sec" data-i18n="tk_active_t">משימות פעילות</div><div id="tk-active-list"></div></div>
       <div class="card">
-        <div class="sec">היסטוריה</div>
+        <div class="sec" data-i18n="tk_hist_t">היסטוריה</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-          <input id="tk-f-name" type="text" placeholder="🔍 שם עובד" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
-          <input id="tk-f-prod" type="text" placeholder="🔍 מספר מוצר" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
-          <input id="tk-f-type" type="text" placeholder="🔍 שם משימה" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
+          <input id="tk-f-name" type="text" data-i18n-ph="tk_f_name" placeholder="🔍 שם עובד" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
+          <input id="tk-f-prod" type="text" data-i18n-ph="tk_f_prod" placeholder="🔍 מספר מוצר" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
+          <input id="tk-f-type" type="text" data-i18n-ph="tk_f_type" placeholder="🔍 שם משימה" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
           <input id="tk-f-date" type="date" style="flex:1;min-width:110px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
           <button class="btn" style="font-size:11px;padding:4px 10px" onclick="['tk-f-name','tk-f-prod','tk-f-type','tk-f-date'].forEach(id=>document.getElementById(id).value='');_tkHistLimit=20;renderTaskHist()">✕ נקה</button>
         </div>
@@ -2121,7 +2128,7 @@ const LANGS={
     bc_pending_scan:'⚠ יש ברקוד סרוק שטרם נוסף לסל — לחץ "התחל / משימה" כדי להוסיפו, או נקה את השדה',
     bc_tasks_in_cart:'משימות בסל',
     nav_kiosk:'מסך תצוגה',
-    nav_g_prod:'ייצור',nav_g_ppl:'עובדים',nav_g_mon:'כספים',nav_g_set:'הגדרות',nav_more:'עוד',
+    nav_g_prod:'ייצור',nav_g_ppl:'עובדים',nav_g_mon:'כספים',nav_g_set:'הגדרות',nav_more:'עוד',nav_acct:'רואה חשבון',tk_active_t:'משימות פעילות',tk_hist_t:'היסטוריה',tk_f_name:'🔍 שם עובד',tk_f_prod:'🔍 מספר מוצר',tk_f_type:'🔍 שם משימה',
     kiosk_title:'📺 מסך תצוגה — משימות פעילות',
     kiosk_active:'פעילות',
     kiosk_over:'חריגות',
@@ -2426,7 +2433,7 @@ const LANGS={
     bc_pending_scan:'⚠ يوجد باركود ممسوح لم يُضف إلى السلة — اضغط "ابدأ / المهمة" لإضافته، أو امسح الحقل',
     bc_tasks_in_cart:'مهام في السلة',
     nav_kiosk:'شاشة العرض',
-    nav_g_prod:'الإنتاج',nav_g_ppl:'العمال',nav_g_mon:'المالية',nav_g_set:'الإعدادات',nav_more:'المزيد',
+    nav_g_prod:'الإنتاج',nav_g_ppl:'العمال',nav_g_mon:'المالية',nav_g_set:'الإعدادات',nav_more:'المزيد',nav_acct:'المحاسب',tk_active_t:'المهام النشطة',tk_hist_t:'السجل',tk_f_name:'🔍 اسم العامل',tk_f_prod:'🔍 رقم المنتج',tk_f_type:'🔍 اسم المهمة',
     kiosk_title:'📺 شاشة العرض — المهام النشطة',
     kiosk_active:'نشطة',
     kiosk_over:'تجاوزات',
@@ -2731,7 +2738,7 @@ const LANGS={
     bc_pending_scan:'⚠ A scanned barcode was not added to the cart — press "Start / task" to add it, or clear the field',
     bc_tasks_in_cart:'tasks in cart',
     nav_kiosk:'Display board',
-    nav_g_prod:'Production',nav_g_ppl:'Workers',nav_g_mon:'Finance',nav_g_set:'Settings',nav_more:'More',
+    nav_g_prod:'Production',nav_g_ppl:'Workers',nav_g_mon:'Finance',nav_g_set:'Settings',nav_more:'More',nav_acct:'Accountant',tk_active_t:'Active tasks',tk_hist_t:'History',tk_f_name:'🔍 Worker',tk_f_prod:'🔍 Product no.',tk_f_type:'🔍 Task',
     kiosk_title:'📺 Display board — active tasks',
     kiosk_active:'active',
     kiosk_over:'overruns',

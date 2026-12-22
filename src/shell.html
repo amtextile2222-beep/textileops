@@ -203,7 +203,7 @@
       <button class="nb hidden" onclick="goPage('costs')" id="nb-costs">💰 <span data-i18n="nav_costs">עלויות</span></button>
       <button class="nb hidden" onclick="goPage('expenses')" id="nb-expenses">💸 <span data-i18n="nav_expenses">הוצאות</span></button>
       <button class="nb hidden" onclick="goPage('cashbox')" id="nb-cashbox">🧾 <span data-i18n="nav_cashbox">קופה</span></button>
-      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span>רואה חשבון</span></button>
+      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span data-i18n="nav_acct">רואה חשבון</span></button>
     </div>
     <div class="nav-g">
       <div class="nav-t" data-i18n="nav_g_set">הגדרות</div>
@@ -406,13 +406,13 @@
       <div class="card"><div class="mlbl" data-i18n="tasks_units">יחידות</div><div class="mval" id="tk-units">0</div></div>
     </div>
     <div class="g2">
-      <div><div class="sec">משימות פעילות</div><div id="tk-active-list"></div></div>
+      <div><div class="sec" data-i18n="tk_active_t">משימות פעילות</div><div id="tk-active-list"></div></div>
       <div class="card">
-        <div class="sec">היסטוריה</div>
+        <div class="sec" data-i18n="tk_hist_t">היסטוריה</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-          <input id="tk-f-name" type="text" placeholder="🔍 שם עובד" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
-          <input id="tk-f-prod" type="text" placeholder="🔍 מספר מוצר" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
-          <input id="tk-f-type" type="text" placeholder="🔍 שם משימה" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
+          <input id="tk-f-name" type="text" data-i18n-ph="tk_f_name" placeholder="🔍 שם עובד" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
+          <input id="tk-f-prod" type="text" data-i18n-ph="tk_f_prod" placeholder="🔍 מספר מוצר" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
+          <input id="tk-f-type" type="text" data-i18n-ph="tk_f_type" placeholder="🔍 שם משימה" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
           <input id="tk-f-date" type="date" style="flex:1;min-width:110px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
           <button class="btn" style="font-size:11px;padding:4px 10px" onclick="['tk-f-name','tk-f-prod','tk-f-type','tk-f-date'].forEach(id=>document.getElementById(id).value='');_tkHistLimit=20;renderTaskHist()">✕ נקה</button>
         </div>

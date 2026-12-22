@@ -17,7 +17,10 @@
   #tabbar,.nav-bg{display:none}
 }
 /* מסך נמוך (לפטופ) — התפריט צפוף יותר כדי שייכנס בלי גלילה */
-@media(min-width:900px) and (max-height:900px){.nav{padding:8px 10px}.nav .nb{padding:5px 12px;font-size:13px;line-height:1.3}.nav-g+.nav-g{margin-top:7px}.nav-t{padding-bottom:1px}}
+@media(min-width:900px) and (max-height:900px){.nav{padding:8px 10px}.nav .nb{padding:5px 12px;font-size:13px;line-height:1.3}.nav-g+.nav-g{margin-top:7px}.nav-t{padding-bottom:3px}}
+@media(min-width:900px) and (max-width:1300px){#app-screen{grid-template-columns:180px minmax(0,1fr)}.nav{padding-inline:6px}}
+/* היסטוריית משימות: שהכפתורים יישארו בשורה של השלב */
+#tk-hist .btn{padding:3px 6px!important}#tk-hist .badge{padding:2px 7px}#tk-hist .task-stage-row{gap:5px}
 @media(max-width:899.98px){
   #tabbar{position:fixed;bottom:0;left:0;right:0;z-index:150;display:flex;background:var(--bg);border-top:1px solid var(--b);box-shadow:0 -2px 12px rgba(20,50,58,.08);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .tb{flex:1 1 0;min-width:0;height:54px;border:none;background:none;color:var(--txt2);font:500 12px/1.2 inherit;font-family:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--r);position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -40,6 +43,10 @@
   /* כל מה שצף בתחתית עולה מעל הסרגל */
   #floating-msg-btn{bottom:calc(78px + env(safe-area-inset-bottom))!important}
   #vc-fab{bottom:calc(138px + env(safe-area-inset-bottom))!important}
+  /* בלי כפתור "הודעה למנהל" (מנהל) — המיקרופון יורד למקומו */
+  body:has(#floating-msg-btn:is([style*="display: none"],[style*="display:none"])) #vc-fab{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+  /* חלון "עוד" פתוח — הכפתורים הצפים כיסו עמודים בתוכו */
+  body.nav-open :is(#vc-fab,#floating-msg-btn){display:none!important}
   #ai-chat-panel{bottom:calc(74px + env(safe-area-inset-bottom))!important}
   #mgr-bulk-bar{bottom:calc(63px + env(safe-area-inset-bottom))!important}
   #fb-status{bottom:calc(74px + env(safe-area-inset-bottom))}
