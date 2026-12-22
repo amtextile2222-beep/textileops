@@ -8,7 +8,7 @@
 <meta http-equiv="Pragma" content="no-cache"/>
 <meta http-equiv="Expires" content="0"/>
 <title>TextileOps — ניהול מפעל בגדים</title>
-<meta name="theme-color" content="#2D6470"/>
+<meta name="theme-color" content="#173F49"/>
 <meta name="google" content="notranslate"/>
 <link rel="manifest" href="manifest.json"/>
 <link rel="icon" type="image/png" href="icon-192.png"/>
@@ -16,6 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="TextileOps"/>
+<link rel="preload" href="fonts/rubik-he.woff2" as="font" type="font/woff2" crossorigin/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -284,17 +285,6 @@ body:has([style*="position: fixed"][style*="inset: 0px"]:not(.hidden):not([style
   /* מקלדת פתוחה — הסרגל לא תופס מקום מעליה */
   body.kb #tabbar{display:none}
 }
-/* 👷 כרטיס המשימה הפעילה של העובדת (_tkHeroHtml) */
-.tk-hero{padding:1.1rem;border-width:2px;border-color:var(--blue-txt);margin-bottom:12px}
-.tk-hero.late{border-color:var(--red-txt)}.tk-hero.paused{border-color:var(--b2);opacity:.85}
-.tk-step{font-size:24px;font-weight:800;line-height:1.25}
-.tk-steps>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--b)}.tk-steps b{font-size:19px;line-height:1.25}.tk-steps span{font-size:14px;color:var(--txt2);white-space:nowrap}
-.tk-time{text-align:center;margin:12px 0;padding:12px;background:var(--bg2);border-radius:var(--r)}
-.tk-hero .task-tmr{font-size:40px;line-height:1.1;direction:ltr}.tk-hero .task-cd{font-size:18px;margin-top:6px;color:var(--green-txt)}.tk-hero .task-cd.warn{color:var(--amber-txt)}.tk-hero .task-cd.late{color:var(--red-txt)}
-.tk-exp{font-size:14px;color:var(--txt2);margin-top:6px}
-.tk-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tk-tile{background:var(--bg2);border-radius:var(--r);padding:8px 12px}.tk-tile div{font-size:13px;color:var(--txt2)}.tk-tile b{font-size:20px;line-height:1.3}.tk-tile small{font-size:14px;color:var(--green-txt)}
-.tk-foot{font-size:14px;color:var(--txt2);margin-top:10px}
 details#bc-help[open]>summary{margin-bottom:.75rem!important}
 /* 🔠 (22/12/2026) טקסט קטן ב-style מוטבע — מוגדל רק על המסך. הדפסות/PDF/מדבקות נבנות ב-iframe בלי הקובץ הזה ולא מושפעות */
 body [style*="font-size:9px"],body [style*="font-size: 9px"],body [style*="font-size:9.5px"],body [style*="font-size:10px"],body [style*="font-size: 10px"]{font-size:12px!important}
@@ -303,6 +293,74 @@ body [style*="font-size:11px"],body [style*="font-size: 11px"],body [style*="fon
 @supports (-webkit-touch-callout:none){
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}
 }
+/* 🎨 (22/12/2026) עיצוב "נועז" (בחירת המשתמש): סרגל עליון ומשימה פעילה על רקע כהה (--top), פס התקדמות כתום, גופן Rubik (עברית+ערבית+לטינית),
+   כרטיסים בלי מסגרת. נטען אחרון (לפי שם) וגובר על app.css/nav.css. הדפסות ב-iframe לא מושפעות */
+@font-face{font-family:Rubik;font-weight:300 900;font-display:swap;src:url(fonts/rubik-la.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+20AC,U+2122,U+2190-2193,U+2212}
+@font-face{font-family:Rubik;font-weight:300 900;font-display:swap;src:url(fonts/rubik-he.woff2) format('woff2');unicode-range:U+0590-05FF,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-weight:300 900;font-display:swap;src:url(fonts/rubik-ar.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFC}
+:root{
+  --top:#173F49;--top2:#31606B;--top-txt:#D3E3E6;--hot:#FF8A4C;
+  --bg2:#f0f5f5;--bg3:#e9f0f0;--txt:#14272C;--txt2:#465a60;--txt3:#5f7177;
+  --b:rgba(20,50,58,.10);--b2:rgba(20,50,58,.20);--brd:rgba(20,50,58,.18);--border:rgba(20,50,58,.18);
+  --sh:0 1px 2px rgba(20,50,58,.05),0 6px 20px rgba(20,50,58,.05);--r:12px;--rl:20px;
+}
+@media(prefers-color-scheme:dark){:root{
+  --top:#123640;--top2:#2b5661;
+  --bg:#17262b;--bg2:#1f3238;--bg3:#0e191d;--txt:#e9f1f2;--txt2:#b3c4c8;--txt3:#93a7ac;
+  --b:rgba(255,255,255,.09);--b2:rgba(255,255,255,.18);--brd:rgba(255,255,255,.16);--border:rgba(255,255,255,.16);
+  --blue-bg:#214650;--sh:none;
+}}
+body{font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+.task-tmr,.task-cd,.bc-seg{font-family:inherit;font-variant-numeric:tabular-nums}
+.card,.task-card{border-color:transparent}
+.badge{border-color:transparent}
+.pfill{background:var(--hot)}
+.btn{border-color:var(--b2)}
+.btn.primary{border-color:var(--acc)}
+.btn.success,.btn.danger,.btn.warn{border-color:transparent}
+.modal,.login-box{border-radius:22px}
+/* סרגל עליון כהה */
+.topbar{background:var(--top);box-shadow:none}
+.topbar .logo,.topbar .logo .ico,.topbar #top-name{color:#fff!important}
+.topbar #top-role{color:var(--top-txt)!important}
+.topbar .btn{background:rgba(255,255,255,.13)!important;color:#fff!important;border-color:transparent}
+.topbar #enable-notif-btn{color:#FFC078!important}
+.topbar .lang-btn.active{background:rgba(255,255,255,.13);border-color:transparent;box-shadow:none;color:#fff}
+.topbar .av{background:#fff;color:#173F49}
+.topbar #sync-dot{box-shadow:0 0 0 2px var(--top)}
+.nb.active,.nav .nb.active{background:var(--top);color:#fff}
+.tb.active{background:none}
+.tb.active::before{content:'';position:absolute;top:-4px;width:32px;height:4px;border-radius:0 0 4px 4px;background:var(--hot)}
+/* כניסה */
+#login-screen,#face-auth-screen,#face-reg-screen{background:var(--top)!important}
+:is(#login-screen,#face-auth-screen,#face-reg-screen)>div:not(.login-box):not(.lang-switcher),:is(#login-screen,#face-auth-screen,#face-reg-screen)>div:not(.login-box):not(.lang-switcher) div{color:#fff!important}
+/* פס התקדמות מול הצפי (‎_tkBar, מתעדכן ב-tick) */
+.tk-bar{height:6px;border-radius:9px;background:var(--bg3);overflow:hidden;margin-top:9px}
+.tk-bar i{display:block;height:100%;border-radius:9px;background:var(--hot);transition:width .9s linear}
+.tk-bar.late i{background:var(--red-txt)}
+/* 👷 המשימה הפעילה של העובדת (_tkHeroHtml) */
+.tk-hero{margin-bottom:14px}
+.tk-top{background:var(--top);color:#fff;border-radius:24px;padding:16px 18px 18px}
+.tk-hero.late .tk-top{background:#8A1F1B}.tk-hero.paused .tk-top{background:#4A5B60}
+.tk-step{font-size:24px;font-weight:700;line-height:1.25}
+.tk-steps>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.16)}
+.tk-steps b{font-size:19px;line-height:1.25}.tk-steps span{font-size:14px;color:var(--top-txt);white-space:nowrap}
+.tk-prod{font-size:15px;color:var(--top-txt);margin-top:3px}.tk-hero:is(.late,.paused) :is(.tk-prod,.tk-exp,.tk-steps span){color:#fff}
+.tk-hero .task-tmr{font-size:52px;font-weight:700;line-height:1.15;direction:ltr;text-align:center;color:#fff;margin-top:8px}
+.tk-hero .tk-bar{height:10px;background:rgba(255,255,255,.2);margin:6px 0 10px}.tk-hero .tk-bar.late i{background:#fff}
+.tk-cdr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tk-hero .task-cd{font-size:18px;color:#fff}.tk-hero .task-cd.warn{color:#FFC078}
+.tk-exp{font-size:14px;color:var(--top-txt)}
+.tk-pau{font-size:20px;font-weight:700;margin-top:12px}
+.tk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:10px}
+.tk-tile{background:var(--bg);border-radius:16px;padding:10px 12px;box-shadow:var(--sh);min-width:0}
+.tk-tile div{font-size:13px;color:var(--txt2)}.tk-tile b{font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+.tk-foot{font-size:14px;color:var(--txt2);margin:10px 4px 0}
+/* טלפון: המשימה הראשונה ממשיכה את הסרגל העליון */
+@media(max-width:899.98px){
+  .tk-lead .tk-hero:first-child .tk-top{margin:-1rem -1rem 0;border-radius:0 0 26px 26px;padding:14px 1.25rem 20px}
+}
+.g2:has(.tk-lead)>div>#tk-act-title{display:none}
 </style>
 </head>
 <body>
@@ -8920,7 +8978,7 @@ function renderTasks(){
   }else{document.getElementById('tk-avg').textContent='—';}
   const fn=document.getElementById('tk-f-name');if(fn)fn.style.display=isMgr?'':'none';
   const pr=document.getElementById('worker-personal-report');if(pr)pr.style.display=isMgr?'none':'';
-  _tkLayout(isMgr);
+  _tkLayout(isMgr,visActive.length);
   const at=document.getElementById('tk-act-title');if(at)at.textContent=isMgr?(T.tk_active_t||'משימות פעילות'):_tk('mine');
   const al=document.getElementById('tk-active-list');
   if(!visActive.length){
@@ -8985,20 +9043,21 @@ function _tkCardHtml(g){
         <div><div style="font-size:13px;font-weight:500;color:var(--txt)">${esc(lead.workerName)}${multi?` <span class="badge gray" style="font-size:10px">${tasks.length} ${_tk('steps')}</span>`:''}</div><div style="font-size:11px;color:var(--txt3)">${esc(lead.dept)}${lead.station?` · <span style="color:var(--green-txt)">📍 ${esc(lead.station)}</span>`:''}</div></div>
         <div style="display:flex;align-items:center;gap:6px">${timerBlock}${multi?'':_taskActions(lead)}</div>
       </div>`;
+    const bar=hasExp&&!allPaused?_tkBar(lead.id,elapsedSec,expSec,cls):'';
     if(!multi){
       // משימה בודדת — כרטיס רגיל
       return`<div class="task-card" style="${allPaused?'opacity:.75;background:var(--hover,#f8f8f8)':''}">
         ${header}
         <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
           ${prodChips}${lead.taskType?`<span class="badge gray">📋 ${esc(lead.taskType)}</span>`:''}${expLabel}${pausedBadge}${statusBadge}
-        </div>
+        </div>${bar}
         ${_prevTotalHtml(lead)}
       </div>`;
     }
     // קבוצה — מסגרת אחת, טיימר משותף, שורת שלב לכל משימה
     return`<div class="task-card" style="${allPaused?'opacity:.75;background:var(--hover,#f8f8f8)':''}">
       ${header}
-      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">${prodChips}${expLabel}${pausedBadge}${statusBadge}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">${prodChips}${expLabel}${pausedBadge}${statusBadge}</div>${bar}
       <div class="task-group-stages">
         ${tasks.map(t=>`<div class="task-stage-row">
           <span class="badge gray">📋 ${esc(t.taskType||'—')}</span>
@@ -9012,24 +9071,31 @@ function _tkCardHtml(g){
 }
 
 // 👷 (22/12/2026) המשימה של העובדת — כרטיס גדול בראש המסך: שלב, זמן, מידה/כמות/צבע/מוצר. אותם מזהים (tmr-/cd-) ⇒ ה-tick מעדכן
+// פס התקדמות מול הצפי — אותו מזהה כמו הטיימר, ה-tick מעדכן
+const _tkPct=(el,exp)=>Math.min(100,Math.max(2,el/exp*100)).toFixed(1)+'%';
+const _tkBar=(id,el,exp,cls)=>`<div class="tk-bar ${cls}" id="pb-${id}"><i style="width:${_tkPct(el,exp)}"></i></div>`;
 function _tkHeroHtml(tasks,o){
   const t0=tasks[0],multi=tasks.length>1,qty=t=>+t.qty>0?t.qty+' '+_tk('u'):_tk('openq');
   const tile=(k,v)=>v?`<div class="tk-tile"><div>${_tk(k)}</div><b>${v}</b></div>`:'';
   const same=f=>tasks.every(t=>String(f(t)||'')===String(f(t0)||''));
   const sz=t=>t.size?esc(szLblT(t.cust,t.prod,t.size)):'';
-  return`<div class="task-card tk-hero${o.allPaused?' paused':o.cls==='late'?' late':''}">
-    ${multi?`<div class="tk-steps">${tasks.map(t=>`<div><b>${esc(t.taskType||'—')}</b>${same(qty)&&same(sz)?'':`<span>${sz(t)?_tk('size')+' '+sz(t)+' · ':''}${qty(t)}</span>`}</div>`).join('')}</div>`:`<div class="tk-step">${esc(t0.taskType||'—')}</div>`}
-    ${o.allPaused?`<div class="tk-time"><span class="badge blue" style="font-size:16px">⏸ ${o.T.task_paused} · ${_tkM(t0.accumulatedSec||0)}</span></div>`
-      :`<div class="tk-time"><div class="task-tmr ${o.cls}" id="tmr-${t0.id}" data-ids="${o.ids}" data-exp="${o.expSec}">${fmtS(o.elapsedSec)}</div>${o.hasExp?`<div class="task-cd ${o.cls}" id="cd-${t0.id}">${fmtCountdown(o.expSec-o.elapsedSec)}</div><div class="tk-exp">🎯 ${_tk('exp')} ${_tkE(o.expSec/60)}</div>`:''}</div>`}
-    <div class="tk-tiles">${same(sz)?tile('size',sz(t0)):''}${same(qty)?tile('qty',qty(t0)):''}${same(t=>t.col)?tile('color',_tkC(t0.col)):''}${tile('prod',esc(t0.prod)+(taskOrderLbl(t0)?' <small>'+taskOrderLbl(t0)+'</small>':''))}</div>
-    <div class="tk-foot">${esc(t0.dept||'')}${t0.station?' · 📍 '+esc(t0.station):''}</div>
-    ${_prevTotalHtml(t0)}
+  return`<div class="tk-hero${o.allPaused?' paused':o.cls==='late'?' late':''}">
+    <div class="tk-top">
+      ${multi?`<div class="tk-steps">${tasks.map(t=>`<div><b>${esc(t.taskType||'—')}</b>${same(qty)&&same(sz)?'':`<span>${sz(t)?_tk('size')+' '+sz(t)+' · ':''}${qty(t)}</span>`}</div>`).join('')}</div>`:`<div class="tk-step">${esc(t0.taskType||'—')}</div>`}
+      <div class="tk-prod">${_tk('prod')} ${esc(t0.prod)}${taskOrderLbl(t0)?' · '+_tk('order')+' '+taskOrderLbl(t0):''}</div>
+      ${o.allPaused?`<div class="tk-pau">⏸ ${o.T.task_paused} · ${_tkM(t0.accumulatedSec||0)}</div>`
+        :`<div class="task-tmr ${o.cls}" id="tmr-${t0.id}" data-ids="${o.ids}" data-exp="${o.expSec}">${fmtS(o.elapsedSec)}</div>${o.hasExp?_tkBar(t0.id,o.elapsedSec,o.expSec,o.cls)+`<div class="tk-cdr"><div class="task-cd ${o.cls}" id="cd-${t0.id}">${fmtCountdown(o.expSec-o.elapsedSec)}</div><div class="tk-exp">🎯 ${_tk('exp')} ${_tkE(o.expSec/60)}</div></div>`:''}`}
+    </div>
+    <div class="tk-tiles">${same(sz)?tile('size',sz(t0)):''}${same(qty)?tile('qty',qty(t0)):''}${same(t=>t.col)?tile('color',_tkC(t0.col)):''}</div>
+    <div class="tk-foot">${esc(t0.dept||'')}${t0.station?' · 📍 '+esc(t0.station):''}${_prevTotalHtml(t0)}</div>
   </div>`;
 }
 // סיכומים + "שלח הודעה": אצל עובדת מתחת למשימה הפעילה, אצל מנהל/אחראי בראש העמוד כמו קודם
-function _tkLayout(isMgr){
+function _tkLayout(isMgr,vis){
   const st=document.getElementById('tk-stats'),msg=document.getElementById('worker-send-msg-bar'),act=document.getElementById('tk-active-list'),pg=document.getElementById('page-tasks');
   if(!st||!act||!pg)return;
+  act.classList.toggle('tk-lead',!isMgr&&!!vis);
+  const nb=document.getElementById('worker-notif-bar');if(nb&&!isMgr&&nb.parentElement===pg)act.after(nb);else if(nb&&isMgr&&nb.parentElement!==pg)pg.prepend(nb);
   const low=st.parentElement!==pg;
   if(!isMgr&&!low){act.after(st);if(msg)st.before(msg);}
   else if(isMgr&&low){pg.prepend(st);if(msg)pg.prepend(msg);}
@@ -9605,6 +9671,8 @@ setInterval(()=>{
     el.className='task-tmr'+(cls?' '+cls:'');
     const cd=document.getElementById('cd-'+el.id.slice(4));
     if(cd){cd.textContent=fmtCountdown(expSec-elapsedSec);cd.className='task-cd'+(cls?' '+cls:'');}
+    const pb=document.getElementById('pb-'+el.id.slice(4));
+    if(pb&&expSec>0){pb.firstElementChild.style.width=_tkPct(elapsedSec,expSec);pb.className='tk-bar'+(cls?' '+cls:'');const h=pb.closest('.tk-hero');if(h)h.classList.toggle('late',cls==='late');}
     const rb=document.getElementById('rmd-'+el.id.slice(4));
     if(rb)rb.style.display=cls==='late'?'':'none';
   });
