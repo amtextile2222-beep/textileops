@@ -155,9 +155,9 @@ function renderMarker(){
   const inp='font-size:14px;padding:5px;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)',lbl='font-size:11px;color:var(--txt3);display:flex;flex-direction:column;gap:2px',b='class="btn" style="font-size:12px"';
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:12px;max-width:1400px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
-    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧩 בניית שולחן · بناء الماركر · '+esc(_ps.style)+(_ps.size?' · '+esc(_ps.size):'')+'</div>'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧩 בניית שולחן · بناء الماركر · '+esc(_ps.style)+(_ps.size?' · '+esc(_ps.size):'')+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="mkClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<button '+b+' onclick="mkA4()">🖨 דף A4 · ورقة A4</button><button '+b+' onclick="mkHpgl()">🖨 פלוטר HPGL · للبلوتر</button><button '+b+' onclick="mkPdf()">📄 PDF 1:1</button><button '+b+' onclick="mkDxf()">💾 DXF</button>'
-    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="mkClose()">✕</button></div>'
+    +'</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">'
     +'<label style="'+lbl+'">רוחב בד (ס"מ) · عرض القماش (سم)<input type="number" min="20" step="0.5" value="'+(m.W/10)+'" onchange="mkSet(\'W\',Math.max(200,(+this.value||150)*10))" style="'+inp+';width:80px"></label>'
     +'<label style="'+lbl+'">מרווח (מ"מ) · المسافة (مم)<input type="number" min="0" max="30" value="'+m.gap+'" onchange="mkSet(\'gap\',Math.max(0,Math.min(30,+this.value||0)))" style="'+inp+';width:64px"></label>'

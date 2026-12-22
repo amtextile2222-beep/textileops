@@ -1000,12 +1000,12 @@ function renderMrkMap(){
   const ob=document.getElementById('mm-box'),sc=ob?[ob.scrollLeft,ob.scrollTop]:null;
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:16px;max-width:1100px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
-    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧵 מפת פריסה · خريطة الفرش · '+esc(p.cust)+'/'+esc(p.prod)+'</div>'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧵 מפת פריסה · خريطة الفرش · '+esc(p.cust)+'/'+esc(p.prod)+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="mmClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📂 '+(m?'קובץ אחר':'טען קובץ MRK')+'<input type="file" accept=".mrk,.MRK" style="display:none" onchange="mmLoad(this)"></label>'
     +(m?'<label class="btn" style="font-size:12px;cursor:pointer">📐 '+(m.plt?'קובץ פלוטר אחר':'קובץ פלוטר (HPG/PLT)')+'<input type="file" accept=".hpg,.plt,.hpgl,.HPG,.PLT" style="display:none" onchange="mmLoadPlt(this)"></label>':'')
     +(m&&_mm.dirty?'<button class="btn primary" style="font-size:12px" onclick="mmSave()">💾 שמור · حفظ</button>':'')
     +(m?'<button class="btn" style="font-size:12px" onclick="mmPrint()">🖨 הדפס</button>':'')
-    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="mmClose()">✕</button></div>'
+    +'</div>'
     +(!m?'<div style="padding:24px;text-align:center;color:var(--txt3);font-size:14px">טען את קובץ הציור (MRK של Optitex) — יוצגו כל החלקים לפי מידה, ובדיקה שהקדמי והגב (והשרוולים) נופלים על אותו פס.<br>حمّل ملف الرسم (MRK) لعرض القطع وفحص تطابق الخطوط.</div>'
     :'<div style="font-size:12px;color:var(--txt3);margin-bottom:8px">'+esc(m.name||'')+(m.date?' · '+esc(m.date):'')+' · אורך <b style="color:var(--txt)">'+_crM(m.len/100)+' מ\'</b> · רוחב <b style="color:var(--txt)">'+m.wid+' ס"מ</b> · '+m.pcs.length+' חלקים'+(m.plt?' · 📐 צורות מקובץ הפלוטר':'')
       +(p.mrkMap?.at&&!_mm.dirty?' · נשמר '+new Date(p.mrkMap.at).toLocaleDateString('he-IL')+(p.mrkMap.by?' — '+esc(p.mrkMap.by):''):'')+'</div>'

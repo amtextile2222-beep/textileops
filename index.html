@@ -374,6 +374,8 @@ body{font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
 .at-row .badge{white-space:nowrap}
 .at-more{border:0;background:none;color:var(--blue-txt);font:inherit;font-size:13px;padding:8px 12px;min-height:40px;cursor:pointer}
 .at-hit{outline:3px solid var(--hot);outline-offset:2px}
+/* חלונות הגזירה: בלי סמן I מעל טקסט (סגירת חלון חושפת את החלון שמתחתיו, וזה נראה כאילו ה-X לא עבד) */
+#cr-wrap,#ps-wrap,#mk-wrap,#mm-wrap{cursor:default}
 </style>
 </head>
 <body>
@@ -4308,12 +4310,12 @@ function renderMrkMap(){
   const ob=document.getElementById('mm-box'),sc=ob?[ob.scrollLeft,ob.scrollTop]:null;
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:16px;max-width:1100px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
-    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧵 מפת פריסה · خريطة الفرش · '+esc(p.cust)+'/'+esc(p.prod)+'</div>'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧵 מפת פריסה · خريطة الفرش · '+esc(p.cust)+'/'+esc(p.prod)+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="mmClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📂 '+(m?'קובץ אחר':'טען קובץ MRK')+'<input type="file" accept=".mrk,.MRK" style="display:none" onchange="mmLoad(this)"></label>'
     +(m?'<label class="btn" style="font-size:12px;cursor:pointer">📐 '+(m.plt?'קובץ פלוטר אחר':'קובץ פלוטר (HPG/PLT)')+'<input type="file" accept=".hpg,.plt,.hpgl,.HPG,.PLT" style="display:none" onchange="mmLoadPlt(this)"></label>':'')
     +(m&&_mm.dirty?'<button class="btn primary" style="font-size:12px" onclick="mmSave()">💾 שמור · حفظ</button>':'')
     +(m?'<button class="btn" style="font-size:12px" onclick="mmPrint()">🖨 הדפס</button>':'')
-    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="mmClose()">✕</button></div>'
+    +'</div>'
     +(!m?'<div style="padding:24px;text-align:center;color:var(--txt3);font-size:14px">טען את קובץ הציור (MRK של Optitex) — יוצגו כל החלקים לפי מידה, ובדיקה שהקדמי והגב (והשרוולים) נופלים על אותו פס.<br>حمّل ملف الرسم (MRK) لعرض القطع وفحص تطابق الخطوط.</div>'
     :'<div style="font-size:12px;color:var(--txt3);margin-bottom:8px">'+esc(m.name||'')+(m.date?' · '+esc(m.date):'')+' · אורך <b style="color:var(--txt)">'+_crM(m.len/100)+' מ\'</b> · רוחב <b style="color:var(--txt)">'+m.wid+' ס"מ</b> · '+m.pcs.length+' חלקים'+(m.plt?' · 📐 צורות מקובץ הפלוטר':'')
       +(p.mrkMap?.at&&!_mm.dirty?' · נשמר '+new Date(p.mrkMap.at).toLocaleDateString('he-IL')+(p.mrkMap.by?' — '+esc(p.mrkMap.by):''):'')+'</div>'
@@ -25951,13 +25953,13 @@ function renderPatScan(){
   const ph=_ps.ph[_ps.cur],mb=(k,t)=>'<button class="btn'+(_ps.mode===k?' primary':'')+'" style="font-size:12px" onclick="_ps.mode=\''+k+'\';_ps.gtmp=null;renderPatScan()">'+t+'</button>';
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:16px;max-width:1100px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
-    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div>'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="psClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📷 '+(_ps.ph.length?'תמונה נוספת · صورة أخرى':'צלם / בחר תמונה · صوّر / اختر صورة')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="psPick(this)"></label>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📂 מקובץ פלוטר (+MRK) · من ملف البلوتر<input type="file" accept=".hpg,.plt,.hpgl,.mrk,.HPG,.PLT,.MRK" multiple style="display:none" onchange="psPlt(this)"></label>'
     +(p?.mrkMap?.plt?'<button class="btn" style="font-size:12px" onclick="psFromMrk()">🧵 ממפת הפריסה · من خريطة الفرش</button>':'')
     +(_ps.pcs.length?'<button class="btn primary" style="font-size:12px" onclick="psExport()">💾 DXF לאופטקס · لأوبتكس</button>':'')
     +(_ps.pcs.length?'<button class="btn" style="font-size:12px" onclick="openMarker()">🧩 בניית שולחן · بناء الماركر</button>':'')
-    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="psClose()">✕</button></div>'
+    +'</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
     +'<label style="'+lbl+'">שם הדגם · اسم الموديل<input value="'+esc(_ps.style)+'" oninput="_ps.style=this.value;_psSave()" style="'+inp+';width:150px" dir="ltr"></label>'
     +'<label style="'+lbl+'">מידה · المقاس<input value="'+esc(_ps.size)+'" oninput="_ps.size=this.value;_psSave()" style="'+inp+';width:70px" dir="ltr"></label>'
@@ -26610,9 +26612,9 @@ function renderMarker(){
   const inp='font-size:14px;padding:5px;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt)',lbl='font-size:11px;color:var(--txt3);display:flex;flex-direction:column;gap:2px',b='class="btn" style="font-size:12px"';
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:12px;max-width:1400px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
-    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧩 בניית שולחן · بناء الماركر · '+esc(_ps.style)+(_ps.size?' · '+esc(_ps.size):'')+'</div>'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">🧩 בניית שולחן · بناء الماركر · '+esc(_ps.style)+(_ps.size?' · '+esc(_ps.size):'')+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="mkClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<button '+b+' onclick="mkA4()">🖨 דף A4 · ورقة A4</button><button '+b+' onclick="mkHpgl()">🖨 פלוטר HPGL · للبلوتر</button><button '+b+' onclick="mkPdf()">📄 PDF 1:1</button><button '+b+' onclick="mkDxf()">💾 DXF</button>'
-    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="mkClose()">✕</button></div>'
+    +'</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">'
     +'<label style="'+lbl+'">רוחב בד (ס"מ) · عرض القماش (سم)<input type="number" min="20" step="0.5" value="'+(m.W/10)+'" onchange="mkSet(\'W\',Math.max(200,(+this.value||150)*10))" style="'+inp+';width:80px"></label>'
     +'<label style="'+lbl+'">מרווח (מ"מ) · المسافة (مم)<input type="number" min="0" max="30" value="'+m.gap+'" onchange="mkSet(\'gap\',Math.max(0,Math.min(30,+this.value||0)))" style="'+inp+';width:64px"></label>'

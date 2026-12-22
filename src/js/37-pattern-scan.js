@@ -28,13 +28,13 @@ function renderPatScan(){
   const ph=_ps.ph[_ps.cur],mb=(k,t)=>'<button class="btn'+(_ps.mode===k?' primary':'')+'" style="font-size:12px" onclick="_ps.mode=\''+k+'\';_ps.gtmp=null;renderPatScan()">'+t+'</button>';
   w.innerHTML='<div style="background:var(--card);border-radius:14px;padding:16px;max-width:1100px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">'
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
-    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div>'
+    +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="psClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📷 '+(_ps.ph.length?'תמונה נוספת · صورة أخرى':'צלם / בחר תמונה · صوّر / اختر صورة')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="psPick(this)"></label>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📂 מקובץ פלוטר (+MRK) · من ملف البلوتر<input type="file" accept=".hpg,.plt,.hpgl,.mrk,.HPG,.PLT,.MRK" multiple style="display:none" onchange="psPlt(this)"></label>'
     +(p?.mrkMap?.plt?'<button class="btn" style="font-size:12px" onclick="psFromMrk()">🧵 ממפת הפריסה · من خريطة الفرش</button>':'')
     +(_ps.pcs.length?'<button class="btn primary" style="font-size:12px" onclick="psExport()">💾 DXF לאופטקס · لأوبتكس</button>':'')
     +(_ps.pcs.length?'<button class="btn" style="font-size:12px" onclick="openMarker()">🧩 בניית שולחן · بناء الماركر</button>':'')
-    +'<button class="btn" style="font-size:12px;padding:4px 10px" onclick="psClose()">✕</button></div>'
+    +'</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
     +'<label style="'+lbl+'">שם הדגם · اسم الموديل<input value="'+esc(_ps.style)+'" oninput="_ps.style=this.value;_psSave()" style="'+inp+';width:150px" dir="ltr"></label>'
     +'<label style="'+lbl+'">מידה · المقاس<input value="'+esc(_ps.size)+'" oninput="_ps.size=this.value;_psSave()" style="'+inp+';width:70px" dir="ltr"></label>'

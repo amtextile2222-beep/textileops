@@ -79,3 +79,5 @@ body{font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
 .at-row .badge{white-space:nowrap}
 .at-more{border:0;background:none;color:var(--blue-txt);font:inherit;font-size:13px;padding:8px 12px;min-height:40px;cursor:pointer}
 .at-hit{outline:3px solid var(--hot);outline-offset:2px}
+/* חלונות הגזירה: בלי סמן I מעל טקסט (סגירת חלון חושפת את החלון שמתחתיו, וזה נראה כאילו ה-X לא עבד) */
+#cr-wrap,#ps-wrap,#mk-wrap,#mm-wrap{cursor:default}
