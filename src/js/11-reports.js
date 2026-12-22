@@ -284,9 +284,9 @@ function _liveOrdDeptTime(cust,prod,stamp){
 // שורת מחלקה אחת: "מוקצב X · בפועל Y · נותר/חריגה Z"
 function _deptTimeLine(r){
   const l=r.plan-r.act,c=l<0?'var(--red-txt)':'var(--green-txt,#16a34a)';
-  const ck=r.clk>0&&Math.abs(r.clk-r.act)>=1?` <span style="opacity:.65;font-weight:400" title="${esc(_rl('clock_t'))}">(${_rl('clock')} ${fmtExpMin(r.clk)})</span>`:'';
-  const mk=r.mk>0?` <span style="opacity:.75;font-weight:400" title="${esc(_rl('mk_t'))}">(${_rl('mk')} ${fmtExpMin(r.mk)})</span>`:'';
-  return`${_rl('planned')} ${r.plan>0?fmtExpMin(r.plan):'—'} · ${_rl('actual')} <b>${r.act>0?fmtExpMin(r.act):'—'}</b>${ck}${mk}${r.plan>0?` · <b style="color:${c}">${_rl(l<0?'over':'left')} ${fmtExpMin(Math.abs(l))}</b>`:''}`;
+  const ck=r.clk>0&&Math.abs(r.clk-r.act)>=1?` <span style="opacity:.65;font-weight:400" title="${esc(_rl('clock_t'))}">(${_rl('clock')} ${_tkE(r.clk)})</span>`:'';
+  const mk=r.mk>0?` <span style="opacity:.75;font-weight:400" title="${esc(_rl('mk_t'))}">(${_rl('mk')} ${_tkE(r.mk)})</span>`:'';
+  return`${_rl('planned')} ${r.plan>0?_tkE(r.plan):'—'} · ${_rl('actual')} <b>${r.act>0?_tkE(r.act):'—'}</b>${ck}${mk}${r.plan>0?` · <b style="color:${c}">${_rl(l<0?'over':'left')} ${_tkE(Math.abs(l))}</b>`:''}`;
 }
 // 🔢 (08/11/2026) בחירת הזמנה של המוצר הנבחר — מוצג רק כשלמוצר יותר מהזמנה אחת. השיוך משימה⇒הזמנה
 // דרך taskOrderStamp (נקודת האמת היחידה, כמו בדוח הרווח). מחזיר {cust,st} של ההזמנה הנבחרת או null.

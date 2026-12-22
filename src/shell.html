@@ -366,8 +366,8 @@
             <button class="btn" onclick="document.getElementById('bc-inp').value='';parseBc('')">✕</button>
           </div>
         </div>
-        <div class="card">
-          <div class="sec" data-i18n="bc_struct">מבנה ברקוד</div>
+        <details class="card" id="bc-help">
+          <summary class="sec" style="margin:0;cursor:pointer">❓&nbsp;<span data-i18n="bc_struct">מבנה ברקוד</span></summary>
           <div style="font-size:12px;color:var(--txt2);line-height:2.3">
             <div><span class="bc-seg bc-c">XX</span> — <span data-i18n="bc_cust">מספר לקוח (2 ספרות)</span></div>
             <div><span class="bc-seg bc-p">XXXXX</span> — <span data-i18n="bc_prod">מספר מוצר (5 ספרות)</span></div>
@@ -382,7 +382,7 @@
               <span style="font-size:11px;color:var(--txt3);align-self:center">= לקוח 07 | מוצר 10042 | מידה 3 | 25 יח' | אדום</span>
             </div>
           </div>
-        </div>
+        </details>
       </div>
       <div class="card">
         <div class="sec" data-i18n="scan_active">משימות פעילות עכשיו</div>
@@ -394,19 +394,19 @@
   <!-- TASKS -->
   <div class="page" id="page-tasks">
     <div id="worker-send-msg-bar" style="display:none;margin-bottom:10px">
-      <button class="btn full" style="font-size:13px;padding:10px;justify-content:center;gap:8px" onclick="workerSendMsg()">📢 שלח הודעה לאחראי / מנהל</button>
+      <button class="btn full" style="font-size:13px;padding:10px;justify-content:center;gap:8px" onclick="workerSendMsg()">📢 <span data-i18n="tk_msg">שלח הודעה לאחראי / מנהל</span></button>
     </div>
     <div id="worker-notif-bar" style="display:none;margin-bottom:10px">
       <button class="btn full" style="font-size:13px;padding:10px;justify-content:center;gap:8px;background:var(--green-bg,#e8f5e9);color:var(--green-txt,#2e7d32)" onclick="workerEnableNotif()">🔔 הפעל התראות Push</button>
     </div>
-    <div class="g4" style="margin-bottom:1rem">
+    <div class="g4" id="tk-stats" style="margin-bottom:1rem">
       <div class="card"><div class="mlbl" data-i18n="tasks_active">פעילות</div><div class="mval" id="tk-act">0</div></div>
       <div class="card"><div class="mlbl" data-i18n="tasks_done">הושלמו</div><div class="mval" id="tk-done">0</div></div>
       <div class="card"><div class="mlbl" data-i18n="tasks_avg">ממוצע</div><div class="mval" id="tk-avg">—</div></div>
       <div class="card"><div class="mlbl" data-i18n="tasks_units">יחידות</div><div class="mval" id="tk-units">0</div></div>
     </div>
     <div class="g2">
-      <div><div class="sec" data-i18n="tk_active_t">משימות פעילות</div><div id="tk-active-list"></div></div>
+      <div><div class="sec" id="tk-act-title">משימות פעילות</div><div id="tk-active-list"></div></div>
       <div class="card">
         <div class="sec" data-i18n="tk_hist_t">היסטוריה</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
@@ -414,7 +414,7 @@
           <input id="tk-f-prod" type="text" data-i18n-ph="tk_f_prod" placeholder="🔍 מספר מוצר" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
           <input id="tk-f-type" type="text" data-i18n-ph="tk_f_type" placeholder="🔍 שם משימה" style="flex:1;min-width:90px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
           <input id="tk-f-date" type="date" style="flex:1;min-width:110px;padding:5px 8px;border-radius:7px;border:1px solid var(--brd);background:var(--card);color:var(--txt);font-size:12px" oninput="_tkHistLimit=20;renderTaskHist()">
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="['tk-f-name','tk-f-prod','tk-f-type','tk-f-date'].forEach(id=>document.getElementById(id).value='');_tkHistLimit=20;renderTaskHist()">✕ נקה</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="['tk-f-name','tk-f-prod','tk-f-type','tk-f-date'].forEach(id=>document.getElementById(id).value='');_tkHistLimit=20;renderTaskHist()">✕ <span data-i18n="tk_clear">נקה</span></button>
         </div>
         <div id="tk-hist"></div>
         <div id="tk-hist-more" style="text-align:center;margin-top:8px"></div>

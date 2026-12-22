@@ -552,7 +552,8 @@ function renderDash(){
   if(alertEl){
     const hour=new Date().getHours();
     if(hour>=9){
-      const notIn=S.workers.filter(w=>w.role!=='manager'&&w.status!=='in');
+      // מי שלא החתים היום בכלל — מי שעבד וכבר יצא אינו "לא נכנס" (22/12/2026)
+      const _t0=new Date().setHours(0,0,0,0),notIn=S.workers.filter(w=>w.role!=='manager'&&w.status!=='in'&&!(w.sessions||[]).some(s=>s&&s.in&&+new Date(s.in)>=_t0));
       if(notIn.length){alertEl.style.display='';alertEl.innerHTML='⚠️ '+notIn.length+' '+T.dash_not_in_warn+': '+notIn.map(w=>esc(w.name)).join(', ');}
       else{alertEl.style.display='none';}
     }else{alertEl.style.display='none';}

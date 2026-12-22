@@ -185,6 +185,18 @@ function totalBcSessions(bc, workerId){
   return S.histTasks.filter(t=>t.bc===bc&&t.workerId===workerId).length;
 }
 
+// 🌐 (22/12/2026) תוויות כרטיסי המשימות (פעילות + היסטוריה) לפי שפת הממשק. fmtM/fmtExpMin נשארים בעברית — משמשים גם טלגרם והדפסות
+const TK_LBL={
+  he:{cust:'לקוח',order:'הזמנה',size:'מידה',qty:'כמות',color:'צבע',prod:'מוצר',u:"יח'",min:"דק'",hr:"שע'",steps:'שלבים',exp:'צפי',late:'חריגה מהצפי',near:'מתקרב לצפי',long:'ארוכה',left:'נותרו',over:'חריגה',
+    sum:'סה"כ על מוצר זה',day:'יום קודם',days:'ימים קודמים',prev:'מצטבר קודם',t1:'משימה',tn:'משימות',openq:'כמות פתוחה',all:'כל הכמות',began:'התחילה',net:'נטו',
+    e_edit:'עריכת משימה',e_move:'העבר לעובד אחר',e_del:'מחק משימה בטעות',h_edit:'עריכה',h_back:'החזר למשימות פעילות',h_del:'מחיקה',mine:'המשימה שלי עכשיו'},
+  ar:{cust:'زبون',order:'طلبية',size:'مقاس',qty:'الكمية',color:'اللون',prod:'المنتج',u:'قطعة',min:'د',hr:'س',steps:'مراحل',exp:'المتوقع',late:'تجاوز الوقت المتوقع',near:'يقترب من الوقت المتوقع',long:'طويلة',left:'متبقٍ',over:'تجاوز',
+    sum:'المجموع على هذا المنتج',day:'يوم سابق',days:'أيام سابقة',prev:'المجموع السابق',t1:'مهمة',tn:'مهام',openq:'كمية مفتوحة',all:'كل الكمية',began:'بدأت',net:'صافي',
+    e_edit:'تعديل المهمة',e_move:'نقل لعامل آخر',e_del:'حذف المهمة',h_edit:'تعديل',h_back:'إرجاع للمهام النشطة',h_del:'حذف',mine:'مهمتي الآن'}};
+const _tk=k=>(TK_LBL[currentLang]||TK_LBL.he)[k]??TK_LBL.he[k];
+const _tkC=c=>esc((currentLang==='ar'&&COLORS_AR[c])||COLORS[c]||c||'');
+const _tkM=s=>Math.round(s/60)+' '+_tk('min');
+const _tkE=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' '+_tk('hr')+' '+m%60+' '+_tk('min'):m+' '+_tk('min');};
 function renderScanActive(){
   const T=LANGS[currentLang];
   fillDeptSelects();
@@ -200,7 +212,7 @@ function renderScanActive(){
         <span class="badge green"><span class="pulse"></span> ${T.active}</span>
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap">
-        <span class="bc-seg bc-c">${t.cust}</span><span class="bc-seg bc-p">${t.prod}</span>${t.size?`<span class="bc-seg bc-s">מידה ${esc(szLblT(t.cust,t.prod,t.size))}</span>`:''}<span class="bc-seg bc-q">${t.qty}</span><span class="bc-seg bc-col">${COLORS[t.col]||t.col}</span>
+        <span class="bc-seg bc-c">${t.cust}</span><span class="bc-seg bc-p">${t.prod}</span>${t.size?`<span class="bc-seg bc-s">${_tk('size')} ${esc(szLblT(t.cust,t.prod,t.size))}</span>`:''}<span class="bc-seg bc-q">${t.qty}</span><span class="bc-seg bc-col">${_tkC(t.col)}</span>
         ${t.taskType?`<span class="badge gray">📋 ${esc(t.taskType)}</span>`:''}
       </div>
     </div>`).join('');
@@ -231,18 +243,18 @@ function _tmrClass(elapsedSec,expSec,threshSec){
 }
 // ספירה לאחור: כמה זמן נותר עד הצפי, או בכמה חרגנו
 function fmtCountdown(remainSec){
-  return remainSec>=0?'⏳ '+fmtS(remainSec)+' נותרו':'⏱ +'+fmtS(-remainSec)+' חריגה';
+  return remainSec>=0?'⏳ '+fmtS(remainSec)+' '+_tk('left'):'⏱ +'+fmtS(-remainSec)+' '+_tk('over');
 }
 // כפתורי פעולה למשימה (מנהל/אחראי)
 function _taskActions(t){
   const r=S.user?.role;
-  if(r==='manager')return`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${t.id}')" title="עריכת משימה">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="העבר לעובד אחר">🔄</button><button class="btn danger" style="font-size:11px;padding:3px 8px;opacity:0.7" onclick="deleteActiveTask('${t.id}')" title="מחק משימה בטעות">🗑</button>`;
-  if(r==='supervisor')return`<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="העבר לעובד אחר">🔄</button>`;
+  if(r==='manager')return`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${t.id}')" title="${_tk('e_edit')}">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="${_tk('e_move')}">🔄</button><button class="btn danger" style="font-size:11px;padding:3px 8px;opacity:0.7" onclick="deleteActiveTask('${t.id}')" title="${_tk('e_del')}">🗑</button>`;
+  if(r==='supervisor')return`<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="${_tk('e_move')}">🔄</button>`;
   return'';
 }
 function _prevTotalHtml(t){
   const prev=totalBcSecs(t.bc,t.workerId),ses=totalBcSessions(t.bc,t.workerId);
-  return prev>0?`<div style="font-size:11px;color:var(--txt3);margin-top:4px">📊 סה"כ על מוצר זה: <b>${fmtM(prev)}</b> (${ses} ${ses===1?'יום':'ימים'} קודמים)</div>`:'';
+  return prev>0?`<div style="font-size:11px;color:var(--txt3);margin-top:4px">📊 ${_tk('sum')}: <b>${_tkM(prev)}</b> (${ses} ${_tk(ses===1?'day':'days')})</div>`:'';
 }
 function renderTasks(){
   const T=LANGS[currentLang];
@@ -255,11 +267,12 @@ function renderTasks(){
   document.getElementById('tk-units').textContent=sumUnitsDedup(visHist);
   if(visHist.length){
     const avg=Math.round(visHist.reduce((s,t)=>s+(t.duration||0),0)/visHist.length);
-    document.getElementById('tk-avg').textContent=fmtM(avg);
+    document.getElementById('tk-avg').textContent=_tkM(avg);
   }else{document.getElementById('tk-avg').textContent='—';}
   const fn=document.getElementById('tk-f-name');if(fn)fn.style.display=isMgr?'':'none';
   const pr=document.getElementById('worker-personal-report');if(pr)pr.style.display=isMgr?'none':'';
-  const thresh=S.settings.thresh*60;
+  _tkLayout(isMgr);
+  const at=document.getElementById('tk-act-title');if(at)at.textContent=isMgr?(T.tk_active_t||'משימות פעילות'):_tk('mine');
   const al=document.getElementById('tk-active-list');
   if(!visActive.length){
     const emptyMsg=isMgr?'📷 '+(T.scan_to_start||'סרוק ברקוד להתחלת משימה'):'⏳ '+(T.no_task_worker||'אין משימה פעילה כרגע — המתן עד שהאחראי יפתח לך משימה');
@@ -305,21 +318,22 @@ function _tkCardHtml(g){
     const ids=tasks.map(t=>t.id).join(',');
     const pausedDate=lead.pausedAt?new Date(lead.pausedAt):null;
     const pausedStr=pausedDate?pad2(pausedDate.getDate())+'/'+pad2(pausedDate.getMonth()+1):null;
-    const expLabel=hasExp?`<span style="font-size:11px;color:var(--txt3)">🎯 צפי ${fmtExpMin(expSec/60)}</span>`:'';
+    const expLabel=hasExp?`<span style="font-size:11px;color:var(--txt3)">🎯 ${_tk('exp')} ${_tkE(expSec/60)}</span>`:'';
     // 🔔 תזכורת ידנית (מנהל בלבד — החלטת המשתמש 27/09) — מוצג רק בחריגה מהצפי; ה-tick מציג/מסתיר בזמן אמת (rmd-<id>)
     const remindBtn=S.user?.role==='manager'&&hasExp&&!allPaused?`<button class="btn" id="rmd-${lead.id}" style="font-size:11px;padding:3px 8px;color:var(--red-txt,#dc2626);${cls==='late'?'':'display:none'}" onclick="remindLateTask('${ids}',this)" title="${T.remind_title||'שלח Push תזכורת לעובד ולאחראי'}">🔔 ${T.remind_btn||'תזכורת'}</button>`:'';
-    const statusBadge=(cls==='late'?'<span class="badge" style="background:var(--red-bg,#fee2e2);color:var(--red-txt,#dc2626)">🔴 חריגה מהצפי</span>':cls==='warn'?'<span class="badge amber">🟤 מתקרב לצפי</span>':cls==='over'?'<span class="badge amber">⚠ ארוכה</span>':'')+remindBtn;
+    const statusBadge=(cls==='late'?'<span class="badge" style="background:var(--red-bg,#fee2e2);color:var(--red-txt,#dc2626)">🔴 '+_tk('late')+'</span>':cls==='warn'?'<span class="badge amber">🟤 '+_tk('near')+'</span>':cls==='over'?'<span class="badge amber">⚠ '+_tk('long')+'</span>':'')+remindBtn;
     // בלוק טיימרים: ספירה עולה + ספירה לאחור עד הצפי
     const timerBlock=allPaused
-      ?`<span class="badge" style="background:var(--blue-bg);color:var(--blue-txt);font-size:11px">⏸ ${fmtM(lead.accumulatedSec||0)}</span>`
+      ?`<span class="badge" style="background:var(--blue-bg);color:var(--blue-txt);font-size:11px">⏸ ${_tkM(lead.accumulatedSec||0)}</span>`
       :`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px">
           <div class="task-tmr ${cls}" id="tmr-${lead.id}" data-ids="${ids}" data-exp="${expSec}">${fmtS(elapsedSec)}</div>
           ${hasExp?`<div class="task-cd ${cls}" id="cd-${lead.id}">${fmtCountdown(expSec-elapsedSec)}</div>`:''}
         </div>`;
-    const prodChips=`<span class="bc-seg bc-c">לקוח ${lead.cust}</span><span class="bc-seg bc-p">${lead.prod}</span>${taskOrderLbl(lead)?`<span class="bc-seg" style="background:var(--green-bg,#dcfce7);color:var(--green-txt,#16a34a);font-weight:700">הזמנה ${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="bc-seg bc-s">מידה ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="bc-seg bc-q">${lead.qty} יח'</span><span class="bc-seg bc-col">${COLORS[lead.col]||lead.col}</span>`;
+    if(S.user?.role!=='manager'&&S.user?.role!=='supervisor')return _tkHeroHtml(tasks,{allPaused,cls,ids,elapsedSec,expSec,hasExp,T});
+    const prodChips=`<span class="bc-seg bc-c">${_tk('cust')} ${lead.cust}</span><span class="bc-seg bc-p">${lead.prod}</span>${taskOrderLbl(lead)?`<span class="bc-seg" style="background:var(--green-bg,#dcfce7);color:var(--green-txt,#16a34a);font-weight:700">${_tk('order')} ${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="bc-seg bc-s">${_tk('size')} ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="bc-seg bc-q">${lead.qty} ${_tk('u')}</span><span class="bc-seg bc-col">${_tkC(lead.col)}</span>`;
     const pausedBadge=allPaused?`<span class="badge" style="background:var(--blue-bg);color:var(--blue-txt)">⏸ ${T.task_paused}${pausedStr?' '+pausedStr:''}</span>`:'';
     const header=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-        <div><div style="font-size:13px;font-weight:500;color:var(--txt)">${esc(lead.workerName)}${multi?` <span class="badge gray" style="font-size:10px">${tasks.length} שלבים</span>`:''}</div><div style="font-size:11px;color:var(--txt3)">${esc(lead.dept)}${lead.station?` · <span style="color:var(--green-txt)">📍 ${esc(lead.station)}</span>`:''}</div></div>
+        <div><div style="font-size:13px;font-weight:500;color:var(--txt)">${esc(lead.workerName)}${multi?` <span class="badge gray" style="font-size:10px">${tasks.length} ${_tk('steps')}</span>`:''}</div><div style="font-size:11px;color:var(--txt3)">${esc(lead.dept)}${lead.station?` · <span style="color:var(--green-txt)">📍 ${esc(lead.station)}</span>`:''}</div></div>
         <div style="display:flex;align-items:center;gap:6px">${timerBlock}${multi?'':_taskActions(lead)}</div>
       </div>`;
     if(!multi){
@@ -339,13 +353,37 @@ function _tkCardHtml(g){
       <div class="task-group-stages">
         ${tasks.map(t=>`<div class="task-stage-row">
           <span class="badge gray">📋 ${esc(t.taskType||'—')}</span>
-          <span style="font-size:11px;color:var(--txt3)">${t.qty} יח'${t.prod!==lead.prod?' · '+esc(t.prod):''}${taskOrderLbl(t)&&taskOrderLbl(t)!==taskOrderLbl(lead)?' · <b style="color:var(--green-txt,#16a34a)">הזמנה '+taskOrderLbl(t)+'</b>':''}</span>
-          ${t.size&&t.size!==lead.size?`<span class="bc-seg bc-s">מידה ${esc(szLblT(t.cust,t.prod,t.size))}</span>`:''}${t.col!==lead.col?`<span class="bc-seg bc-col">${COLORS[t.col]||esc(t.col)}</span>`:''}${t.station&&t.station!==lead.station?`<span style="font-size:11px;color:var(--green-txt)">📍 ${esc(t.station)}</span>`:''}
+          <span style="font-size:11px;color:var(--txt3)">${t.qty} ${_tk('u')}${t.prod!==lead.prod?' · '+esc(t.prod):''}${taskOrderLbl(t)&&taskOrderLbl(t)!==taskOrderLbl(lead)?' · <b style="color:var(--green-txt,#16a34a)">'+_tk('order')+' '+taskOrderLbl(t)+'</b>':''}</span>
+          ${t.size&&t.size!==lead.size?`<span class="bc-seg bc-s">${_tk('size')} ${esc(szLblT(t.cust,t.prod,t.size))}</span>`:''}${t.col!==lead.col?`<span class="bc-seg bc-col">${_tkC(t.col)}</span>`:''}${t.station&&t.station!==lead.station?`<span style="font-size:11px;color:var(--green-txt)">📍 ${esc(t.station)}</span>`:''}
           <div style="margin-inline-start:auto;display:flex;gap:6px">${_taskActions(t)}</div>
         </div>`).join('')}
       </div>
       ${_prevTotalHtml(lead)}
     </div>`;
+}
+
+// 👷 (22/12/2026) המשימה של העובדת — כרטיס גדול בראש המסך: שלב, זמן, מידה/כמות/צבע/מוצר. אותם מזהים (tmr-/cd-) ⇒ ה-tick מעדכן
+function _tkHeroHtml(tasks,o){
+  const t0=tasks[0],multi=tasks.length>1,qty=t=>+t.qty>0?t.qty+' '+_tk('u'):_tk('openq');
+  const tile=(k,v)=>v?`<div class="tk-tile"><div>${_tk(k)}</div><b>${v}</b></div>`:'';
+  const same=f=>tasks.every(t=>String(f(t)||'')===String(f(t0)||''));
+  const sz=t=>t.size?esc(szLblT(t.cust,t.prod,t.size)):'';
+  return`<div class="task-card tk-hero${o.allPaused?' paused':o.cls==='late'?' late':''}">
+    ${multi?`<div class="tk-steps">${tasks.map(t=>`<div><b>${esc(t.taskType||'—')}</b>${same(qty)&&same(sz)?'':`<span>${sz(t)?_tk('size')+' '+sz(t)+' · ':''}${qty(t)}</span>`}</div>`).join('')}</div>`:`<div class="tk-step">${esc(t0.taskType||'—')}</div>`}
+    ${o.allPaused?`<div class="tk-time"><span class="badge blue" style="font-size:16px">⏸ ${o.T.task_paused} · ${_tkM(t0.accumulatedSec||0)}</span></div>`
+      :`<div class="tk-time"><div class="task-tmr ${o.cls}" id="tmr-${t0.id}" data-ids="${o.ids}" data-exp="${o.expSec}">${fmtS(o.elapsedSec)}</div>${o.hasExp?`<div class="task-cd ${o.cls}" id="cd-${t0.id}">${fmtCountdown(o.expSec-o.elapsedSec)}</div><div class="tk-exp">🎯 ${_tk('exp')} ${_tkE(o.expSec/60)}</div>`:''}</div>`}
+    <div class="tk-tiles">${same(sz)?tile('size',sz(t0)):''}${same(qty)?tile('qty',qty(t0)):''}${same(t=>t.col)?tile('color',_tkC(t0.col)):''}${tile('prod',esc(t0.prod)+(taskOrderLbl(t0)?' <small>'+taskOrderLbl(t0)+'</small>':''))}</div>
+    <div class="tk-foot">${esc(t0.dept||'')}${t0.station?' · 📍 '+esc(t0.station):''}</div>
+    ${_prevTotalHtml(t0)}
+  </div>`;
+}
+// סיכומים + "שלח הודעה": אצל עובדת מתחת למשימה הפעילה, אצל מנהל/אחראי בראש העמוד כמו קודם
+function _tkLayout(isMgr){
+  const st=document.getElementById('tk-stats'),msg=document.getElementById('worker-send-msg-bar'),act=document.getElementById('tk-active-list'),pg=document.getElementById('page-tasks');
+  if(!st||!act||!pg)return;
+  const low=st.parentElement!==pg;
+  if(!isMgr&&!low){act.after(st);if(msg)st.before(msg);}
+  else if(isMgr&&low){pg.prepend(st);if(msg)pg.prepend(msg);}
 }
 
 let _tkHistLimit=20;
@@ -432,7 +470,7 @@ function _histPrevHtml(tasks){
   const prev=S.histTasks.filter(x=>x.workerId===wid&&bcs.has(taskBc(x))&&!own.has(String(x.id)));
   const tot=prev.reduce((s,x)=>s+(x.duration||0),0);
   const ses=prev.length;
-  return ses>0?`<div style="font-size:11px;color:var(--blue-txt)">📊 מצטבר קודם: <b>${fmtM(tot)}</b> (${ses} ${ses===1?'משימה':'משימות'})</div>`:'';
+  return ses>0?`<div style="font-size:11px;color:var(--blue-txt)">📊 ${_tk('prev')}: <b>${_tkM(tot)}</b> (${ses} ${_tk(ses===1?'t1':'tn')})</div>`:'';
 }
 // ─── ⏱️ זמן חלוקת עבודה — סריקות שעובד ביצע *עבור אחרים* בתוך חלון משימתו ───
 // נמדד 18/09/2026 על 6 ימים (500 משימות עם `scannedBy`): محمد סורק 81% מהמשימות,
@@ -529,9 +567,9 @@ function _expDeltaBadge(durSec,expSec,small,deductSec){
   const dm=Math.round(Math.abs(diff)/60);
   const stl=`font-size:${small?9:10}px;font-weight:700`;
   const base=`צפי ${fmtM(expSec)} · בפועל ${fmtM(durSec)}`+(ded?` · פחות ${fmtM(ded)} חלוקת עבודה ⇒ ${fmtM(net)} נטו`:'');
-  const chip=ded?`<span class="badge gray" style="${stl}" title="${esc(base)}">⇄ ${fmtM(net)} נטו</span>`:'';
+  const chip=ded?`<span class="badge gray" style="${stl}" title="${esc(base)}">⇄ ${_tkM(net)} ${_tk('net')}</span>`:'';
   // פחות מחצי דקה לכל כיוון — "▲ 0" היה רעש; מציגים שהיא בול על הצפי.
-  if(dm===0)return chip+`<span class="badge gray" style="${stl}" title="${esc(base)}">≈ צפי</span>`;
+  if(dm===0)return chip+`<span class="badge gray" style="${stl}" title="${esc(base)}">≈ ${_tk('exp')}</span>`;
   const over=diff>0;
   const pct=Math.round(Math.abs(diff)/(+expSec)*100);
   return chip+`<span class="badge ${over?'red':'green'}" style="${stl}" title="${esc(base)} · ${over?'חריגה':'חיסכון'} ${dm} ${"דק'"} (${pct}%)">${over?'▲':'▼'} ${dm}</span>`;
@@ -556,11 +594,11 @@ function _histCardHtml(tasks){
   const _osT=tasks.find(t=>t.origStart&&!isNaN(new Date(t.origStart).getTime()));
   const _os=_osT?new Date(_osT.origStart):null;
   const _multiDay=_os&&(_os.getDate()!==st.getDate()||_os.getMonth()!==st.getMonth()||_os.getFullYear()!==st.getFullYear());
-  const acts=t=>isMgr?`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${escj(String(t.id))}',true)" title="עריכה">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;background:#dcfce7;color:#16a34a" onclick="restoreHistTask('${escj(String(t.id))}')" title="החזר למשימות פעילות">♻️</button><button class="btn" style="font-size:11px;padding:3px 8px;background:var(--red-bg,#fee2e2);color:var(--red-txt,#dc2626)" onclick="deleteHistTask('${escj(String(t.id))}')" title="מחיקה">🗑️</button>`:'';
-  const qtyHtml=q=>q===0?'<span style="color:#d97706;font-weight:700">⏳ כמות פתוחה</span>':q+" יח'";
-  const meta=`${dateStr} | לקוח ${esc(lead.cust)} | ${esc(lead.prod)}${taskOrderLbl(lead)?' <b style="color:var(--green-txt,#16a34a)">'+taskOrderLbl(lead)+'</b>':''}${lead.size?' | מידה '+esc(lead.size):''} | ${qtyHtml(lead.qty)}${lead.isTotal?' | <span style="color:#059669;font-weight:700">📦 כל הכמות</span>':' | '+esc(COLORS[lead.col]||lead.col)}`;
-  const times=`<div style="font-size:11px;color:var(--txt3)">▶ ${stStr} → ◀ ${etStr}${isMgr?closeInfoHtml(lead):''}${_multiDay?` <span style="color:#d97706;font-weight:600" title="המשימה נמשכה מיום קודם — הזמן שנצבר כלול במשך">📅 התחילה ${pad2(_os.getDate())}/${pad2(_os.getMonth()+1)} ${pad2(_os.getHours())}:${pad2(_os.getMinutes())}</span>`:''}</div>`;
-  const durBadge=`<span class="badge ${over?'red':'blue'}">${over?'⚠ ':''}${fmtM(totDur)}</span>${_expDeltaBadge(totDur,totExp,false,totDed)}`;
+  const acts=t=>isMgr?`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${escj(String(t.id))}',true)" title="${_tk('h_edit')}">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;background:#dcfce7;color:#16a34a" onclick="restoreHistTask('${escj(String(t.id))}')" title="${_tk('h_back')}">♻️</button><button class="btn" style="font-size:11px;padding:3px 8px;background:var(--red-bg,#fee2e2);color:var(--red-txt,#dc2626)" onclick="deleteHistTask('${escj(String(t.id))}')" title="${_tk('h_del')}">🗑️</button>`:'';
+  const qtyHtml=q=>q===0?'<span style="color:#d97706;font-weight:700">⏳ '+_tk('openq')+'</span>':q+' '+_tk('u');
+  const meta=`${dateStr} | ${_tk('cust')} ${esc(lead.cust)} | ${esc(lead.prod)}${taskOrderLbl(lead)?' <b style="color:var(--green-txt,#16a34a)">'+taskOrderLbl(lead)+'</b>':''}${lead.size?' | '+_tk('size')+' '+esc(lead.size):''} | ${qtyHtml(lead.qty)}${lead.isTotal?' | <span style="color:#059669;font-weight:700">📦 '+_tk('all')+'</span>':' | '+_tkC(lead.col)}`;
+  const times=`<div style="font-size:11px;color:var(--txt3)">▶ ${stStr} → ◀ ${etStr}${isMgr?closeInfoHtml(lead):''}${_multiDay?` <span style="color:#d97706;font-weight:600" title="המשימה נמשכה מיום קודם — הזמן שנצבר כלול במשך">📅 ${_tk('began')} ${pad2(_os.getDate())}/${pad2(_os.getMonth()+1)} ${pad2(_os.getHours())}:${pad2(_os.getMinutes())}</span>`:''}</div>`;
+  const durBadge=`<span class="badge ${over?'red':'blue'}">${over?'⚠ ':''}${_tkM(totDur)}</span>${_expDeltaBadge(totDur,totExp,false,totDed)}`;
   if(!multi){
     // משימה בודדת — בדיוק הפריסה הישנה, בלי רגרסיה
     return`<div class="row">
@@ -576,7 +614,7 @@ function _histCardHtml(tasks){
   return`<div class="row" style="flex-direction:column;align-items:stretch;gap:4px">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
       <div style="flex:1;min-width:0">
-        <div style="font-size:12px;font-weight:500;color:var(--txt)">${esc(lead.workerName)} <span class="badge gray" style="font-size:10px">${tasks.length} שלבים</span></div>
+        <div style="font-size:12px;font-weight:500;color:var(--txt)">${esc(lead.workerName)} <span class="badge gray" style="font-size:10px">${tasks.length} ${_tk('steps')}</span></div>
         <div style="font-size:11px;color:var(--txt3)">${meta}${lead.station?' | <span style="color:var(--green-txt)">📍 '+esc(lead.station)+'</span>':''}</div>
         ${times}
       </div>
@@ -590,8 +628,8 @@ function _histCardHtml(tasks){
         return`<div class="task-stage-row">
         <span class="badge gray">📋 ${esc(t.taskType||'—')}</span>
         <span style="font-size:11px;color:var(--txt3)">${qtyHtml(t.qty)}${t.prod!==lead.prod?' · '+esc(t.prod):''}</span>
-        ${t.size&&t.size!==lead.size?`<span class="bc-seg bc-s">מידה ${esc(szLblT(t.cust,t.prod,t.size))}</span>`:''}${t.col!==lead.col?`<span class="bc-seg bc-col">${esc(COLORS[t.col]||t.col)}</span>`:''}${t.station&&t.station!==lead.station?`<span style="font-size:11px;color:var(--green-txt)">📍 ${esc(t.station)}</span>`:''}
-        <span class="badge ${tOver?'red':'blue'}" style="font-size:10px">${tOver?'⚠ ':''}${fmtM(t.duration||0)}</span>${_expDeltaBadge(t.duration||0,tExp,true,tDed)}
+        ${t.size&&t.size!==lead.size?`<span class="bc-seg bc-s">${_tk('size')} ${esc(szLblT(t.cust,t.prod,t.size))}</span>`:''}${t.col!==lead.col?`<span class="bc-seg bc-col">${_tkC(t.col)}</span>`:''}${t.station&&t.station!==lead.station?`<span style="font-size:11px;color:var(--green-txt)">📍 ${esc(t.station)}</span>`:''}
+        <span class="badge ${tOver?'red':'blue'}" style="font-size:10px">${tOver?'⚠ ':''}${_tkM(t.duration||0)}</span>${_expDeltaBadge(t.duration||0,tExp,true,tDed)}
         <div style="margin-inline-start:auto;display:flex;gap:6px">${acts(t)}</div>
       </div>`;}).join('')}
     </div>
@@ -656,15 +694,15 @@ function renderKiosk(){
     const cls=allPaused?'':_tmrClass(elapsedSec,expSec,thresh);
     const kcls=allPaused?'k-paused':_kioskCls(cls);
     const ids=tasks.map(t=>t.id).join(',');
-    const chips=`<span class="k-chip">לקוח ${lead.cust}</span><span class="k-chip k-p">${esc(lead.prod)}</span>${taskOrderLbl(lead)?`<span class="k-chip">${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="k-chip k-s">מידה ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="k-chip k-q">${lead.qty} יח'</span><span class="k-chip k-col">${COLORS[lead.col]||esc(lead.col)}</span>`;
+    const chips=`<span class="k-chip">${_tk('cust')} ${lead.cust}</span><span class="k-chip k-p">${esc(lead.prod)}</span>${taskOrderLbl(lead)?`<span class="k-chip">${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="k-chip k-s">${_tk('size')} ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="k-chip k-q">${lead.qty} ${_tk('u')}</span><span class="k-chip k-col">${COLORS[lead.col]||esc(lead.col)}</span>`;
     const stepTasks=multi?tasks:(lead.taskType?[lead]:[]);
     const steps=stepTasks.length?`<div class="k-steps">${stepTasks.map(t=>_kStepRow(t,dm)).join('')}</div>`:'';
-    const exp=hasExp?`<div class="k-exp">🎯 צפי ${fmtExpMin(expSec/60)}</div>`:'';
+    const exp=hasExp?`<div class="k-exp">🎯 ${_tk('exp')} ${_tkE(expSec/60)}</div>`:'';
     const timer=allPaused
       ?`<div class="k-tmr k-tmr-paused">⏸ ${fmtS(lead.accumulatedSec||0)}</div>`
       :`<div class="k-tmr kiosk-tmr" data-ids="${ids}" data-exp="${expSec}" data-lead="${lead.id}">${fmtS(elapsedSec)}</div>${hasExp?`<div class="k-cd" id="kcd-${lead.id}">${fmtCountdown(expSec-elapsedSec)}</div>`:''}`;
     return`<div class="kiosk-card ${kcls}" id="kcard-${lead.id}">
-      <div class="k-head"><div class="k-worker">${esc(lead.workerName)}</div><div class="k-dept">${esc(lead.dept||'')}${multi?` · ${tasks.length} שלבים`:''}${lead.station?`<div class="k-stn">📍 ${esc(lead.station)}</div>`:''}</div></div>
+      <div class="k-head"><div class="k-worker">${esc(lead.workerName)}</div><div class="k-dept">${esc(lead.dept||'')}${multi?` · ${tasks.length} ${_tk('steps')}`:''}${lead.station?`<div class="k-stn">📍 ${esc(lead.station)}</div>`:''}</div></div>
       <div class="k-chips">${chips}</div>
       ${steps}
       <div class="k-timerwrap">${timer}</div>

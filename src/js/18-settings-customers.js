@@ -201,6 +201,7 @@ function setLang(code){
   const _lt=document.getElementById('lb-toggle');if(_lt)_lt.textContent=code==='ar'?'🇮🇱':'🇸🇦';
   // עדכן תוכן דינמי בדף הוצאות אם פתוח
   if(document.getElementById('page-expenses')?.classList.contains('active'))renderExpenses();
+  if(document.getElementById('page-tasks')?.classList.contains('active')&&S.user)renderTasks(); // תוויות הכרטיסים (TK_LBL)
   _saveMyLang();
 }
 // שפת הממשק נשמרת בכרטיס העובד (`lang`) — השרת שולח את ה-Push של התזכורת בשפה הזו.
