@@ -3,17 +3,32 @@
 // שרשרת סגורה בשטח > 5 סמ"ר = חלק. קו קצר שקצה שלו על החלק = חיתוך סימון. HPGL: Y למעלה ⇒ y=-Y (ההפך מהייצוא שלנו, Y=W-y) — הצורה לא מתהפכת.
 // כיוון החוט = לאורך השולחן (x) — כך אופטקס מניח בשולחן. שמות: מה-MRK (שם + מידה); בלי MRK — P1.. (40 יח׳ למ"מ).
 function _plLen(l){let t=0;for(let i=1;i<l.length;i++)t+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);return t;}
+// ✂ (22/12/2026) הפיק של אופטקס מצויר כהמשך של קו המתאר: הקו מגיע לנקודה על המתאר ואז עוד קו קצר (5–7 מ"מ) פנימה, והקו הבא מתחיל מהנקודה שעל המתאר.
+// בלי הקיצוץ הזה הפיק נכנס למתאר כמדרגה. כאן הקצה הקצר יורד, והנקודה נשמרת כחיתוך סימון
+function _plNotchEnds(lines){
+  const ls=lines.map(l=>l.slice()),d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),nt=[];
+  const ends=()=>ls.flatMap((l,i)=>[[l[0],i,0],[l[l.length-1],i,1]]);
+  ls.forEach((l,i)=>[1,0].forEach(e=>{if(l.length<3)return;
+    const tip=e?l[l.length-1]:l[0],b=e?l[l.length-2]:l[1],L=d(tip,b);if(L<2||L>12)return;
+    const ot=ends().filter(q=>!(q[1]===i&&q[2]===e));
+    if(ot.some(q=>d(q[0],tip)<=1)||!ot.some(q=>d(q[0],b)<=1))return;
+    nt.push([b[0],b[1]]);if(e)l.pop();else l.shift();}));
+  return{ls,nt};}
 function _plChain(lines,tol){
+  const cut=_plNotchEnds(lines.filter(l=>l.length>1));lines=cut.ls;
   const it=lines.filter(l=>l.length>1).map(l=>({l,n:_plLen(l),u:0})).sort((a,b)=>b.n-a.n),near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=tol,loops=[];
   for(const s of it){if(s.u||s.n<30)continue;s.u=1;let ch=s.l.slice();
-    for(let g=0;g<20000;g++){const e=ch[ch.length-1];if(ch.length>3&&near(e,ch[0]))break;let b=null,rev=false;
-      for(const c of it){if(c.u)continue;if(near(c.l[0],e)&&(!b||c.n>b.n)){b=c;rev=false;}else if(near(c.l[c.l.length-1],e)&&(!b||c.n>b.n)){b=c;rev=true;}}
-      if(!b)break;b.u=1;ch=ch.concat((rev?b.l.slice().reverse():b.l).slice(1));}
+    // קודם קצה שנוגע ממש (עד 1 מ"מ), ורק אחר כך בסובלנות המלאה; בתוך כל קבוצה — הקו הארוך
+    for(let g=0;g<20000;g++){const e=ch[ch.length-1],dc=ch.length>3?Math.hypot(e[0]-ch[0][0],e[1]-ch[0][1]):1e9;if(dc<=Math.min(1,tol))break;let b=null,rev=false,bf=9;
+      for(const c of it){if(c.u)continue;[c.l[0],c.l[c.l.length-1]].forEach((q,k)=>{if(!near(q,e))return;const f=Math.hypot(q[0]-e[0],q[1]-e[1])<=1?0:1;
+        if(!b||f<bf||(f===bf&&c.n>b.n)){b=c;rev=!!k;bf=f;}});}
+      if(!b||(bf&&dc<=tol))break;b.u=1;ch=ch.concat((rev?b.l.slice().reverse():b.l).slice(1));}
     if(near(ch[ch.length-1],ch[0]))ch.pop();
     const ar=Math.abs(ch.reduce((t,v,i)=>{const w=ch[(i+1)%ch.length];return t+v[0]*w[1]-w[0]*v[1];},0))/2;
     if(ch.length>=3&&ar>500)loops.push({pts:ch,ar,nt:[]});else ch.length&&(s.u=1);}
   // חריצים: קו קצר (עד 15 מ"מ) שלא נוצל, שקצה אחד שלו נוגע בקו החלק
   it.filter(c=>!c.u&&c.n<=15).forEach(c=>{for(const L of loops)for(const e of[c.l[0],c.l[c.l.length-1]]){const s=_psSnap(L.pts,e[0],e[1]);if(s.d<=tol*2){L.nt.push([s.p[0],s.p[1]]);return;}}});
+  cut.nt.forEach(e=>{let bl=null,bd=2;for(const L of loops){const s=_psSnap(L.pts,e[0],e[1]);if(s.d<bd){bd=s.d;bl=[L,s.p];}}if(bl)bl[0].nt.push([bl[1][0],bl[1][1]]);});
   return loops;
 }
 // לולאה ⇒ חלק בסריקה

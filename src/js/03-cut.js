@@ -891,9 +891,18 @@ function _mmAttachPlt(m,t){
   const cut=+(Object.entries(big).sort((a,b)=>b[1]-a[1])[0]||[])[0];
   let mx=0;ls.forEach(q=>{if(q.pen===cut)q.p.forEach(p=>{if(p[0]>mx)mx=p[0];});});
   const k=Math.abs(mx/400-m.len)<3?400:mx/m.len,acc=m.pcs.map(()=>[]);
-  ls.filter(q=>q.pen===cut).forEach(q=>{const pts=q.p.map(p=>[p[0]/k,p[1]/k]),b=_bb(pts),cx=(b[0]+b[1])/2,cy=(b[2]+b[3])/2;
-    let bi=-1,ba=1e12;m.pcs.forEach((p,i)=>{if(cx>=p.x-0.5&&cx<=p.X+0.5&&cy>=p.y-0.5&&cy<=p.Y+0.5){const a=(p.X-p.x)*(p.Y-p.y);if(a<ba){ba=a;bi=i;}}});
-    if(bi>=0)acc[bi].push(_dp(pts,0.05));});
+  // 🧩 (22/12/2026) מלבנים של חלקים חופפים בשולחן צפוף ⇒ קו קצר (קטע ליד פיק) נפל לחלק השכן, והשרוול יצא חתוך (14775, SL 4).
+  // קו שנכנס כולו רק למלבן אחד — שלו; קו שנכנס לכמה — לחלק שהקווים שלו ממשיכים אותו (קצה או הנקודה שלפני הפיק); אחרת המלבן הקטן
+  const ar=x=>(m.pcs[x].X-m.pcs[x].x)*(m.pcs[x].Y-m.pcs[x].y),nd=l=>[l[0],l[1],l[l.length-2],l[l.length-1]];
+  let amb=[];const put=(l,x)=>acc[x].push(_dp(l,0.05));
+  ls.filter(q=>q.pen===cut).forEach(q=>{const pts=q.p.map(p=>[p[0]/k,p[1]/k]),b=_bb(pts),cx=(b[0]+b[1])/2,cy=(b[2]+b[3])/2,ids=m.pcs.map((_,x)=>x);
+    let cs=ids.filter(x=>{const p=m.pcs[x];return b[0]>=p.x-0.12&&b[1]<=p.X+0.12&&b[2]>=p.y-0.12&&b[3]<=p.Y+0.12;});
+    if(!cs.length)cs=ids.filter(x=>{const p=m.pcs[x];return cx>=p.x-0.5&&cx<=p.X+0.5&&cy>=p.y-0.5&&cy<=p.Y+0.5;}).sort((a,b)=>ar(a)-ar(b)).slice(0,1);
+    if(cs.length===1)put(pts,cs[0]);else if(cs.length)amb.push({pts,cs});});
+  for(let go=true;go&&amb.length;){go=false;amb=amb.filter(a=>{
+    const t=a.cs.map(x=>[x,nd(a.pts).filter(v=>acc[x].some(l=>nd(l).some(w=>Math.hypot(w[0]-v[0],w[1]-v[1])<=0.1))).length]).filter(v=>v[1]).sort((u,v)=>v[1]-u[1]);
+    if(!t.length||(t[1]&&t[1][1]===t[0][1]))return true;put(a.pts,t[0][0]);go=true;return false;});}
+  amb.forEach(a=>put(a.pts,a.cs.sort((u,v)=>ar(u)-ar(v))[0]));
   const n=acc.filter(a=>a.length).length;
   if(n<m.pcs.length/2)throw new Error('הקווים לא מתאימים לחלקים ('+n+'/'+m.pcs.length+') — האם זה אותו ציור? · الملف لا يطابق الرسم');
   const r1=v=>Math.round(v*100)/100;
