@@ -561,7 +561,7 @@ async function transferTask(taskId){
   const sel=`<select id="transfer-sel" style="width:100%;padding:8px;font-size:14px;border-radius:6px;border:1px solid #ccc;margin-top:8px">${opts}</select>
     <input id="transfer-qty" type="number" min="1" max="${Math.max(1,totalQty-1)}" placeholder="${esc(T.tr_qty_label)}" style="width:100%;padding:8px;font-size:14px;border-radius:6px;border:1px solid #ccc;margin-top:8px">
     <div style="font-size:11px;color:var(--txt3);margin-top:4px">${esc(T.tr_qty_hint)}</div>`;
-  const ok=await showConfirm(T.tr_title,`${T.tr_of_worker} <b>${esc(t.workerName)}</b> — ${T.tr_product} ${esc(t.prod)} (${totalQty})<br>${sel}`,T.tr_btn,T.tr_cancel);
+  const ok=await showConfirm(T.tr_title,`${T.tr_of_worker} <b>${esc(t.workerName)}</b> — ${T.tr_product} ${esc(t.prod)} (${totalQty})<br>${sel}`,T.tr_btn,T.tr_cancel,true);
   if(!ok)return;
   const newWorkerId=document.getElementById('transfer-sel')?.value;
   const newWorker=S.workers.find(w=>w.id===newWorkerId);

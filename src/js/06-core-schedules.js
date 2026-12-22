@@ -87,11 +87,12 @@ function _safeHtml(h){
   }};
   walk(t.content);const d=document.createElement('div');d.appendChild(t.content);return d.innerHTML;
 }
-function showConfirm(title,msg,okText='אישור',cancelText='ביטול'){
+// trusted=true רק להודעה שנבנתה בקוד ושכל ערך משתנה בה עבר esc (טופס עם select/input) — בלעדיו _safeHtml מוחק את שדות הטופס
+function showConfirm(title,msg,okText='אישור',cancelText='ביטול',trusted=false){
   return new Promise(res=>{
     _cfmResolve=res;
     document.getElementById('cfm-title').textContent=title;
-    document.getElementById('cfm-msg').innerHTML=_safeHtml(String(msg??'').replace(/\n/g,'<br>'));
+    const _h=String(msg??'').replace(/\n/g,'<br>');document.getElementById('cfm-msg').innerHTML=trusted?_h:_safeHtml(_h);
     document.getElementById('cfm-ok').textContent=okText;
     document.getElementById('cfm-cancel').textContent=cancelText;
     document.getElementById('cfm-wrap').classList.remove('hidden');
