@@ -274,7 +274,7 @@ function openModal(action,id){
     document.getElementById('modal-title').textContent=w?'עריכת עובד':'הוספת עובד חדש';
     const dOpts=S.depts.map(d=>`<option value="${esc(d)}" ${w?.dept===d?'selected':''}>${esc(d)}</option>`).join('');
     const wRole=w?.role||'worker';
-    const wPerms=w?.permissions||defaultPerms(wRole==='supervisor'?ALL_SUPERVISOR_PAGE_IDS:ALL_WORKER_PAGE_IDS);
+    const wPerms=!w?NEW_WORKER_PERMS:w.permissions||defaultPerms(wRole==='supervisor'?ALL_SUPERVISOR_PAGE_IDS:ALL_WORKER_PAGE_IDS);
     const allPermPages=[...WORKER_PAGES,...SUPERVISOR_EXTRA_PAGES];
     const deptsWithSt=Object.entries(S.deptStations||{}).filter(([,a])=>a&&a.length);
     const skillsHtml=deptsWithSt.length?`

@@ -1,13 +1,24 @@
 // ─── ALERTS ─────────────────────────────────────────────────
+// 👤 (22/12/2026) מי לא הגיע היום — נקודה אחת לנוכחות, ללוח הבקרה ול"מה דורש טיפול": בלי המנהל, ובלי מי שעבד וכבר יצא
+function _absToday(){
+  const t0=new Date().setHours(0,0,0,0);
+  return S.workers.filter(w=>w.role!=='manager'&&w.status!=='in'&&!(w.sessions||[]).some(s=>s&&s.in&&+new Date(s.in)>=t0));
+}
+// ⏱ (22/12/2026) משימות בחריגה — לפי הכרטיס (קבוצת batchId, סכום הצפי), אותו כלל כמו הצבע האדום ו-longTaskMonitor בשרת:
+// יש צפי ⇒ רק כשעבר אותו · אין צפי ⇒ הסף הקבוע מההגדרות
+function _lateGroups(threshSec){
+  return _taskGroups(S.activeTasks).filter(g=>!g.tasks.every(t=>t.paused)).map(g=>({tasks:g.tasks,..._groupTiming(g.tasks)}))
+    .filter(g=>g.hasExp?g.elapsedSec>=g.expSec:g.elapsedSec>threshSec);
+}
 function checkAlerts(){
   const thresh=(parseInt(document.getElementById('al-thresh')?.value)||60)*60;
   const absThresh=parseInt(document.getElementById('al-absent')?.value)||5;
   S.alerts=[];
-  S.activeTasks.forEach(t=>{
-    // משימה מושהית אינה "רצה הרבה זמן" — עד 26/09 נספרה עם כל הזמן שצברה
-    if(!t.paused&&t.elapsed>thresh)S.alerts.push({type:'long',key:'long:'+t.id,hasExp:+t.expectedMin>0,msg:`${t.workerName} — ${fmtM(t.elapsed)} על לקוח ${t.cust} מוצר ${t.prod}`,sev:'warn'});
+  // מפתח = המזהה הקטן בקבוצה — זהה בכל המכשירים (הרישום ב-tgAlertLog משותף)
+  _lateGroups(thresh).forEach(g=>{const t=g.tasks[0];
+    S.alerts.push({type:'long',key:'long:'+g.tasks.map(x=>String(x.id)).sort()[0],hasExp:g.hasExp,msg:`${t.workerName} — ${fmtM(g.elapsedSec)}${g.hasExp?` (צפי ${fmtM(g.expSec)})`:''} על לקוח ${t.cust} מוצר ${[...new Set(g.tasks.map(x=>x.prod))].join(', ')}`,sev:'warn'});
   });
-  const absW=S.workers.filter(w=>w.status==='out'&&!(Array.isArray(w.sessions)&&w.sessions.length)); // החתים ויצא ≠ נעדר (17/11: יציאה ב-14:06 שלחה שוב "23 נעדרים" עם העובד שיצא)
+  const absW=S.workers.filter(w=>w.role!=='manager'&&w.status==='out'&&!(Array.isArray(w.sessions)&&w.sessions.length)); // החתים ויצא ≠ נעדר (17/11: יציאה ב-14:06 שלחה שוב "23 נעדרים" עם העובד שיצא)
   const abs=absW.length;
   if(abs>=absThresh)S.alerts.push({type:'absent',sig:absW.map(w=>w.id).sort().join(','),msg:`${abs} עובדים נעדרים היום: ${absW.map(w=>w.name).join(', ')}`,sev:'err'});
   const cnt=S.alerts.length;
@@ -80,6 +91,7 @@ function renderAlerts(){
   el.innerHTML=S.alerts.map(a=>`<div class="al-item ${a.sev}"><div style="font-size:20px">${a.type==='long'?'⏰':'👤'}</div><div style="font-size:13px;font-weight:500;color:var(--txt)">${esc(a.msg)}</div></div>`).join('');
 }
 function saveSettings(){
+  if(S.user?.role!=='manager')return; // ההגדרות מוצגות למנהל בלבד (וגם ה-Rules)
   S.settings.thresh=parseInt(document.getElementById('al-thresh').value)||60;
   S.settings.absent=parseInt(document.getElementById('al-absent').value)||5;
   S.settings.waEnabled=document.getElementById('wa-enabled')?.checked||false;
@@ -477,6 +489,70 @@ function waInWorkingHours(){
 }
 
 // ─── DASHBOARD ──────────────────────────────────────────────
+// 📦 (22/12/2026) השלב האמיתי של ההזמנות הפתוחות — אותו חישוב כמו לוח מצב הזמנות (pipeStateOf). ההיסטוריה של הדגמים
+// הפתוחים בלבד נטענת פעם אחת (12 שע'), ומעליה S.histTasks/activeTasks החיים ⇒ מתעדכן בלי קריאות נוספות.
+// var — renderDash יכול לרוץ בטעינה לפני השורה הזאת (TDZ)
+var _dashHist={},_dashHistBusy=false,_dashHistErr=0;
+const _dashOpen=()=>(S.products||[]).filter(p=>pipeStateOf(p,[]).id!=='shipped');
+async function _dashHistLoad(prods){
+  if(_dashHistBusy||Date.now()-_dashHistErr<60000)return;
+  _dashHistBusy=true;
+  try{
+    const{collection,query,where,getDocs}=window._fb;
+    for(let i=0;i<prods.length;i+=30){
+      const ch=prods.slice(i,i+30),snap=await getDocs(query(collection(db,'histTasks'),where('prod','in',ch))),by={};
+      snap.docs.forEach(x=>{const t={..._neutr(x.data()),id:x.id};(by[t.prod]||(by[t.prod]=[])).push(t);});
+      ch.forEach(p=>{_dashHist[p]={at:Date.now(),t:by[p]||[]};});
+    }
+  }catch(e){console.error('_dashHistLoad:',e);_dashHistErr=Date.now();}
+  _dashHistBusy=false;
+  if(document.getElementById('page-dash')?.classList.contains('active'))renderDash();
+}
+// [{p, st}] — st=null כל עוד ההיסטוריה של הדגם לא נטענה (לא מציגים שלב שגוי)
+function _dashOrders(){
+  const open=_dashOpen(),live=db&&S.fbConnected;
+  if(live){const miss=[...new Set(open.map(p=>p.prod))].filter(x=>x&&!(Date.now()-(_dashHist[x]?.at||0)<12*36e5));if(miss.length)_dashHistLoad(miss);}
+  const want=new Set(open.map(p=>p.prod)),seen=new Set(),by={},cache={};
+  const add=t=>{if(!want.has(t.prod)||seen.has(t.id))return;seen.add(t.id);const k=t.cust+'|'+t.prod+'|'+taskOrderStamp(t,cache);(by[k]||(by[k]=[])).push(t);};
+  S.activeTasks.forEach(add);S.histTasks.forEach(add);want.forEach(x=>(_dashHist[x]?.t||[]).forEach(add));
+  return open.map(p=>({p,st:live&&!_dashHist[p.prod]?null:pipeStateOf(p,by[p.cust+'|'+p.prod+'|'+prodStampOf(p)]||[])}))
+    .sort((a,b)=>String(a.p.dueDate||'9999').localeCompare(String(b.p.dueDate||'9999')));
+}
+const AT_LBL={
+  he:{t:'מה דורש טיפול',ord:'הזמנות באיחור',tsk:'משימות בחריגה',abs:'לא הגיעו היום',ok:'✅ אין כרגע שום דבר דחוף',more:n=>'עוד '+n,over:'חריגה',noexp:'בלי צפי',
+    st:{}},
+  ar:{t:'ما يحتاج معالجة',ord:'طلبيات متأخرة',tsk:'مهام متجاوزة للوقت',abs:'لم يحضروا اليوم',ok:'✅ لا يوجد شيء عاجل الآن',more:n=>n+' أخرى',over:'تجاوز',noexp:'بدون وقت متوقع',
+    st:{intake:'دخول الطلبية',countcut:'عدّ وقص',ready_sew:'جاهز للخياطة',sewing:'في الخياطة',ready_pack:'جاهز للتغليف',packing:'في التغليف',ready_ship:'جاهز للخروج',shipped:'خرج للزبون'}}
+};
+const _at=k=>(AT_LBL[currentLang]||AT_LBL.he)[k];
+const _atStage=st=>!st?'…':_at('st')[st.id]||pipeShortLabel(PIPE_LISTS[PIPE_IDX(st.id)]);
+const _atNo=(c,p,no)=>`<bdi dir="ltr">${esc(c+'-'+p)}${(parseInt(no,10)||0)?' #'+String(no).padStart(3,'0'):''}</bdi>`;
+const _nbVis=p=>{const b=document.getElementById('nb-'+p);return !!b&&!b.classList.contains('hidden');};
+function atOrder(id){
+  if(S.user?.role==='manager'||_nbVis('products'))openProductModal(id);
+  else if(_nbVis('workplan'))goPage('workplan');
+}
+function atTask(id){
+  if(!_nbVis('tasks'))return;
+  goPage('tasks');
+  const el=document.getElementById('tmr-'+id)?.closest('.task-card');
+  if(el){el.scrollIntoView({block:'center'});el.classList.add('at-hit');setTimeout(()=>el.classList.remove('at-hit'),2500);}
+}
+// 🚨 (22/12/2026, בקשת המשתמש) "מה דורש טיפול" בראש לוח הבקרה — מנהל/אחראי. לחיצה על שורה פותחת אותה
+function _attnHtml(orders){
+  const N=5,td=todayStr(),late=orders.filter(o=>o.p.dueDate&&o.p.dueDate<td),th=(S.settings.thresh||60)*60,ov=g=>g.elapsedSec-(g.hasExp?g.expSec:th),tl=_lateGroups(th).sort((a,b)=>ov(b)-ov(a)),abs=new Date().getHours()>=9?_absToday():[];
+  const row=(on,main,sub,tag)=>`<button type="button" class="at-row" onclick="${on}"><span class="at-m"><b>${main}</b><small>${sub}</small></span>${tag}</button>`;
+  const sec=(ic,k,n,rows,on)=>!n?'':`<div class="at-sec"><div class="at-h">${ic} ${_at(k)} <span class="badge red">${n}</span></div>${rows.join('')}${n>N&&on?`<button type="button" class="at-more" onclick="${on}">${_at('more')(n-N)} ›</button>`:''}</div>`;
+  const h=sec('📅','ord',late.length,late.slice(0,N).map(({p,st})=>row(`atOrder('${escj(String(p.id))}')`,
+      _atNo(p.cust,p.prod,p.orderNo),esc((p.name?p.name+' · ':'')+_atStage(st)),
+      `<span class="badge red">${_wpT('bLate')(Math.round((Date.parse(td)-Date.parse(p.dueDate))/864e5))}</span>`)),`goPage('${_nbVis('workplan')?'workplan':'reports'}')`)
+    +sec('⏱','tsk',tl.length,tl.slice(0,N).map(g=>{const t=g.tasks[0];return row(`atTask('${escj(String(t.id))}')`,esc(t.workerName),
+      esc([...new Set(g.tasks.map(x=>x.taskType).filter(Boolean))].join(', '))+' · '+_atNo(t.cust,t.prod),
+      `<span class="badge ${g.hasExp?'red':'amber'}">${g.hasExp?'+'+_tkM(g.elapsedSec-g.expSec):_tkM(g.elapsedSec)+' · '+_at('noexp')}</span>`);}),"goPage('tasks')")
+    +(abs.length?`<div class="at-sec"><div class="at-h">👤 ${_at('abs')} <span class="badge red">${abs.length}</span></div>${row("fAtt('out');goPage('att')",esc(abs.map(w=>w.name).join(', ')),'','')}</div>`:'');
+  return `<div class="sec">🚨 ${_at('t')}</div>${h?`<div class="at-g">${h}</div>`:`<div style="color:var(--green-txt);font-size:14px;padding:.25rem 0">${_at('ok')}</div>`}`;
+}
+setInterval(()=>{if(!document.hidden&&S.user&&document.getElementById('page-dash')?.classList.contains('active'))renderDash();},60000); // הזמנים בשורות החריגה
 function renderDash(){
   const T=LANGS[currentLang];
   const inW=S.workers.filter(w=>w.status==='in');
@@ -519,8 +595,12 @@ function renderDash(){
   document.getElementById('d-avg-time').textContent=avgToday?avgToday+' '+T.dash_min:'—';
   document.getElementById('d-avg-sub').textContent=avgYest?(avgDiff===0?T.dash_same_yesterday:avgDiff>0?'▲ '+avgDiff+' '+T.dash_min+' '+T.dash_than_yesterday:'▼ '+Math.abs(avgDiff)+' '+T.dash_min+' '+T.dash_than_yesterday):'';
   // 3 — מוצרים בייצור
-  const prodsInProg=(S.products||[]).filter(p=>{const log=p.stageLog||[];if(!log.length)return false;return log[log.length-1].id!==PROD_STAGES[PROD_STAGES.length-1].id;});
-  document.getElementById('d-prods-active').textContent=prodsInProg.length;
+  const _ord=_dashOrders(),prodsInProg=_ord.filter(o=>o.st&&o.st.id!=='intake'&&o.st.id!=='shipped');
+  const attn=document.getElementById('d-attn'),lead=S.user?.role==='manager'||S.user?.role==='supervisor';
+  if(attn){attn.style.display=lead?'':'none';attn.innerHTML=lead?_attnHtml(_ord):'';}
+  const alCard=document.getElementById('d-alerts-prev').closest('.card');alCard.style.display=lead?'none':''; // אותו מידע כבר ב"מה דורש טיפול"
+  alCard.parentElement.classList.toggle('g2',!lead);
+  document.getElementById('d-prods-active').textContent=_ord.some(o=>!o.st)?'…':prodsInProg.length;
   document.getElementById('d-prods-sub').textContent=T.dash_of+' '+(S.products||[]).length+' '+T.dash_products_lbl;
   const stagesEl=document.getElementById('d-prods-stages');
   const stagesCard=document.getElementById('d-prods-stages-card');
@@ -528,16 +608,12 @@ function renderDash(){
     if(!prodsInProg.length){if(stagesCard)stagesCard.style.display='none';}
     else{
       if(stagesCard)stagesCard.style.display='';
-      stagesEl.innerHTML=prodsInProg.slice(0,6).map(p=>{
-        const log=p.stageLog||[];
-        const lastStage=log.length?PROD_STAGES.find(s=>s.id===log[log.length-1].id):null;
-        const totalS=PROD_STAGES.filter(s=>!p.stageSkipped?.includes(s.id)).length;
-        const pct=totalS?Math.round(log.length/totalS*100):0;
+      stagesEl.innerHTML=prodsInProg.slice(0,6).map(({p,st})=>{
+        const pct=Math.round((PIPE_IDX(st.id)+1)/PIPE_LISTS.length*100);
         return`<div class="row" style="margin-bottom:8px"><div style="flex:1">
-          <div style="font-size:13px;font-weight:500">${esc(p.name||p.prod)}</div>
-          <div style="font-size:11px;color:var(--txt3)">${lastStage?esc(lastStage.label):T.status_not_started}</div>
-          <div style="background:var(--bg2);border-radius:3px;height:5px;margin-top:4px;overflow:hidden"><div style="background:var(--blue);width:${pct}%;height:100%"></div></div>
-        </div><span style="font-size:11px;color:var(--txt3);margin-right:8px">${pct}%</span></div>`;
+          <div style="font-size:13px;font-weight:500">${esc(p.name||p.prod)} <span style="color:var(--txt3);font-weight:400">${_atNo(p.cust,p.prod,p.orderNo)}</span></div>
+          <div class="pbar" style="margin-top:5px"><div class="pfill" style="width:${pct}%"></div></div>
+        </div><span style="font-size:12px;color:var(--txt2);margin-inline-start:10px;min-width:86px;text-align:end">${esc(_atStage(st))}</span></div>`;
       }).join('');
     }
   }
@@ -550,13 +626,9 @@ function renderDash(){
   // 5 — התראה ויזואלית: עובדים שלא נכנסו אחרי 09:00
   const alertEl=document.getElementById('d-absent-alert');
   if(alertEl){
-    const hour=new Date().getHours();
-    if(hour>=9){
-      // מי שלא החתים היום בכלל — מי שעבד וכבר יצא אינו "לא נכנס" (22/12/2026)
-      const _t0=new Date().setHours(0,0,0,0),notIn=S.workers.filter(w=>w.role!=='manager'&&w.status!=='in'&&!(w.sessions||[]).some(s=>s&&s.in&&+new Date(s.in)>=_t0));
-      if(notIn.length){alertEl.style.display='';alertEl.innerHTML='⚠️ '+notIn.length+' '+T.dash_not_in_warn+': '+notIn.map(w=>esc(w.name)).join(', ');}
-      else{alertEl.style.display='none';}
-    }else{alertEl.style.display='none';}
+    const notIn=!lead&&new Date().getHours()>=9?_absToday():[]; // למנהל/אחראי — בתוך "מה דורש טיפול"
+    alertEl.style.display=notIn.length?'':'none';
+    alertEl.innerHTML=notIn.length?'⚠️ '+notIn.length+' '+T.dash_not_in_warn+': '+notIn.map(w=>esc(w.name)).join(', '):'';
   }
   // פעילות אחרונה
   const recent=[...doneToday.slice(0,3),...S.activeTasks.slice(0,2)].slice(0,4);

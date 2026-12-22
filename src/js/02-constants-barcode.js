@@ -26,6 +26,8 @@ const SUPERVISOR_EXTRA_PAGES=[
 // לכולם בשקט ברגע שהעמוד נוסף.
 const OPTIN_PAGES=['dnotes'];
 const defaultPerms=avail=>avail.filter(p=>!OPTIN_PAGES.includes(p));
+// 🔒 (22/12/2026) עובד **חדש** — רק אלה מסומנים מראש בטופס; השאר בסימון של המנהל. עובדים קיימים לא משתנים
+const NEW_WORKER_PERMS=['att','scan','tasks'];
 const ALL_WORKER_PAGE_IDS=WORKER_PAGES.map(p=>p.id);
 // הפסקת ברירת מחדל לעובד חדש. 19/09/2026: הייתה 13:00–13:45 בזמן שכל 10 העובדות
 // בפועל יוצאות להפסקה 10:30–11:00 ⇒ עובדת חדשה (ام يوسف) קיבלה 45 ד' במקום 30 ד',

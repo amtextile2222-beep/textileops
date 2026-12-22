@@ -232,6 +232,7 @@
 
   <!-- DASHBOARD -->
   <div class="page active" id="page-dash">
+    <div class="card" id="d-attn" style="display:none;margin-bottom:1rem"></div>
     <div class="g4">
       <div class="card"><div class="mlbl" data-i18n="dash_active">עובדים פעילים</div><div class="mval" id="d-active">—</div><div class="msub" id="d-total-sub"></div></div>
       <div class="card"><div class="mlbl" data-i18n="dash_tasks">משימות פעילות</div><div class="mval" id="d-tasks">—</div><div class="msub" data-i18n="dash_realtime">בזמן אמת</div></div>
@@ -547,14 +548,14 @@
   <!-- ALERTS -->
   <div class="page" id="page-alerts">
     <div class="g2" style="margin-bottom:1rem">
-      <div class="card">
+      <div class="card al-set">
         <div class="sec">הגדרות</div>
         <div class="field"><label data-i18n="al_thresh_label">התראה על משימה ארוכה (דקות)</label><input type="number" id="al-thresh" value="60" min="5" onchange="saveSettings()"/></div>
         <div class="field"><label data-i18n="al_absent_label">התראה על היעדרות (מספר עובדים)</label><input type="number" id="al-absent" value="5" min="1" onchange="saveSettings()"/></div>
         <div class="field"><label>⏰ התראה על אי-יציאה — שעת סיום יום</label><input type="time" id="al-endofday" value="15:05" onchange="saveSettings()"/></div>
         <button class="btn primary" onclick="checkAlerts();renderAlerts()">🔄 רענן</button>
       </div>
-      <div class="card">
+      <div class="card al-set">
         <div class="sec">⏱️ עיגול שעות נוכחות</div>
         <div class="field"><label>שעת התחלת משמרת</label><input type="time" id="st-shift-start" value="06:30" onchange="saveSettings()"/></div>
         <div class="field"><label>שעת סיום משמרת</label><input type="time" id="st-shift-end" value="15:00" onchange="saveSettings()"/></div>
@@ -568,7 +569,7 @@
         <div class="row"><span style="flex:1;font-size:13px" data-i18n="al_over_thresh">נעדרים מעל לסף</span><span class="badge red" id="al-abs">0</span></div>
       </div>
     </div>
-    <div class="card" style="margin-top:1rem">
+    <div class="card al-set" style="margin-top:1rem">
       <div class="sec">📲 התראות Telegram אוטומטיות</div>
       <div class="g2" style="gap:12px">
         <div>

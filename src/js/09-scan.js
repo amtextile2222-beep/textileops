@@ -905,7 +905,7 @@ function renderAtt(){
   const inW=S.workers.filter(w=>w.status==='in');
   const outW=S.workers.filter(w=>w.status==='out');
   document.getElementById('att-in').textContent=inW.length;
-  document.getElementById('att-out').textContent=outW.length;
+  const absIds=new Set(_absToday().map(w=>w.id));document.getElementById('att-out').textContent=absIds.size; // "נעדרו" = לא הגיעו היום (לא מי שיצא)
   const totalNet=S.workers.filter(w=>w.checkin).reduce((s,w)=>s+calcNetWork(w),0);
   const tnEl=document.getElementById('att-total-net');
   if(tnEl)tnEl.textContent=fmtNetH(totalNet)||'—';
@@ -928,7 +928,7 @@ function renderAtt(){
         ${sessions.length>1?`<div style="margin-top:3px;line-height:1.8">${sessionsHtml}</div>`:''}
       </div>
       <div style="text-align:center;min-width:110px">
-        <span class="badge ${w.status==='in'?'green':'red'}">${w.status==='in'?'<span class="pulse"></span> בעבודה':'יצא/ה'}</span>
+        <span class="badge ${w.status==='in'?'green':'red'}">${w.status==='in'?'<span class="pulse"></span> בעבודה':absIds.has(w.id)?(currentLang==='ar'?'لم يحضر':'לא הגיע/ה'):w.role==='manager'&&!sessions.length?'—':'יצא/ה'}</span>
         ${sessions.length===1?`<div style="font-size:11px;color:var(--txt3);margin-top:3px;display:flex;gap:6px;justify-content:center">
           <span>▶ ${pad2(new Date(sessions[0].in).getHours())}:${pad2(new Date(sessions[0].in).getMinutes())}</span>
           <span>◀ ${sessions[0].out?pad2(new Date(sessions[0].out).getHours())+':'+pad2(new Date(sessions[0].out).getMinutes()):'—'}</span>

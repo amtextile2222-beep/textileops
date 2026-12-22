@@ -438,6 +438,7 @@ function applyPerms(w){
       if(btn){(availPages.includes(p)&&perms.includes(p))?btn.classList.remove('hidden'):btn.classList.add('hidden');}
     });
   }
+  document.getElementById('page-alerts')?.classList.toggle('no-set',w.role!=='manager'); // ⚙ ההגדרות בעמוד ההתראות — מנהל בלבד
   // מסך תצוגה (Kiosk) — למנהל ולאחראי בלבד
   const showKiosk=w.role==='manager'||w.role==='supervisor';
   document.getElementById('nb-kiosk')?.classList.toggle('hidden',!showKiosk);
