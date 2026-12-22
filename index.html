@@ -26447,19 +26447,20 @@ async function acZip(){
 // אוטומטי: שמאל-למעלה על רשת (R מ"מ לתא), מהגדול לקטן, 0°/180° (ומראה אם מותר) — הקצה הימני הקטן ביותר. ידני: גרירה, 180°, מראה, הטיה ±3°, הצמדה בשחרור, התנגשות באדום, "דחוף שמאלה".
 // x = אורך השולחן, y = רוחב הבד (0 = שפה עליונה), כיוון החוט = לאורך x. מרווח = הרחבת החלקים שכבר הונחו (_mkDil). פלט: HPGL לפלוטר (40 יח' למ"מ, X=אורך — כמו הקובץ של אופטקס), PDF 1:1, DXF.
 // שמירה ב-localStorage (txops_mk_<pid>) — כמו טיוטת הסריקה, מיקומים במ"מ.
+// 📏 (22/12/2026, בקשת המשתמש) קווי עזר m.gd=[{a:'x'|'y',v מ"מ}] — גרירה, חלק נצמד אליהם (_mkGSnap), לא מודפסים. 🖱 ימני = 180° / מחיקת קו · אמצעי = הזזת התצוגה · גלגל = זום, Shift = הצידה, תוך כדי גרירת חלק = הטיה 1°.
 let _mk=null;
 const _mkKey=pid=>'txops_mk_'+pid;
 const MK_COL=['#8ecae6','#ffb703','#90be6d','#f4a3c4','#c3aed6','#f9c74f','#76c7b7','#f8961e'];
 function openMarker(){
   if(!_ps?.pcs.length)return;
   let d=null;try{d=JSON.parse(localStorage.getItem(_mkKey(_ps.pid))||'null');}catch(e){}
-  _mk={W:d?.W||1500,gap:d?.gap??3,sets:d?.sets||1,rot:d?.rot??true,mir:!!d?.mir,items:d?.items||[],sel:null,z:0,cache:{}};
+  _mk={W:d?.W||1500,gap:d?.gap??3,sets:d?.sets||1,rot:d?.rot??true,mir:!!d?.mir,items:d?.items||[],gd:d?.gd||[],clr:!!d?.clr,sel:null,z:0,cache:{}};
   _mkSetR();_mkSync();
   document.getElementById('mk-wrap')?.remove();
   const w=document.createElement('div');w.id='mk-wrap';
   w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:10002;padding:8px;overflow-y:auto';
   document.body.appendChild(w);renderMarker();
-  if(!_mk.items.some(i=>i.on))mkAuto(true);
+  if(!_mk.clr&&!_mk.items.some(i=>i.on))mkAuto(true);
 }
 function mkClose(){_mkSave();document.getElementById('mk-wrap')?.remove();_mk=null;}
 function _mkSetR(){const m=_mk;m.R=Math.max(1.5,m.W/800);m.NR=Math.floor(m.W/m.R);m.cache={};}
@@ -26476,7 +26477,7 @@ function _mkSync(){
   if(m.sel&&!m.items.includes(m.sel))m.sel=null;
 }
 function _mkSave(){const m=_mk;if(!m)return;
-  try{localStorage.setItem(_mkKey(_ps.pid),JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,rot:m.rot,mir:m.mir,
+  try{localStorage.setItem(_mkKey(_ps.pid),JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,rot:m.rot,mir:m.mir,gd:m.gd,clr:m.clr,
     items:m.items.map(it=>({p:it.p,k:it.k,on:it.on?1:0,x:Math.round(it.ix*m.R*10)/10,y:Math.round(it.iy*m.R*10)/10,r:it.r,f:it.f,t:it.t}))}));}catch(e){}}
 // צורה של עותק לפי סיבוב/מראה/הטיה — מנורמלת ל-0, עם רשת (ra) ורשת מורחבת במרווח (di, שורה 0 = ra שורה -g)
 function _mkShape(it){
@@ -26540,7 +26541,7 @@ function _mkPlace(G,it){const m=_mk;let best=null;
 function mkAuto(all){
   const m=_mk;if(!m)return;
   if(all&&m.items.some(i=>i.on)&&m.items.some(i=>i.on&&(i.t||i.man))&&!confirm('סידור מחדש יזיז גם חלקים שסידרת ידנית. להמשיך? · إعادة الترتيب ستحرّك القطع المرتّبة يدوياً. متابعة؟'))return;
-  if(all)m.items.forEach(i=>{i.on=0;i.man=0;});
+  if(all)m.items.forEach(i=>{i.on=0;i.man=0;});m.clr=false;m.vl=0;
   const todo=m.items.filter(i=>!i.on).sort((a,b)=>m.base[b.p].ar-m.base[a.p].ar);if(!todo.length)return;
   const st=document.getElementById('mk-st');if(st)st.textContent='⏳ מסדר… · جاري الترتيب…';
   setTimeout(()=>{let G=_mkGrid(m.items.filter(i=>i.on)),fail=0;
@@ -26548,6 +26549,10 @@ function mkAuto(all){
     m.z=0;_mkSave();_mkDraw();_mkSide();
     if(fail)showToast('⚠ '+fail+' חלקים לא נכנסים ברוחב הבד · قطع لا تدخل في عرض القماش','var(--amber-txt)');},30);
 }
+// 📥 שולחן ריק לסידור ידני. clr נשמר — פתיחה מחדש לא מסדרת לבד; vl — אורך התצוגה לא מתכווץ
+function mkClear(){const m=_mk;if(!m||!m.items.some(i=>i.on))return;
+  if(!confirm('להוריד את כל החלקים למגש ולהתחיל משולחן ריק? · إنزال كل القطع والبدء من طاولة فارغة؟'))return;
+  m.vl=_mkLen()+300;m.items.forEach(i=>{i.on=0;i.man=0;i.t=0;});m.sel=null;m.clr=true;_mkSave();_mkDraw();_mkSide();}
 function mkPlaceOne(p){const m=_mk,it=m.items.find(i=>i.p===p&&!i.on);if(!it)return;
   const r=_mkPlace(_mkGrid(m.items.filter(i=>i.on)),it);
   if(!r.ok)showToast('⚠ החלק לא נכנס ברוחב הבד · القطعة لا تدخل في عرض القماش','var(--amber-txt)');else{it.man=1;m.sel=it;}
@@ -26584,11 +26589,15 @@ function renderMarker(){
     +'<label style="'+lbl+'">חפיפה (ס"מ) · تداخل<input type="number" min="0" max="10" step="0.5" value="'+(_mkPl().ov/10)+'" onchange="mkPlSet(\'ov\',Math.max(0,Math.min(100,(+this.value||0)*10)))" style="'+inp+';width:56px"></label>'
     +'<span style="flex:1"></span><button class="btn primary" style="font-size:12px" onclick="mkAuto(true)">⚙ סדר הכל · رتّب الكل</button>'
     +'<button '+b+' onclick="mkAuto(false)">➕ מלא את השאר · املأ الباقي</button><button '+b+' onclick="mkPush()">⇤ דחוף שמאלה · ادفع يساراً</button>'
+    +'<button '+b+' onclick="mkClear()">📥 הכל למגש · الكل للصينية</button>'
+    +'<button '+b+' onclick="mkGAdd(\'x\')">┃ קו לרוחב · خط عرضي</button><button '+b+' onclick="mkGAdd(\'y\')">━ קו לאורך · خط طولي</button>'
     +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'
     +'<div id="mk-st" style="font-size:14px;font-weight:700;margin-bottom:6px"></div><div id="mk-sel" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;margin-bottom:6px"></div>'
     +'<div id="mk-box" style="overflow:auto;border:1px solid var(--brd);border-radius:8px;background:#ddd;max-height:70vh" dir="ltr">'
-    +'<canvas id="mk-cv" onpointerdown="_mkDown(event)" onpointermove="_mkMove(event)" onpointerup="_mkUp(event)" onpointercancel="_mkUp(event)" style="display:block;touch-action:none;cursor:grab"></canvas></div>'
-    +'<div style="font-size:12px;color:var(--txt3);margin:6px 0">גוררים חלק כדי להזיז אותו · כיוון החוט לאורך השולחן · אדום = עולה על חלק אחר או יוצא מהבד. · اسحب القطعة لتحريكها · الأحمر = تداخل أو خارج القماش.</div>'
+    +'<canvas id="mk-cv" onpointerdown="_mkDown(event)" onpointermove="_mkMove(event)" onpointerup="_mkUp(event)" onpointercancel="_mkUp(event)" onmousedown="_mkBtn(event)" oncontextmenu="return false" onwheel="_mkWheel(event)" style="display:block;touch-action:none;cursor:grab"></canvas></div>'
+    +'<div style="font-size:12px;color:var(--txt3);margin:6px 0">גוררים חלק כדי להזיז אותו · כיוון החוט לאורך השולחן · אדום = עולה על חלק אחר או יוצא מהבד. · اسحب القطعة لتحريكها · الأحمر = تداخل أو خارج القماش.<br>'
+    +'🖱 כפתור ימני על חלק = סיבוב 180° · גלגלת = הגדלה/הקטנה · גלגלת תוך כדי גרירת חלק = הטיה 1° · Shift+גלגלת או כפתור אמצעי = הזזת התצוגה · כפתור ימני על קו = מחיקה.<br>'
+    +'الزر الأيمن على قطعة = تدوير 180° · العجلة = تكبير/تصغير · العجلة أثناء سحب قطعة = إمالة 1° · Shift+العجلة أو الزر الأوسط = تحريك العرض · الزر الأيمن على خط = حذف.</div>'
     +'<div id="mk-tray"></div></div>';
   _mkDraw();_mkSide();
 }
@@ -26596,18 +26605,36 @@ function mkSet(k,v){const m=_mk;if(!m)return;const R0=m.R;m[k]=v;
   if(k==='W'||k==='gap'){const its=m.items.map(i=>[i,i.ix*R0,i.iy*R0]);_mkSetR();its.forEach(([i,x,y])=>{i.ix=Math.round(x/m.R);i.iy=Math.round(y/m.R);});}
   if(k==='sets')_mkSync();if(k==='mir'&&!v)m.items.forEach(i=>{i.f=0;});m.cache={};
   _mkSave();renderMarker();}
-function mkZoom(f){const m=_mk;if(!m)return;m.z=f?Math.max(0.05,Math.min(8,m.z*f)):0;_mkDraw();}
+const _mkLv=()=>Math.max(_mkLen()+300,1000,_mk.vl||0,..._mk.gd.map(g=>g.a==='x'?g.v+100:0));
+// תקרת זום לפי שטח ה-canvas (40M פיקסלים) — מעבר לזה הדפדפן מציג לבן
+const _mkZMax=()=>Math.min(8,Math.sqrt(40e6/(_mkLv()*_mk.W))/(window.devicePixelRatio||1));
+function mkZoom(f){const m=_mk;if(!m)return;m.z=f?Math.max(0.05,Math.min(_mkZMax(),m.z*f)):0;_mkDraw();}
+// ── קווי עזר ──
+function mkGAdd(a){const m=_mk,bx=document.getElementById('mk-box');if(!m)return;
+  const v=a==='x'?Math.min(_mkLv()-50,(bx.scrollLeft+bx.clientWidth/2)/m.z):Math.min(m.W-10,(bx.scrollTop+Math.min(bx.clientHeight,m.W*m.z)/2)/m.z),g={a,v:Math.round(v)};
+  while(m.gd.some(o=>o.a===a&&Math.abs(o.v-g.v)<20))g.v+=30;if(a==='y')g.v=Math.min(m.W,g.v);
+  m.gd.push(g);m.sel=null;m.gs=g;_mkSave();_mkDraw();_mkSide();}
+function mkGDel(){const m=_mk;if(!m?.gs)return;m.gd=m.gd.filter(g=>g!==m.gs);m.gs=null;_mkSave();_mkDraw();_mkSide();}
+function mkGClear(){const m=_mk;m.gd=[];m.gs=null;_mkSave();_mkDraw();_mkSide();}
+function mkGSet(v){const m=_mk,g=m?.gs;if(!g||!(v>=0))return;g.v=Math.min(g.a==='y'?m.W:60000,Math.round(v*10));_mkSave();_mkDraw();_mkSide();}
+const _mkGHit=(mx,my,px)=>{const m=_mk;let b=null,bd=px/m.z;m.gd.forEach(g=>{const d=Math.abs((g.a==='x'?mx:my)-g.v);if(d<=bd){bd=d;b=g;}});return b;};
+// הצמדת חלק לקו: הקצה הקרוב (שמאל/ימין לקו לרוחב, עליון/תחתון לקו לאורך) עד 10 מ"מ או 8 פיקסלים
+function _mkGSnap(s,x,y){const m=_mk,o={x,y,gx:null,gy:null};let dx=Math.max(10,8/m.z),dy=dx;
+  m.gd.forEach(g=>{const p=g.a==='x'?x:y,l=g.a==='x'?s.w:s.h;[g.v,g.v-l].forEach(t=>{const d=Math.abs(p-t);if(t<-0.5)return;
+    if(g.a==='x'){if(d<dx){dx=d;o.x=t;o.gx=g;}}else if(d<dy){dy=d;o.y=t;o.gy=g;}});});return o;}
 function _mkSide(){
   const m=_mk;if(!m)return;const L=_mkLen(),on=m.items.filter(i=>i.on),bad=_mkBad(),ar=on.reduce((t,i)=>t+m.base[i.p].ar,0),off=m.items.length-on.length;
   const st=document.getElementById('mk-st');
   if(st)st.innerHTML='אורך · الطول: <b dir="ltr">'+(L/1000).toFixed(3)+' m</b> · ניצול · الاستغلال: <b>'+(L?(ar/(L*m.W)*100).toFixed(1):0)+'%</b> · '+on.length+'/'+m.items.length+' חלקים · قطع'
     +(off?' · <span style="color:var(--amber-txt)">'+off+' לא הונחו · لم توضع</span>':'')+(bad.size?' · <span style="color:#c0392b">⚠ '+bad.size+' באדום · بالأحمر</span>':'')
     +(_mkStrips().length>1?' · <span style="color:#0060df">🖨 '+_mkStrips().length+' פסים בפלוטר · أجزاء</span>':'');
-  const se=document.getElementById('mk-sel'),it=m.sel,b='class="btn" style="font-size:12px"';
+  const se=document.getElementById('mk-sel'),it=m.sel,gs=m.gs,b='class="btn" style="font-size:12px"';
   if(se)se.innerHTML=it?'<b style="font-size:13px">'+esc(m.base[it.p]?.n||'')+'</b>'
     +'<button '+b+' onclick="mkTr(\'r\')">↻ 180°</button>'+(m.mir?'<button '+b+' onclick="mkTr(\'f\')">⇋ מראה · قلب</button>':'')
     +'<button '+b+' onclick="mkTr(\'t\',-1)">⤺ 1°</button><button '+b+' onclick="mkTr(\'t\',1)">⤻ 1°</button>'+(it.t?'<span style="font-size:12px" dir="ltr">'+it.t+'°</span>':'')
     +'<button '+b+' onclick="mkTr(\'off\')">📥 למגש · للصينية</button>'
+    :gs?'<b style="font-size:13px">'+(gs.a==='x'?'┃ קו לרוחב · خط عرضي':'━ קו לאורך · خط طولي')+'</b><label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="number" min="0" step="0.5" value="'+(gs.v/10)+'" onchange="mkGSet(+this.value)" style="width:80px;font-size:14px;padding:4px"> ס"מ · سم</label>'
+      +'<button '+b+' onclick="mkGDel()">🗑 מחק קו · حذف</button>'+(m.gd.length>1?'<button '+b+' onclick="mkGClear()">🗑 כל הקווים · كل الخطوط</button>':'')
     :'<span style="font-size:12px;color:var(--txt3)">בחר חלק בשולחן לפעולות · اختر قطعة للتحكم بها</span>';
   const tr=document.getElementById('mk-tray');if(!tr)return;
   const cnt={};m.items.forEach(i=>{if(!i.on)cnt[i.p]=(cnt[i.p]||0)+1;});
@@ -26621,31 +26648,49 @@ function mkTr(k,d){const m=_mk,it=m?.sel;if(!it)return;
     const s=_mkShape(it);it.iy=Math.max(0,Math.min(it.iy,m.NR-s.ch));}
   _mkSave();_mkDraw();_mkSide();}
 function _mkPt(e){const r=e.currentTarget.getBoundingClientRect();return[(e.clientX-r.left)/_mk.z,(e.clientY-r.top)/_mk.z];}
-function _mkDown(e){const m=_mk;if(!m)return;const[mx,my]=_mkPt(e),R=m.R,c=e.currentTarget;
-  const hit=m.items.slice().reverse().find(it=>it.on&&_psIn(_mkShape(it).pts,mx-it.ix*R,my-it.iy*R));
+const _mkAt=(mx,my)=>{const R=_mk.R;return _mk.items.slice().reverse().find(it=>it.on&&_psIn(_mkShape(it).pts,mx-it.ix*R,my-it.iy*R));};
+function _mkDown(e){const m=_mk;if(!m||e.button===2)return;const[mx,my]=_mkPt(e),R=m.R,c=e.currentTarget,mid=e.button===1;
+  const g=mid?null:_mkGHit(mx,my,e.pointerType==='mouse'?5:12),hit=mid||g?null:_mkAt(mx,my);
   try{c.setPointerCapture(e.pointerId);}catch(er){}
-  if(hit){m.sel=hit;m.drag={it:hit,dx:mx-hit.ix*R,dy:my-hit.iy*R,x:hit.ix*R,y:hit.iy*R};c.style.cursor='grabbing';}
-  else{m.sel=null;const bx=document.getElementById('mk-box');m.pan={x:e.clientX,y:e.clientY,sl:bx.scrollLeft,st:bx.scrollTop};}
+  if(g){m.sel=null;m.gs=g;m.gdr=g;c.style.cursor='move';}
+  else if(hit){m.sel=hit;m.gs=null;m.drag={it:hit,dx:mx-hit.ix*R,dy:my-hit.iy*R,x:hit.ix*R,y:hit.iy*R,cx:e.clientX,cy:e.clientY,mv:false};c.style.cursor='grabbing';}
+  else{if(!mid){m.sel=null;m.gs=null;}const bx=document.getElementById('mk-box');m.pan={x:e.clientX,y:e.clientY,sl:bx.scrollLeft,st:bx.scrollTop};c.style.cursor='grabbing';}
   _mkDraw();_mkSide();}
 function _mkMove(e){const m=_mk;if(!m)return;
-  if(m.drag){const[mx,my]=_mkPt(e);m.drag.x=mx-m.drag.dx;m.drag.y=my-m.drag.dy;_mkDraw();}
-  else if(m.pan){const bx=document.getElementById('mk-box');bx.scrollLeft=m.pan.sl-(e.clientX-m.pan.x);bx.scrollTop=m.pan.st-(e.clientY-m.pan.y);}}
-// שחרור: לתא הקרוב, בתוך רוחב הבד; אם פנוי — נצמד שמאלה ולמעלה עד 10 מ"מ
-function _mkUp(e){const m=_mk;if(!m)return;m.pan=null;e.currentTarget.style.cursor='grab';const d=m.drag;if(!d)return;m.drag=null;
-  const it=d.it,s=_mkShape(it),R=m.R;it.ix=Math.max(0,Math.round(d.x/R));it.iy=Math.max(0,Math.min(Math.round(d.y/R),m.NR-s.ch));it.man=1;
-  const G=_mkGrid(m.items.filter(i=>i.on&&i!==it)),S=Math.ceil(10/R);
-  if(_mkFits(G,s,it.ix,it.iy)){for(let n=0;n<S&&it.ix>0&&_mkFits(G,s,it.ix-1,it.iy);n++)it.ix--;for(let n=0;n<S&&it.iy>0&&_mkFits(G,s,it.ix,it.iy-1);n++)it.iy--;}
+  if(m.gdr){const[mx,my]=_mkPt(e);m.gdr.v=Math.round(m.gdr.a==='x'?mx:my);_mkDraw();}
+  else if(m.drag){const d=m.drag;if(!d.mv&&Math.hypot(e.clientX-d.cx,e.clientY-d.cy)<3)return;d.mv=true;const[mx,my]=_mkPt(e);d.x=mx-d.dx;d.y=my-d.dy;_mkDraw();}
+  else if(m.pan){const bx=document.getElementById('mk-box');bx.scrollLeft=m.pan.sl-(e.clientX-m.pan.x);bx.scrollTop=m.pan.st-(e.clientY-m.pan.y);}
+  else if(e.pointerType==='mouse'){const[mx,my]=_mkPt(e),g=_mkGHit(mx,my,5);e.currentTarget.style.cursor=g?(g.a==='x'?'ew-resize':'ns-resize'):'grab';}}
+// 🖱 ימני: על חלק (גם תוך כדי גרירה) = 180° · על קו = מחיקה. mousedown ולא pointerdown — לחיצה שנייה בזמן גרירה לא שולחת pointerdown
+function _mkBtn(e){const m=_mk;if(!m)return;if(e.button===1){e.preventDefault();return;}if(e.button!==2)return;e.preventDefault();if(m.gdr||m.pan)return;
+  const[mx,my]=_mkPt(e),g=m.drag?null:_mkGHit(mx,my,5);if(g){m.sel=null;m.gs=g;mkGDel();return;}
+  const it=m.drag?.it||_mkAt(mx,my);if(!it)return;m.sel=it;m.gs=null;mkTr('r');
+  if(!m.rot)showToast('↻ סובב 180° — "סיבוב 180°" כבוי בהזמנה הזאת, לבדוק שהבד לא כיווני · تم التدوير — تأكد أن القماش بلا اتجاه','var(--amber-txt)');}
+let _mkWA=0;
+function _mkWheel(e){const m=_mk;if(!m)return;e.preventDefault();const k=e.deltaMode===1?33:e.deltaMode===2?400:1,dy=(e.deltaY||e.deltaX)*k,bx=document.getElementById('mk-box');
+  if(m.drag){_mkWA+=dy;if(Math.abs(_mkWA)>=50){const s=_mkWA>0?1:-1;_mkWA=0;mkTr('t',s);}return;}
+  if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){bx.scrollLeft+=dy;return;}
+  const[mx,my]=_mkPt(e),q=bx.getBoundingClientRect(),z=Math.max(0.05,Math.min(_mkZMax(),m.z*Math.exp(-Math.max(-150,Math.min(150,dy))*0.0018)));if(z===m.z)return;
+  m.z=z;_mkDraw();bx.scrollLeft=mx*z-(e.clientX-q.left);bx.scrollTop=my*z-(e.clientY-q.top);}
+// שחרור: לתא הקרוב, בתוך רוחב הבד; ליד קו עזר — נצמד אליו; אחרת, אם פנוי — שמאלה ולמעלה עד 10 מ"מ. לחיצה בלי תזוזה רק בוחרת
+function _mkUp(e){const m=_mk;if(!m)return;m.pan=null;e.currentTarget.style.cursor='grab';
+  if(m.gdr){const g=m.gdr;m.gdr=null;if(g.v<-5||(g.a==='y'&&g.v>m.W+5))mkGDel();else{g.v=Math.max(0,g.v);_mkSave();_mkDraw();_mkSide();}return;}
+  const d=m.drag;if(!d)return;m.drag=null;if(!d.mv){_mkDraw();_mkSide();return;}
+  const it=d.it,s=_mkShape(it),R=m.R,put=(x,y)=>[Math.max(0,Math.round(x/R)),Math.max(0,Math.min(Math.round(y/R),m.NR-s.ch))];it.man=1;
+  const G=_mkGrid(m.items.filter(i=>i.on&&i!==it)),S=Math.ceil(10/R),q=_mkGSnap(s,d.x,d.y),a=put(q.x,q.y),b=put(d.x,d.y);let gx=q.gx,gy=q.gy;
+  if((gx||gy)&&!_mkFits(G,s,a[0],a[1])&&_mkFits(G,s,b[0],b[1])){[it.ix,it.iy]=b;gx=gy=null;}else[it.ix,it.iy]=a;
+  if(_mkFits(G,s,it.ix,it.iy)){if(!gx)for(let n=0;n<S&&it.ix>0&&_mkFits(G,s,it.ix-1,it.iy);n++)it.ix--;if(!gy)for(let n=0;n<S&&it.iy>0&&_mkFits(G,s,it.ix,it.iy-1);n++)it.iy--;}
   _mkSave();_mkDraw();_mkSide();}
 function _mkDraw(){
-  const c=document.getElementById('mk-cv'),m=_mk;if(!c||!m)return;const R=m.R,L=_mkLen(),Lv=Math.max(L+300,1000),bx=document.getElementById('mk-box');
+  const c=document.getElementById('mk-cv'),m=_mk;if(!c||!m)return;const R=m.R,L=_mkLen(),Lv=_mkLv(),bx=document.getElementById('mk-box');
   if(!m.z)m.z=Math.max(0.05,Math.min(((bx?.clientWidth||800)-20)/Lv,(window.innerHeight*.7-20)/m.W));const z=m.z,dpr=window.devicePixelRatio||1;
   c.style.width=Math.round(Lv*z)+'px';c.style.height=Math.round(m.W*z)+'px';c.width=Math.round(Lv*z*dpr);c.height=Math.round(m.W*z*dpr);
   const x=c.getContext('2d');x.setTransform(z*dpr,0,0,z*dpr,0,0);x.fillStyle='#f6f1e4';x.fillRect(0,0,Lv,m.W);
   x.strokeStyle='#bbb';x.lineWidth=1/z;x.fillStyle='#888';x.font=(11/z)+'px Arial';
   for(let t=100;t<Lv;t+=100){x.beginPath();x.moveTo(t,0);x.lineTo(t,t%500?6/z:12/z);x.stroke();if(!(t%500))x.fillText((t/1000)+'m',t+2/z,22/z);}
   x.strokeStyle='#c0392b';x.lineWidth=2/z;x.beginPath();x.moveTo(L,0);x.lineTo(L,m.W);x.stroke();
-  const bad=m.drag?new Set():_mkBad();
-  m.items.forEach(it=>{if(!it.on)return;const s=_mkShape(it),d=m.drag?.it===it?m.drag:null,ox=d?d.x:it.ix*R,oy=d?d.y:it.iy*R,b=m.base[it.p],sel=it===m.sel;
+  const bad=m.drag||m.gdr?new Set():_mkBad(),sn=m.drag?.mv?_mkGSnap(_mkShape(m.drag.it),m.drag.x,m.drag.y):null;
+  m.items.forEach(it=>{if(!it.on)return;const s=_mkShape(it),d=m.drag?.it===it?m.drag:null,ox=d&&sn?sn.x:it.ix*R,oy=d&&sn?sn.y:it.iy*R,b=m.base[it.p],sel=it===m.sel;
     x.beginPath();s.pts.forEach((v,k)=>k?x.lineTo(ox+v[0],oy+v[1]):x.moveTo(ox+v[0],oy+v[1]));x.closePath();
     x.fillStyle=bad.has(it)?'rgba(231,76,60,.75)':MK_COL[b.i%MK_COL.length]+(d?'aa':'');x.fill();
     x.strokeStyle=sel?'#0060df':'#333';x.lineWidth=(sel?2.5:1)/z;x.stroke();
@@ -26653,6 +26698,9 @@ function _mkDraw(){
     x.fillStyle='#c0392b';s.nt.forEach(v=>{x.beginPath();x.arc(ox+v[0],oy+v[1],2.5/z+1,0,7);x.fill();});
     const fs=Math.max(10/z,Math.min(s.w/6,s.h/3,40));x.font='bold '+fs+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#111';
     x.fillText(b.n+(it.t?' '+it.t+'°':''),ox+s.w/2,oy+s.h/2);x.textAlign='start';x.textBaseline='alphabetic';});
+  m.gd.forEach(g=>{const on=g===m.gs||g===sn?.gx||g===sn?.gy;x.strokeStyle=x.fillStyle=on?'#e8590c':'#7048e8';x.lineWidth=(on?2.5:1.5)/z;x.setLineDash([8/z,5/z]);x.beginPath();
+    if(g.a==='x'){x.moveTo(g.v,0);x.lineTo(g.v,m.W);}else{x.moveTo(0,g.v);x.lineTo(Lv,g.v);}x.stroke();x.setLineDash([]);
+    x.font='bold '+(12/z)+'px Arial';const t=(g.v/10).toFixed(1)+' cm',sl=(bx?.scrollLeft||0)/z;if(g.a==='x')x.fillText(t,g.v+4/z,36/z);else x.fillText(t,sl+4/z,g.v+(g.v>20/z?-4/z:14/z));});
 }
 // ── פלט ──
 const _mkAsc=s=>String(s||'').normalize('NFKD').replace(/[^\x20-\x7e]/g,'').trim();
