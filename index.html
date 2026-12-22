@@ -25941,7 +25941,7 @@ function openPatScan(pid){
 function psClose(){document.getElementById('ps-wrap')?.remove();_ps=null;}
 function _psSave(){if(!_ps)return;const r=v=>Math.round(v*10)/10,rp=l=>l.map(v=>[r(v[0]),r(v[1])]);
   try{localStorage.setItem(_psKey(_ps.pid),JSON.stringify({style:_ps.style,size:_ps.size,paper:_ps.paper,tol:_ps.tol,lightBg:_ps.lightBg,
-    pcs:_ps.pcs.map(q=>({id:q.id,n:q.n,q:q.q,pts:rp(q.pts),nt:rp(q.nt),gr:q.gr?rp(q.gr):null}))}));}catch(e){}}
+    pcs:_ps.pcs.map(q=>({id:q.id,n:q.n,q:q.q,pts:rp(q.pts),nt:rp(q.nt),gr:q.gr?rp(q.gr):null,...(q.iv?{iv:1}:{})}))}));}catch(e){}}
 function psClearAll(){if(!_ps||!confirm('למחוק את כל החלקים? · حذف كل القطع؟'))return;_ps.pcs=[];_ps.sel=null;localStorage.removeItem(_psKey(_ps.pid));renderPatScan();}
 function renderPatScan(){
   const w=document.getElementById('ps-wrap');if(!w||!_ps)return;
@@ -25963,6 +25963,7 @@ function renderPatScan(){
     +'<label style="'+lbl+'">מידה · المقاس<input value="'+esc(_ps.size)+'" oninput="_ps.size=this.value;_psSave()" style="'+inp+';width:70px" dir="ltr"></label>'
     +'<label style="'+lbl+'">דף ייחוס · ورقة المرجع<select onchange="_ps.paper=this.value;_psSave()" style="'+inp+'">'+Object.keys(PS_PAPER).map(k=>'<option'+(k===_ps.paper?' selected':'')+'>'+k+'</option>').join('')+'</select></label>'
     +'<label style="'+lbl+'">החלקה · التنعيم<select onchange="psTol(+this.value)" style="'+inp+'">'+[0.3,0.5,1,2].map(v=>'<option value="'+v+'"'+(v===_ps.tol?' selected':'')+'>'+v+' מ"מ</option>').join('')+'</select></label></div>'
+    +(_plOld(_ps.pcs)?'<div style="font-size:14px;font-weight:700;padding:8px;margin-bottom:8px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+PL_OLD+'</div>':'')
     +(_ps.src?'<div style="font-size:14px;font-weight:700;margin-bottom:6px">👆 לחץ על 4 הפינות של דף ה-'+_ps.paper+' ('+_ps.cor.length+'/4) · اضغط على زوايا الورقة الأربع'
         +' <button class="btn" style="font-size:12px;margin-inline-start:6px" onclick="_ps.cor=[];renderPatScan()">↺ מחדש · من جديد</button>'
         +' <button class="btn" style="font-size:12px" onclick="_ps.src=null;renderPatScan()">ביטול · إلغاء</button></div>'
@@ -26627,6 +26628,7 @@ function renderMarker(){
     +'<button '+b+' onclick="mkClear()">📥 הכל למגש · الكل للصينية</button>'
     +'<button '+b+' onclick="mkGAdd(\'x\')">┃ קו לרוחב · خط عرضي</button><button '+b+' onclick="mkGAdd(\'y\')">━ קו לאורך · خط طولي</button>'
     +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'+_spPanel(inp)+_stPanel(inp)+_mkSzRow(inp)+'<div id="mk-spt"></div><div id="mk-stt"></div>'
+    +(_plOld(_ps.pcs)?'<div style="font-size:14px;font-weight:700;padding:8px;margin-bottom:8px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+PL_OLD+' <button class="btn" style="font-size:12px" onclick="mkClose()">חזור לחלקים · رجوع للقطع</button></div>':'')
     +'<div id="mk-nb" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"></div>'
     +'<div id="mk-st" style="font-size:14px;font-weight:700;margin-bottom:6px"></div><div id="mk-sel" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;margin-bottom:6px"></div>'
     +'<div id="mk-box" style="overflow:auto;border:1px solid var(--brd);border-radius:8px;background:#ddd;max-height:70vh" dir="ltr">'
@@ -26736,7 +26738,7 @@ function _mkDraw(){
     x.fillStyle=bad.has(it)?'rgba(231,76,60,.75)':b.col+(d?'aa':'');x.fill();
     x.strokeStyle=sel?'#0060df':'#333';x.lineWidth=(sel?2.5:1)/z;x.stroke();
     x.strokeStyle='#1d3557';x.lineWidth=1/z;x.beginPath();x.moveTo(ox+s.gr[0][0],oy+s.gr[0][1]);x.lineTo(ox+s.gr[1][0],oy+s.gr[1][1]);x.stroke();
-    x.strokeStyle='#111';x.lineWidth=1.5/z;s.nt.forEach(([a,b])=>{x.beginPath();x.moveTo(ox+a[0],oy+a[1]);x.lineTo(ox+b[0],oy+b[1]);x.stroke();});
+    x.strokeStyle='#c00';x.lineWidth=2.5/z;s.nt.forEach(([a,b])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,k=Math.max(1,Math.min(30,10/z)/l);x.beginPath();x.moveTo(ox+a[0],oy+a[1]);x.lineTo(ox+a[0]+(b[0]-a[0])*k,oy+a[1]+(b[1]-a[1])*k);x.stroke();}); // פיק: לפחות 10 פיקסלים על המסך (בפלוטר 5 מ"מ)
     const fs=Math.max(10/z,Math.min(s.w/6,s.h/3,40));x.font='bold '+fs+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#111';
     x.fillText(b.n+(it.t?' '+it.t+'°':''),ox+s.w/2,oy+s.h/2);x.textAlign='start';x.textBaseline='alphabetic';});
   _spDraw(x,z,Lv);
@@ -26751,6 +26753,7 @@ const _mkName=()=>(_mkAsc(_ps.style)||'MARKER').replace(/[^\w-]/g,'_')+(_mkAsc(_
 // כל החלקים במ"מ (y למטה) — משותף ל-HPGL/PDF/DXF
 function _mkOut(){const m=_mk,R=m.R;if(_mkBad().size&&!confirm('יש חלקים באדום (חפיפה או מחוץ לבד). להמשיך בכל זאת? · توجد قطع بالأحمر. متابعة؟'))return null;
   const on=m.items.filter(i=>i.on),mw=_mkCount().w;if(!on.length){showToast('אין חלקים בשולחן · لا توجد قطع','var(--amber-txt)');return null;}
+  if(_plOld(_ps.pcs))mw.push(PL_OLD);
   _spChk().rows.filter(r=>r.er).forEach(r=>mw.push('🦓 '+_spTx(r)));
   if((on.length<m.items.length||mw.length)&&!confirm((on.length<m.items.length?'⚠ הונחו '+on.length+' חלקים מתוך '+m.items.length+' · وُضعت '+on.length+' من '+m.items.length+'\n':'')+(mw.length?'⚠ '+mw.join('\n⚠ ')+'\n':'')+'להמשיך בכל זאת? · متابعة؟'))return null;
   return on.map((it,i)=>{const s=_mkShape(it),ox=it.ix*R,oy=it.iy*R,T=v=>[ox+v[0],oy+v[1]],P=s.pts.map(T);
@@ -26874,9 +26877,15 @@ function _plChain(lines,tol){
   cut.nt.forEach(e=>{let bl=null,bd=2;for(const L of loops){const s=_psSnap(L.pts,e[0],e[1]);if(s.d<bd){bd=s.d;bl=[L,s.p];}}if(bl)bl[0].nt.push([bl[1][0],bl[1][1]]);});
   return loops;
 }
+// ⚠ (22/12/2026) חלקים שיובאו לפני תיקון הפיק נשמרו במכשיר עם מדרגה (b על המתאר, tip 5–7 מ"מ פנימה) ובלי חלק מהפיקים — אי אפשר לשחזר מהם, צריך לטעון את הקובץ שוב.
+// זיהוי: יובא מקובץ (f...) בלי iv, ולפחות 2 חלקים עם מדרגה כזאת. ייבוא חדש = iv:1
+function _plOld(pcs){const an=(u,v,w)=>{const d=Math.abs(Math.atan2(v[1]-u[1],v[0]-u[0])-Math.atan2(w[1]-v[1],w[0]-v[0]))*180/Math.PI;return d>180?360-d:d;};
+  return(pcs||[]).filter(p=>/^f/.test(p.id||'')&&!p.iv&&p.pts.some((t,i)=>[1,-1].some(s=>{const n=p.pts.length,g=j=>p.pts[((i+s*j)%n+n)%n],a=g(-2),b=g(-1),c=g(1),L=Math.hypot(t[0]-b[0],t[1]-b[1]);
+    return n>6&&L>=2&&L<=12&&an(a,b,t)>=40&&an(b,t,c)>=40&&an(a,b,c)<=30&&_psIn(p.pts.filter((_,k)=>k!==i),t[0],t[1]);}))).length>1;}
+const PL_OLD='החלקים האלה יובאו לפני תיקון הפיקים — הפיקים לא נכונים. טען שוב את קובץ הפלוטר + MRK ("📂 מקובץ פלוטר") ובחר להחליף, ואז סדר מחדש · هذه القطع مستوردة قبل إصلاح النوتش — حمّل ملف البلوتر + MRK من جديد واختر الاستبدال ثم رتّب من جديد';
 // לולאה ⇒ חלק בסריקה
 function _plPiece(L,name,k){const pts=_dp(L.pts,0.3),[a0,a1,b0,b1]=_psBB(pts),cy=(b0+b1)/2,w=a1-a0;
-  return{id:'f'+Date.now().toString(36)+k,n:name,q:1,pts,nt:L.nt,gr:[[a0+w*.15,cy],[a1-w*.15,cy]],ph:-1,ed:1};}
+  return{id:'f'+Date.now().toString(36)+k,n:name,q:1,pts,nt:L.nt,gr:[[a0+w*.15,cy],[a1-w*.15,cy]],ph:-1,ed:1,iv:1};}
 function _plApply(pcs,src){
   if(!pcs.length){alert('⚠ לא נמצאו חלקים סגורים בקובץ · لم يتم العثور على قطع');return;}
   if(_ps.pcs.length&&confirm('להחליף את '+_ps.pcs.length+' החלקים הקיימים? (ביטול = להוסיף אליהם) · استبدال القطع الموجودة؟ (إلغاء = إضافة)'))_ps.pcs=[];

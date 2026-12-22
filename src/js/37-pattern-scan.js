@@ -18,7 +18,7 @@ function openPatScan(pid){
 function psClose(){document.getElementById('ps-wrap')?.remove();_ps=null;}
 function _psSave(){if(!_ps)return;const r=v=>Math.round(v*10)/10,rp=l=>l.map(v=>[r(v[0]),r(v[1])]);
   try{localStorage.setItem(_psKey(_ps.pid),JSON.stringify({style:_ps.style,size:_ps.size,paper:_ps.paper,tol:_ps.tol,lightBg:_ps.lightBg,
-    pcs:_ps.pcs.map(q=>({id:q.id,n:q.n,q:q.q,pts:rp(q.pts),nt:rp(q.nt),gr:q.gr?rp(q.gr):null}))}));}catch(e){}}
+    pcs:_ps.pcs.map(q=>({id:q.id,n:q.n,q:q.q,pts:rp(q.pts),nt:rp(q.nt),gr:q.gr?rp(q.gr):null,...(q.iv?{iv:1}:{})}))}));}catch(e){}}
 function psClearAll(){if(!_ps||!confirm('למחוק את כל החלקים? · حذف كل القطع؟'))return;_ps.pcs=[];_ps.sel=null;localStorage.removeItem(_psKey(_ps.pid));renderPatScan();}
 function renderPatScan(){
   const w=document.getElementById('ps-wrap');if(!w||!_ps)return;
@@ -40,6 +40,7 @@ function renderPatScan(){
     +'<label style="'+lbl+'">מידה · المقاس<input value="'+esc(_ps.size)+'" oninput="_ps.size=this.value;_psSave()" style="'+inp+';width:70px" dir="ltr"></label>'
     +'<label style="'+lbl+'">דף ייחוס · ورقة المرجع<select onchange="_ps.paper=this.value;_psSave()" style="'+inp+'">'+Object.keys(PS_PAPER).map(k=>'<option'+(k===_ps.paper?' selected':'')+'>'+k+'</option>').join('')+'</select></label>'
     +'<label style="'+lbl+'">החלקה · التنعيم<select onchange="psTol(+this.value)" style="'+inp+'">'+[0.3,0.5,1,2].map(v=>'<option value="'+v+'"'+(v===_ps.tol?' selected':'')+'>'+v+' מ"מ</option>').join('')+'</select></label></div>'
+    +(_plOld(_ps.pcs)?'<div style="font-size:14px;font-weight:700;padding:8px;margin-bottom:8px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+PL_OLD+'</div>':'')
     +(_ps.src?'<div style="font-size:14px;font-weight:700;margin-bottom:6px">👆 לחץ על 4 הפינות של דף ה-'+_ps.paper+' ('+_ps.cor.length+'/4) · اضغط على زوايا الورقة الأربع'
         +' <button class="btn" style="font-size:12px;margin-inline-start:6px" onclick="_ps.cor=[];renderPatScan()">↺ מחדש · من جديد</button>'
         +' <button class="btn" style="font-size:12px" onclick="_ps.src=null;renderPatScan()">ביטול · إلغاء</button></div>'

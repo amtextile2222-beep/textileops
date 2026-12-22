@@ -31,9 +31,15 @@ function _plChain(lines,tol){
   cut.nt.forEach(e=>{let bl=null,bd=2;for(const L of loops){const s=_psSnap(L.pts,e[0],e[1]);if(s.d<bd){bd=s.d;bl=[L,s.p];}}if(bl)bl[0].nt.push([bl[1][0],bl[1][1]]);});
   return loops;
 }
+// ⚠ (22/12/2026) חלקים שיובאו לפני תיקון הפיק נשמרו במכשיר עם מדרגה (b על המתאר, tip 5–7 מ"מ פנימה) ובלי חלק מהפיקים — אי אפשר לשחזר מהם, צריך לטעון את הקובץ שוב.
+// זיהוי: יובא מקובץ (f...) בלי iv, ולפחות 2 חלקים עם מדרגה כזאת. ייבוא חדש = iv:1
+function _plOld(pcs){const an=(u,v,w)=>{const d=Math.abs(Math.atan2(v[1]-u[1],v[0]-u[0])-Math.atan2(w[1]-v[1],w[0]-v[0]))*180/Math.PI;return d>180?360-d:d;};
+  return(pcs||[]).filter(p=>/^f/.test(p.id||'')&&!p.iv&&p.pts.some((t,i)=>[1,-1].some(s=>{const n=p.pts.length,g=j=>p.pts[((i+s*j)%n+n)%n],a=g(-2),b=g(-1),c=g(1),L=Math.hypot(t[0]-b[0],t[1]-b[1]);
+    return n>6&&L>=2&&L<=12&&an(a,b,t)>=40&&an(b,t,c)>=40&&an(a,b,c)<=30&&_psIn(p.pts.filter((_,k)=>k!==i),t[0],t[1]);}))).length>1;}
+const PL_OLD='החלקים האלה יובאו לפני תיקון הפיקים — הפיקים לא נכונים. טען שוב את קובץ הפלוטר + MRK ("📂 מקובץ פלוטר") ובחר להחליף, ואז סדר מחדש · هذه القطع مستوردة قبل إصلاح النوتش — حمّل ملف البلوتر + MRK من جديد واختر الاستبدال ثم رتّب من جديد';
 // לולאה ⇒ חלק בסריקה
 function _plPiece(L,name,k){const pts=_dp(L.pts,0.3),[a0,a1,b0,b1]=_psBB(pts),cy=(b0+b1)/2,w=a1-a0;
-  return{id:'f'+Date.now().toString(36)+k,n:name,q:1,pts,nt:L.nt,gr:[[a0+w*.15,cy],[a1-w*.15,cy]],ph:-1,ed:1};}
+  return{id:'f'+Date.now().toString(36)+k,n:name,q:1,pts,nt:L.nt,gr:[[a0+w*.15,cy],[a1-w*.15,cy]],ph:-1,ed:1,iv:1};}
 function _plApply(pcs,src){
   if(!pcs.length){alert('⚠ לא נמצאו חלקים סגורים בקובץ · لم يتم العثور على قطع');return;}
   if(_ps.pcs.length&&confirm('להחליף את '+_ps.pcs.length+' החלקים הקיימים? (ביטול = להוסיף אליהם) · استبدال القطع الموجودة؟ (إلغاء = إضافة)'))_ps.pcs=[];

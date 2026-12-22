@@ -173,6 +173,7 @@ function renderMarker(){
     +'<button '+b+' onclick="mkClear()">📥 הכל למגש · الكل للصينية</button>'
     +'<button '+b+' onclick="mkGAdd(\'x\')">┃ קו לרוחב · خط عرضي</button><button '+b+' onclick="mkGAdd(\'y\')">━ קו לאורך · خط طولي</button>'
     +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'+_spPanel(inp)+_stPanel(inp)+_mkSzRow(inp)+'<div id="mk-spt"></div><div id="mk-stt"></div>'
+    +(_plOld(_ps.pcs)?'<div style="font-size:14px;font-weight:700;padding:8px;margin-bottom:8px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+PL_OLD+' <button class="btn" style="font-size:12px" onclick="mkClose()">חזור לחלקים · رجوع للقطع</button></div>':'')
     +'<div id="mk-nb" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"></div>'
     +'<div id="mk-st" style="font-size:14px;font-weight:700;margin-bottom:6px"></div><div id="mk-sel" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;margin-bottom:6px"></div>'
     +'<div id="mk-box" style="overflow:auto;border:1px solid var(--brd);border-radius:8px;background:#ddd;max-height:70vh" dir="ltr">'
@@ -282,7 +283,7 @@ function _mkDraw(){
     x.fillStyle=bad.has(it)?'rgba(231,76,60,.75)':b.col+(d?'aa':'');x.fill();
     x.strokeStyle=sel?'#0060df':'#333';x.lineWidth=(sel?2.5:1)/z;x.stroke();
     x.strokeStyle='#1d3557';x.lineWidth=1/z;x.beginPath();x.moveTo(ox+s.gr[0][0],oy+s.gr[0][1]);x.lineTo(ox+s.gr[1][0],oy+s.gr[1][1]);x.stroke();
-    x.strokeStyle='#111';x.lineWidth=1.5/z;s.nt.forEach(([a,b])=>{x.beginPath();x.moveTo(ox+a[0],oy+a[1]);x.lineTo(ox+b[0],oy+b[1]);x.stroke();});
+    x.strokeStyle='#c00';x.lineWidth=2.5/z;s.nt.forEach(([a,b])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,k=Math.max(1,Math.min(30,10/z)/l);x.beginPath();x.moveTo(ox+a[0],oy+a[1]);x.lineTo(ox+a[0]+(b[0]-a[0])*k,oy+a[1]+(b[1]-a[1])*k);x.stroke();}); // פיק: לפחות 10 פיקסלים על המסך (בפלוטר 5 מ"מ)
     const fs=Math.max(10/z,Math.min(s.w/6,s.h/3,40));x.font='bold '+fs+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#111';
     x.fillText(b.n+(it.t?' '+it.t+'°':''),ox+s.w/2,oy+s.h/2);x.textAlign='start';x.textBaseline='alphabetic';});
   _spDraw(x,z,Lv);
@@ -297,6 +298,7 @@ const _mkName=()=>(_mkAsc(_ps.style)||'MARKER').replace(/[^\w-]/g,'_')+(_mkAsc(_
 // כל החלקים במ"מ (y למטה) — משותף ל-HPGL/PDF/DXF
 function _mkOut(){const m=_mk,R=m.R;if(_mkBad().size&&!confirm('יש חלקים באדום (חפיפה או מחוץ לבד). להמשיך בכל זאת? · توجد قطع بالأحمر. متابعة؟'))return null;
   const on=m.items.filter(i=>i.on),mw=_mkCount().w;if(!on.length){showToast('אין חלקים בשולחן · لا توجد قطع','var(--amber-txt)');return null;}
+  if(_plOld(_ps.pcs))mw.push(PL_OLD);
   _spChk().rows.filter(r=>r.er).forEach(r=>mw.push('🦓 '+_spTx(r)));
   if((on.length<m.items.length||mw.length)&&!confirm((on.length<m.items.length?'⚠ הונחו '+on.length+' חלקים מתוך '+m.items.length+' · وُضعت '+on.length+' من '+m.items.length+'\n':'')+(mw.length?'⚠ '+mw.join('\n⚠ ')+'\n':'')+'להמשיך בכל זאת? · متابعة؟'))return null;
   return on.map((it,i)=>{const s=_mkShape(it),ox=it.ix*R,oy=it.iy*R,T=v=>[ox+v[0],oy+v[1]],P=s.pts.map(T);
