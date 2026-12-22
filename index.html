@@ -26467,7 +26467,7 @@ const _mkSzCmp=(a,b)=>{const o=v=>/^\d+$/.test(v)?+v:1000+MK_SZO.indexOf(v);retu
 function openMarker(){
   if(!_ps?.pcs.length)return;
   let d=null;try{d=JSON.parse(localStorage.getItem(_mkKey(_ps.pid))||'null');}catch(e){}
-  _mk={W:d?.W||1500,gap:d?.gap??3,sets:d?.sets||1,ss:d?.ss||{},un:[],re:[],last:'',rot:d?.rot??true,mir:!!d?.mir,items:d?.items||[],gd:d?.gd||[],clr:!!d?.clr,sel:null,z:0,cache:{}};
+  _mk={W:d?.W||1500,gap:d?.gap??3,sets:d?.sets||1,ss:d?.ss||{},pl:d?.pl||null,un:[],re:[],last:'',rot:d?.rot??true,mir:!!d?.mir,items:d?.items||[],gd:d?.gd||[],clr:!!d?.clr,sel:null,z:0,cache:{}};
   _mkSetR();_mkSync();_mk.last=_mkSnap();
   document.getElementById('mk-wrap')?.remove();
   const w=document.createElement('div');w.id='mk-wrap';
@@ -26562,7 +26562,7 @@ function mkAuto(all){
   const m=_mk;if(!m)return;if(m.nest)mkNestStop();
   if(all&&m.items.some(i=>i.on)&&m.items.some(i=>i.on&&(i.t||i.man))&&!confirm('סידור מחדש יזיז גם חלקים שסידרת ידנית. להמשיך? · إعادة الترتيب ستحرّك القطع المرتّبة يدوياً. متابعة؟'))return;
   if(all)m.items.forEach(i=>{i.on=0;i.man=0;});m.clr=false;m.vl=0;
-  const todo=m.items.filter(i=>!i.on).sort((a,b)=>m.base[b.p].ar-m.base[a.p].ar);if(!todo.length)return;
+  const P=_stp(),todo=m.items.filter(i=>!i.on).sort((a,b)=>(P?_stGrp(a,P)-_stGrp(b,P):0)||m.base[b.p].ar-m.base[a.p].ar);if(!todo.length)return;
   const st=document.getElementById('mk-st');if(st)st.textContent='⏳ מסדר… · جاري الترتيب…';
   setTimeout(()=>{todo.forEach(i=>{i.on=0;});let G=_mkGrid(m.items.filter(i=>i.on)),fail=0; // on=0: לחיצה כפולה לא מניחה את החלקים פעמיים
     todo.forEach(it=>{const r=_mkPlace(G,it);G=r.G;if(!r.ok)fail++;});
@@ -26622,11 +26622,11 @@ function renderMarker(){
     +'<label style="'+lbl+'">חפיפה (ס"מ) · تداخل<input type="number" min="0" max="10" step="0.5" value="'+(_mkPl().ov/10)+'" onchange="mkPlSet(\'ov\',Math.max(0,Math.min(100,(+this.value||0)*10)))" style="'+inp+';width:56px"></label>'
     +'<span style="flex:1"></span><button id="mk-un" title="Ctrl+Z" '+b+' onclick="mkUndo(-1)">↶ בטל · تراجع</button><button id="mk-re" title="Ctrl+Y" '+b+' onclick="mkUndo(1)">↷ שחזר · إعادة</button>'
     +'<span id="mk-ng" style="display:inline-flex;gap:4px;align-items:center"><button class="btn primary" style="font-size:12px" onclick="mkNest()">🔁 סידור משופר · ترتيب محسّن</button><select id="mk-nt" style="'+inp+';font-size:12px">'+[1,3,10,30].map(v=>'<option value="'+v+'"'+(v===(+localStorage.getItem('txops_mk_nt')||1)?' selected':'')+'>'+v+' דק\' · د</option>').join('')+'</select></span>'
-    +'<button '+b+' onclick="mkAuto(true)">⚙ סידור מהיר · ترتيب سريع</button>'
+    +'<button '+b+' onclick="mkStOpen()">📐 מדרגות מההזמנה · درجات من الطلبية</button><button '+b+' onclick="mkAuto(true)">⚙ סידור מהיר · ترتيب سريع</button>'
     +'<button '+b+' onclick="mkAuto(false)">➕ מלא את השאר · املأ الباقي</button><button '+b+' onclick="mkPush()">⇤ דחוף שמאלה · ادفع يساراً</button>'
     +'<button '+b+' onclick="mkClear()">📥 הכל למגש · الكل للصينية</button>'
     +'<button '+b+' onclick="mkGAdd(\'x\')">┃ קו לרוחב · خط عرضي</button><button '+b+' onclick="mkGAdd(\'y\')">━ קו לאורך · خط طولي</button>'
-    +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'+_mkSzRow(inp)
+    +'<button '+b+' onclick="mkZoom(1/1.4)">−</button><button '+b+' onclick="mkZoom(0)">⤢</button><button '+b+' onclick="mkZoom(1.4)">+</button></div>'+_stPanel(inp)+_mkSzRow(inp)+'<div id="mk-stt"></div>'
     +'<div id="mk-nb" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"></div>'
     +'<div id="mk-st" style="font-size:14px;font-weight:700;margin-bottom:6px"></div><div id="mk-sel" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;margin-bottom:6px"></div>'
     +'<div id="mk-box" style="overflow:auto;border:1px solid var(--brd);border-radius:8px;background:#ddd;max-height:70vh" dir="ltr">'
@@ -26674,6 +26674,7 @@ function _mkSide(){
     :gs?'<b style="font-size:13px">'+(gs.a==='x'?'┃ קו לרוחב · خط عرضي':'━ קו לאורך · خط طولي')+'</b><label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="number" min="0" step="0.5" value="'+(gs.v/10)+'" onchange="mkGSet(+this.value)" style="width:80px;font-size:14px;padding:4px"> ס"מ · سم</label>'
       +'<button '+b+' onclick="mkGDel()">🗑 מחק קו · حذف</button>'+(m.gd.length>1?'<button '+b+' onclick="mkGClear()">🗑 כל הקווים · كل الخطوط</button>':'')
     :'<span style="font-size:12px;color:var(--txt3)">בחר חלק בשולחן לפעולות · اختر قطعة للتحكم بها</span>';
+  const sx=document.getElementById('mk-stt');if(sx)sx.innerHTML=_stTable();
   const tr=document.getElementById('mk-tray');if(!tr)return;
   const cnt={};m.items.forEach(i=>{if(!i.on)cnt[i.p]=(cnt[i.p]||0)+1;});
   tr.innerHTML=(Object.keys(cnt).length?'<div style="font-size:13px;font-weight:700;margin-bottom:4px">📥 לא הונחו — לחץ להנחה · لم توضع — اضغط لوضعها</div><div style="display:flex;gap:6px;flex-wrap:wrap">'
@@ -26736,6 +26737,7 @@ function _mkDraw(){
     x.strokeStyle='#111';x.lineWidth=1.5/z;s.nt.forEach(([a,b])=>{x.beginPath();x.moveTo(ox+a[0],oy+a[1]);x.lineTo(ox+b[0],oy+b[1]);x.stroke();});
     const fs=Math.max(10/z,Math.min(s.w/6,s.h/3,40));x.font='bold '+fs+'px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#111';
     x.fillText(b.n+(it.t?' '+it.t+'°':''),ox+s.w/2,oy+s.h/2);x.textAlign='start';x.textBaseline='alphabetic';});
+  if(!m.drag)_stMarks().forEach((g,i)=>{x.strokeStyle=x.fillStyle='#0b7a3e';x.lineWidth=2.5/z;x.beginPath();x.moveTo(g.x,0);x.lineTo(g.x,m.W);x.stroke();x.font='bold '+(13/z)+'px Arial';x.textAlign='right';x.fillText((g.x/1000).toFixed(2)+'m · '+g.t+' · ×'+g.n,g.x-4/z,m.W-(8+i*16)/z);x.textAlign='start';}); // 📐 סוף מדרגה
   m.gd.forEach(g=>{const on=g===m.gs||g===sn?.gx||g===sn?.gy;x.strokeStyle=x.fillStyle=on?'#e8590c':'#7048e8';x.lineWidth=(on?2.5:1.5)/z;x.setLineDash([8/z,5/z]);x.beginPath();
     if(g.a==='x'){x.moveTo(g.v,0);x.lineTo(g.v,m.W);}else{x.moveTo(0,g.v);x.lineTo(Lv,g.v);}x.stroke();x.setLineDash([]);
     x.font='bold '+(12/z)+'px Arial';const t=(g.v/10).toFixed(1)+' cm',sl=(bx?.scrollLeft||0)/z;if(g.a==='x')x.fillText(t,g.v+4/z,36/z);else x.fillText(t,sl+4/z,g.v+(g.v>20/z?-4/z:14/z));});
@@ -26759,6 +26761,7 @@ function _mkGeom(o){const m=_mk,L=_mkLen(),ln=[[[0,0],[0,m.W]],[[L,0],[L,m.W]]],
   o.forEach(q=>{ln.push(q.P.concat([q.P[0]]));q.nt.forEach(s=>ln.push(s));const[a,b]=q.gr,an=Math.atan2(b[1]-a[1],b[0]-a[0]);ln.push([a,b]);
     [[b,an],[a,an+Math.PI]].forEach(([p,t])=>ln.push([[p[0]-8*Math.cos(t-.4),p[1]-8*Math.sin(t-.4)],p,[p[0]-8*Math.cos(t+.4),p[1]-8*Math.sin(t+.4)]]));
     tx.push({x:q.c[0]-q.n.length*3,y:q.c[1]+3,s:q.n});});
+  _stMarks().forEach((g,i)=>{for(let y=0;y<m.W;y+=60)ln.push([[g.x,y],[g.x,Math.min(m.W,y+35)]]);const s='STEP '+(g.x/1000).toFixed(2)+'m '+g.t.replace(/×/g,'x')+' LAYERS '+g.n;tx.push({x:Math.max(5,g.x-s.length*6-5),y:m.W-10-i*12,s});}); // קו מקווקו — לא קו חיתוך
   return{ln,tx,L};}
 // חיתוך קו שבור לפס y∈[a,b]
 function _mkClip(pl,a,b){const out=[];let cur=null;
@@ -26805,13 +26808,13 @@ function mkA4(){
   const m=_mk;if(!m)return;const on=m.items.filter(i=>i.on);if(!on.length){showToast('אין חלקים בשולחן · لا توجد قطع','var(--amber-txt)');return;}
   const R=m.R,L=_mkLen(),ar=on.reduce((t,i)=>t+m.base[i.p].ar,0),p=(S.products||[]).find(x=>String(x.id)===String(_ps.pid))||{};
   const oq=(p.quantities||[]).reduce((t,q)=>t+(parseInt(q.qty)||0),0),qty=oq||(+p.estQty||0),gar=_mkGar(),perSet=L/1000/gar,bad=_mkBad().size,off=m.items.length-on.length;
-  const mw=_mkCount().w,f=v=>v.toFixed(1),svg='<svg viewBox="-4 -4 '+(L+8)+' '+(m.W+8)+'" style="width:100%;max-height:105mm;display:block;margin:auto;direction:ltr" preserveAspectRatio="xMidYMid meet">'
+  const sR=_stRows(),sT=sR.length&&sR.every(r=>r.dn)?{t:sR.reduce((a,r)=>a+r.n*r.len,0)/1000,u:Object.values(m.pl.lay).flat().reduce((a,b)=>a+b,0)}:null,mw=_mkCount().w,f=v=>v.toFixed(1),svg='<svg viewBox="-4 -4 '+(L+8)+' '+(m.W+8)+'" style="width:100%;max-height:105mm;display:block;margin:auto;direction:ltr" preserveAspectRatio="xMidYMid meet">'
     +'<rect x="0" y="0" width="'+L+'" height="'+m.W+'" fill="#faf6ec" stroke="#999" stroke-width="'+(L/600)+'"/>'
     +on.map(it=>{const s=_mkShape(it),ox=it.ix*R,oy=it.iy*R,b=m.base[it.p],fs=Math.max(m.W/45,Math.min(s.w/6,s.h/3,60));
       return '<polygon points="'+s.pts.map(v=>f(ox+v[0])+','+f(oy+v[1])).join(' ')+'" fill="'+(bad&&_mkBad().has(it)?'#f08080':b.col)+'" stroke="#222" stroke-width="'+(L/900)+'"/>'
         +s.nt.map(([a,b])=>'<line x1="'+f(ox+a[0])+'" y1="'+f(oy+a[1])+'" x2="'+f(ox+b[0])+'" y2="'+f(oy+b[1])+'" stroke="#111" stroke-width="'+(L/900)+'"/>').join('')
         +'<line x1="'+f(ox+s.gr[0][0])+'" y1="'+f(oy+s.gr[0][1])+'" x2="'+f(ox+s.gr[1][0])+'" y2="'+f(oy+s.gr[1][1])+'" stroke="#1d3557" stroke-width="'+(L/1200)+'"/>'
-        +'<text x="'+f(ox+s.w/2)+'" y="'+f(oy+s.h/2)+'" font-size="'+f(fs)+'" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="bold">'+esc(b.n)+'</text>';}).join('')+'</svg>';
+        +'<text x="'+f(ox+s.w/2)+'" y="'+f(oy+s.h/2)+'" font-size="'+f(fs)+'" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="bold">'+esc(b.n)+'</text>';}).join('')+_stMarks().map((g,i)=>'<line x1="'+f(g.x)+'" y1="0" x2="'+f(g.x)+'" y2="'+m.W+'" stroke="#0b7a3e" stroke-width="'+(L/350)+'" stroke-dasharray="'+(L/80)+' '+(L/160)+'"/><text x="'+f(g.x-L/200)+'" y="'+f(m.W-m.W/60-i*m.W/28)+'" font-size="'+f(m.W/36)+'" text-anchor="end" fill="#0b7a3e" font-weight="bold" font-family="Arial">'+(g.x/1000).toFixed(2)+' m ×'+g.n+'</text>').join('')+'</svg>';
   const cnt={};on.forEach(i=>{cnt[i.p]=(cnt[i.p]||0)+1;});
   const rows=_ps.pcs.filter(q=>cnt[q.id]||m.items.some(i=>i.p===q.id)).map(q=>{const b=m.base[q.id],[,w,,h]=_psBB(b.pts),n=m.items.filter(i=>i.p===q.id).length;
     return '<tr><td><span style="display:inline-block;width:10px;height:10px;background:'+b.col+';border:1px solid #333"></span> '+esc(q.n)+'</td><td>'+(q.q||1)+(_mkSetsOf(b.sz)!==1?' × '+_mkSetsOf(b.sz):'')+'</td><td>'+n+(cnt[q.id]!==n?' <span style="color:#b45309">('+(cnt[q.id]||0)+' בשולחן)</span>':'')+'</td>'
@@ -26824,12 +26827,12 @@ function mkA4(){
     +'<div style="font-size:10pt">'+(p.cust?'לקוח '+esc(p.cust)+' · ':'')+(p.orderNo?'הזמנה '+esc(p.orderNo)+' · ':'')+dt+'</div></div>'
     +'<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:6px">'
     +kv('רוחב בד · عرض القماش',(m.W/10)+' ס"מ')+kv('אורך שולחן · طول الماركر','<span dir="ltr">'+(L/1000).toFixed(3)+' m</span>')+kv('ניצול · الاستغلال',(ar/(L*m.W)*100).toFixed(1)+'%')
-    +kv('יחידות בשולחן · عدد القطع',gar)+kv('מרווח · المسافة',m.gap+' מ"מ')+kv('מטר ליחידה · متر للقطعة','<span dir="ltr">'+perSet.toFixed(3)+' m</span>')
-    +kv('כמות הזמנה · كمية',qty?qty+(oq?'':' (משוער)'):'—')+kv('בד להזמנה · قماش للطلبية',qty?'<span dir="ltr">'+(perSet*qty).toFixed(1)+' m</span>':'—')+'</div>'
+    +kv('יחידות בשולחן · عدد القطع',gar)+kv('מרווח · المسافة',m.gap+' מ"מ')+kv('מטר ליחידה · متر للقطعة','<span dir="ltr">'+(sT?(sT.t/sT.u):perSet).toFixed(3)+' m</span>')
+    +kv('כמות הזמנה · كمية',qty?qty+(oq?'':' (משוער)'):'—')+kv('בד להזמנה · قماش للطلبية',sT?'<span dir="ltr">'+sT.t.toFixed(1)+' m</span>':qty?'<span dir="ltr">'+(perSet*qty).toFixed(1)+' m</span>':'—')+'</div>'
     +(bad||off||mw.length?'<div style="color:#b91c1c;font-size:10pt;margin-bottom:4px">⚠ '+(bad?bad+' חלקים חופפים · ':'')+(off?off+' חלקים לא הונחו · ':'')+mw.map(esc).join(' · ')+'</div>':'')
     +svg
     +'<div style="font-size:9pt;color:#666;margin:2px 0 6px">החץ לאורך השולחן = כיוון החוט · ציור מוקטן — לא לגזירה · رسم مصغّر — ليس للقص</div>'
-    +'<table><tr><th>חלק · القطعة</th><th>לסט · للطقم</th><th>בשולחן · في الماركر</th><th>מידות (ס"מ)</th><th>שטח (סמ"ר)</th><th>סה"כ (סמ"ר)</th></tr>'+rows+'</table>'
+    +_stTable(true)+'<table><tr><th>חלק · القطعة</th><th>לסט · للطقم</th><th>בשולחן · في الماركر</th><th>מידות (ס"מ)</th><th>שטח (סמ"ר)</th><th>סה"כ (סמ"ר)</th></tr>'+rows+'</table>'
     +'</body></html>';
   _printViaIframe(html);
 }
@@ -26933,7 +26936,8 @@ const _TB_MORE='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="current
 // לכל זוג צורות נבנית פעם אחת טבלה: לכל הפרש שורות dy — אילו הפרשי x חופפים (כולל המרווח, אותו מבחן כמו _mkHit). הנחה = ה-x השמאלי הפנוי בכל שורה ⇒ אלפי סידורים לדקה בלי רשת תפוסה.
 // חיפוש: סדר ההנחה + סיבוב כפוי + משקל הרוחב, עם simulated annealing. _neCore רץ בתוך ה-worker — עצמאי לגמרי (toString), בלי משתנים מבחוץ.
 function _neCore(self){
-  self.onmessage=e=>{const{sh,its,NR,ms,seed,init}=e.data,n=its.length;let rs=seed*7919+17;
+  self.onmessage=e=>{const{sh,its,NR,ms,seed,init,gr,wt}=e.data,n=its.length,NG=wt.length,EX=new Float64Array(NG),aw=its.map((v,i)=>{let a=0;for(let g=gr[i];g<NG;g++)a+=wt[g];return a*sh[v[0]].ar;}); // gr = קבוצת המדרגה, wt = משקל כל אורך (סכום 1). בלי מדרגות: הכל 0 ו-[1]
+    const cost=ps=>{EX.fill(0);for(let k=0;k<n;k++){const p=ps[k],r=p.x+sh[p.s].cw,g=gr[p.i];if(r>EX[g])EX[g]=r;}let m=0,c=0;for(let g=0;g<NG;g++){if(EX[g]>m)m=EX[g];c+=wt[g]*m;}return c;};let rs=seed*7919+17;
     const rnd=()=>{rs=(rs+0x6D2B79F5)|0;let t=Math.imul(rs^rs>>>15,1|rs);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;},ri=k=>Math.floor(rnd()*k);
     const SEEN=new Uint8Array(NR+1),CY=new Int32Array(NR+1),NS=sh.length,tab=new Array(NS*NS);
     // a = המונח, b = החדש; dy=by-ay מ-(-(chB-1)-g) ⇒ [off, lo.., hi..]
@@ -26948,7 +26952,7 @@ function _neCore(self){
       ix[nd]=v.length;return{d0,nd,ix,v:Int32Array.from(v)};};
     const get=(a,b)=>tab[a*NS+b]||(tab[a*NS+b]=mk(a,b));
     // הנחת סדר מ-k0 (הקידומת כבר ב-ps). מחזיר ערך (אורך + משקל קטן לממוצע הקצוות) או Infinity אם חרג מ-lim
-    const run=(or,fv,be,up,ps,k0,lim)=>{let mx=0,sm=0;for(let k=0;k<k0;k++){const p=ps[k],r=p.x+sh[p.s].cw;if(r>mx)mx=r;sm+=r*sh[p.s].ar;}
+    const run=(or,fv,be,up,ps,k0,lim)=>{let mx=0,sm=0;for(let k=0;k<k0;k++){const p=ps[k],r=p.x+sh[p.s].cw;if(r>mx)mx=r;sm+=r*aw[p.i];}
       const T=[],Q=[],U=[],V=[],D=[],ST=8;
       for(let k=k0;k<n;k++){const it=or[k],vs=its[it],f=fv[it];let bs=Infinity,bx=0,by=0,bv=-1;
         for(let w=0;w<vs.length;w++){if(f>=0&&w!==f%vs.length)continue;const s=vs[w],S=sh[s],W=be*S.cw;if(S.ch>NR)continue;
@@ -26963,12 +26967,12 @@ function _neCore(self){
             let x=0,go=true;const xm=bs-W;
             while(go&&x<=xm){go=false;for(let q=0;q<c;q++){const v=Q[q],o=D[q];for(let i=U[q];i<V[q];i+=2)if(x>=o+v[i]&&x<=o+v[i+1]){x=o+v[i+1]+1;go=true;}}}
             if(x<xm||(x===xm&&bv===s&&(ud?y>by:y<by))){bs=x+W;bx=x;by=y;bv=s;}}}
-        if(bv<0)return Infinity;const r=bx+sh[bv].cw;if(r>lim)return Infinity;ps[k]={i:it,s:bv,x:bx,y:by};if(r>mx)mx=r;sm+=r*sh[bv].ar;}
-      return{L:mx,o:mx+0.35*sm/AR};};
-    let AR=0;its.forEach(v=>{AR+=sh[v[0]].ar;});
+        if(bv<0)return Infinity;const r=bx+sh[bv].cw;if(r>lim)return Infinity;ps[k]={i:it,s:bv,x:bx,y:by};if(r>mx)mx=r;sm+=r*aw[it];}
+      const L=NG>1?cost(ps):mx;return{L,mx,o:L+0.35*sm/AR};};
+    let AR=0;aw.forEach(v=>{AR+=v;});const LM=NG>1?1.12:1.06;
     const t0=Date.now();let or=init.slice(),fv=new Array(n).fill(-1),up=new Array(n).fill(0),be=1,ps=[],cur=run(or,fv,be,up,ps,0,1e9),ev=1;
     if(cur===Infinity){self.postMessage({done:1,fail:1});return;}
-    let B={L:cur.L,o:cur.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()},last=0,since=0,lp=0;
+    let B={L:cur.L,mx:cur.mx,o:cur.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()},last=0,since=0,lp=0;
     const post=()=>self.postMessage({L:B.L,ps:B.ps.map(p=>[p.i,p.s,p.x,p.y]),ev});post();
     const step=()=>{const e0=Date.now();
       while(Date.now()-e0<120){const fr=(Date.now()-t0)/ms;if(fr>=1){self.postMessage({done:1,ev});return;}
@@ -26978,10 +26982,10 @@ function _neCore(self){
         else if(m<.86){const a=ri(n);f2[o2[a]]=ri(its[o2[a]].length+1)-1;k0=a;}
         else if(m<.95){const a=ri(n);u2[o2[a]]=u2[o2[a]]?0:1;k0=a;}
         else b2=[0,.3,.6,1,1,1.3][ri(6)];
-        const p2=ps.slice(0,k0),r=run(o2,f2,b2,u2,p2,k0,cur.L*1.06);ev++;since++;
+        const p2=ps.slice(0,k0),r=run(o2,f2,b2,u2,p2,k0,cur.mx*LM);ev++;since++;
         if(r!==Infinity&&(r.o<=cur.o||rnd()<Math.exp((cur.o-r.o)/T))){or=o2;fv=f2;up=u2;be=b2;ps=p2;cur=r;
-          if(r.o<B.o-1e-9){const imp=r.L<B.L;B={L:r.L,o:r.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()};since=0;if(imp)post();}}
-        if(since>2500){since=0;or=B.or.slice();fv=B.fv.slice();up=B.up.slice();be=B.be;ps=B.ps.slice();cur={L:B.L,o:B.o};}
+          if(r.o<B.o-1e-9){const imp=r.L<B.L;B={L:r.L,mx:r.mx,o:r.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()};since=0;if(imp)post();}}
+        if(since>2500){since=0;or=B.or.slice();fv=B.fv.slice();up=B.up.slice();be=B.be;ps=B.ps.slice();cur={L:B.L,mx:B.mx,o:B.o};}
       }
       self.postMessage({ev});setTimeout(step,0);};
     step();};
@@ -26995,21 +26999,21 @@ function mkNest(){
     if(ids[k]===undefined){const s=_mkShape({p:it.p,r,f,t:0});if(!s)continue;ids[k]=sh.length;vs.push({r,f});sh.push({cw:s.cw,ch:s.ch,g:s.g,ar:m.base[it.p].ar,ra:s.ra.rows.map(v=>v.flat()),di:s.di.map(v=>v.flat())});}
     o.push(ids[k]);}return o;});
   const big=m.items.filter((it,i)=>!its[i].some(s=>sh[s].ch<=m.NR));if(big.length){showToast('⚠ '+esc(m.base[big[0].p].n)+' לא נכנס ברוחב הבד · لا تدخل في عرض القماش','var(--amber-txt)');return;}
-  const ok0=m.items.every(i=>i.on)&&!_mkBad().size,L0=ok0?_mkLen():Infinity;
+  const ok0=m.items.every(i=>i.on)&&!_mkBad().size,L0=ok0?_mkCost(_stR):Infinity,P=_stp(),gr=m.items.map(i=>P?_stGrp(i,P):0),wt=P?P.wt.map(v=>v/P.lv[0]):[1];
   const A=i=>sh[its[i][0]],key=[i=>A(i).ar,i=>A(i).ch,i=>A(i).cw],nw=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1)),url=URL.createObjectURL(new Blob(['('+_neCore+')(self)'],{type:'text/javascript'}));
   const N=m.nest={wk:[],t0:Date.now(),ms,L0,best:Infinity,ev:[],done:0};
   const fin=()=>{if(m.nest===N&&++N.done>=N.wk.length)mkNestStop();};
   try{for(let w=0;w<nw;w++){const k=new Worker(url);N.wk.push(k);k.onerror=e=>{console.error('nest',e.message);fin();};
     k.onmessage=e=>{const d=e.data;if(m.nest!==N||_mk!==m)return;if(d.ev)N.ev[w]=d.ev;if(d.done){fin();return;}
-      if(!d.ps||d.L>=N.best)return;N.best=d.L;const len=Math.max(...d.ps.map(p=>p[2]*m.R+_mkShape({p:m.items[p[0]].p,...vs[p[1]],t:0}).w));if(len>=N.L0-.05)return;
+      if(!d.ps||d.L>=N.best)return;N.best=d.L;const rt=new Map(d.ps.map(p=>[m.items[p[0]],p[2]*m.R+_mkShape({p:m.items[p[0]].p,...vs[p[1]],t:0}).w])),len=_mkCost(i=>rt.get(i));if(len>=N.L0-.05)return;
       d.ps.forEach(([i,s,x,y])=>{Object.assign(m.items[i],vs[s],{t:0,ix:x,iy:y,on:1,man:0});});N.hit=1;m.sel=null;m.z=0;_mkDraw();_mkSide();};
-    k.postMessage({sh,its,NR:m.NR,ms,seed:w+1,init:its.map((_,i)=>i).sort((a,b)=>key[w%3](b)-key[w%3](a)||a-b)});}}
+    k.postMessage({sh,its,gr,wt,NR:m.NR,ms,seed:w+1,init:its.map((_,i)=>i).sort((a,b)=>gr[a]-gr[b]||key[w%3](b)-key[w%3](a)||a-b)});}}
   catch(e){console.error(e);N.wk.forEach(k=>k.terminate());m.nest=null;URL.revokeObjectURL(url);mkAuto(true);return;}
   URL.revokeObjectURL(url);m.clr=false;m.vl=0;N.iv=setInterval(()=>{if(_mk!==m||m.nest!==N){clearInterval(N.iv);return;}_mkNestBar();},500);_mkNestBar();
 }
 function _mkNestKill(){const N=_mk?.nest;if(!N)return null;N.wk.forEach(k=>k.terminate());clearInterval(N.iv);_mk.nest=null;_mkNestBar();return N;}
 function mkNestStop(){const N=_mkNestKill();if(!N)return;_mkSave();_mkDraw();_mkSide();
-  showToast(N.hit?'✅ '+(_mkLen()/1000).toFixed(2)+' m'+(N.L0<1e9?' (היה · كان '+(N.L0/1000).toFixed(2)+')':''):'הסידור הקיים קצר יותר — נשאר כמו שהוא · الترتيب الحالي أقصر — بقي كما هو',N.hit?undefined:'var(--amber-txt)');}
+  const c=_mkCost(_stR),P=_stp();showToast(N.hit?'✅ '+(P?'בד לכל השכבות · القماش لكل الطبقات ':'')+(c/1000).toFixed(P?1:2)+' m'+(N.L0<1e9?' (היה · كان '+(N.L0/1000).toFixed(P?1:2)+')':''):'הסידור הקיים קצר יותר — נשאר כמו שהוא · الترتيب الحالي أقصر — بقي كما هو',N.hit?undefined:'var(--amber-txt)');}
 function _mkNestBar(){const e=document.getElementById('mk-nb'),b=document.getElementById('mk-ng'),N=_mk?.nest;if(b)b.style.display=N?'none':'';if(!e)return;
   if(!N){e.style.display='none';e.innerHTML='';return;}
   const l=Math.max(0,Math.ceil((N.ms-(Date.now()-N.t0))/1000)),p=Math.min(100,(Date.now()-N.t0)/N.ms*100);e.style.display='flex';
@@ -27017,12 +27021,12 @@ function _mkNestBar(){const e=document.getElementById('mk-nb'),b=document.getEle
   document.getElementById('mk-np').style.width=p+'%';
   document.getElementById('mk-nx').textContent='🔁 משפר… · يتحسّن… '+Math.floor(l/60)+':'+String(l%60).padStart(2,'0')+' · '+N.ev.reduce((a,b)=>a+(b||0),0).toLocaleString('en')+' ניסיונות · محاولة';}
 // ── ↶ בטל / ↷ שחזר: _mkSave שומר את המצב הקודם בכל שינוי (כולל כמויות החלקים) ──
-const _mkSnap=()=>{const m=_mk;return JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,ss:m.ss,rot:m.rot,mir:m.mir,gd:m.gd,clr:m.clr,q:Object.fromEntries(_ps.pcs.map(p=>[p.id,p.q||1])),
+const _mkSnap=()=>{const m=_mk;return JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,ss:m.ss,pl:m.pl||null,rot:m.rot,mir:m.mir,gd:m.gd,clr:m.clr,q:Object.fromEntries(_ps.pcs.map(p=>[p.id,p.q||1])),
   items:m.items.map(it=>({p:it.p,k:it.k,on:it.on?1:0,x:Math.round(it.ix*m.R*10)/10,y:Math.round(it.iy*m.R*10)/10,r:it.r,f:it.f,t:it.t,man:it.man?1:0}))});};
 function _mkHist(s){const m=_mk;if(m.last&&m.last!==s){m.un.push(m.last);if(m.un.length>60)m.un.shift();m.re=[];}m.last=s;_mkHBtn();}
 function _mkHBtn(){const m=_mk;[['mk-un',m.un],['mk-re',m.re]].forEach(([i,l])=>{const b=document.getElementById(i);if(b){b.disabled=!l.length;b.style.opacity=l.length?1:.4;}});}
 function mkUndo(d){const m=_mk;if(!m||m.drag||m.gdr)return;if(m.nest)mkNestStop();const a=d>0?m.re:m.un,b=d>0?m.un:m.re;if(!a.length)return;
-  b.push(m.last);const s=a.pop(),o=JSON.parse(s);['W','gap','sets','ss','rot','mir','gd','clr'].forEach(k=>{m[k]=o[k];});
+  b.push(m.last);const s=a.pop(),o=JSON.parse(s);['W','gap','sets','ss','pl','rot','mir','gd','clr'].forEach(k=>{m[k]=o[k];});
   _ps.pcs.forEach(p=>{if(o.q[p.id]&&(p.q||1)!==o.q[p.id]){p.q=o.q[p.id];m.qch=true;}});if(m.qch)_psSave();
   m.sel=m.gs=null;m.items=o.items.map(({x,y,...i})=>({...i,x,y,ix:undefined,iy:undefined}));_mkSetR();_mkSync();m.last=s;_mkSave();renderMarker();}
 document.addEventListener('keydown',e=>{if(!_mk||!(e.ctrlKey||e.metaKey)||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')&&e.target.type!=='checkbox')return;
@@ -27055,6 +27059,85 @@ function _mkCntHtml(){const c=_mkCount(),m=_mk;if(!c.ty.length||c.sz.length+c.ty
     +(c.w.length?'<div style="font-size:13px;color:#c0392b;font-weight:700;margin-top:4px">⚠ '+c.w.map(esc).join(' · ')+'</div>':'');}
 function _mkSzRow(inp){const m=_mk,l=[...new Set(Object.values(m.base).map(b=>b.sz).filter(Boolean))].sort(_mkSzCmp);if(!l.length)return'';
   return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px"><b>👕 סטים לכל מידה · أطقم لكل مقاس</b>'+l.map(s=>'<label style="display:flex;align-items:center;gap:4px">'+esc(s)+'<input type="number" min="0" max="50" value="'+_mkSetsOf(s)+'" onchange="mkSizeSet(\''+s+'\',this.value)" style="'+inp+';width:52px"></label>').join('')+'</div>';}
+// 📐 מדרגות מההזמנה (22/12/2026, בקשת המשתמש): ציור אחד, כל שכבה נפרסת עד סוף המדרגה שלה ⇒ כל מידה יוצאת בכמות שלה בלי עודף.
+// m.pl={d:{מידה:כמות},H:מקס' שכבות,K:מקס' מדרגות,c:צבע,lay:{מידה:[שכבות לכל סט, יורד]}}. רמות השכבות (יורד) = קבוצות: 0 = בכל השכבות (בתחילת השולחן) … אחרונה = רק בציור המלא.
+// אורך מדרגה g = הקצה הימני של החלקים מקבוצות ≤ g (חלק של מדרגה ארוכה יותר יכול להתחיל לפני הקו). _neCore מקבל gr/wt ומקצר את הבד הכולל: Σ שכבות×אורך.
+// לכל מידה: הצירוף של עד c סטים מהרמות V שנותן ≥ d עם הכי פחות עודף
+function _stFit(d,V,c){let b=null;const go=(i,l,s)=>{if(s>=d){const o=s-d;if(l.length&&(!b||o<b.o||(o===b.o&&l.length<b.l.length)))b={o,l:l.slice()};return;}if(l.length>=c)return;for(let k=i;k<V.length;k++){l.push(V[k]);go(k,l,s+V[k]);l.pop();}};go(0,[],0);return b;}
+function _stPlan(d,H,K){const sz=Object.keys(d).filter(s=>d[s]>0);if(!sz.length)return null;H=Math.max(1,H);
+  const cs={},C=new Set([H]);sz.forEach(s=>{const c=cs[s]=Math.ceil(d[s]/H);for(let j=c;j<=c+1;j++)C.add(Math.ceil(d[s]/j));for(let j=1;j<c;j++)C.add(d[s]-j*H);});
+  sz.forEach(s=>{[...C].slice(0,40).forEach(v=>{for(let j=1;j<cs[s];j++){const r=d[s]-j*v;if(r>0&&r<=H)C.add(r);}});});
+  const L=[...C].filter(v=>v>0&&v<=H).sort((a,b)=>b-a).slice(0,60),memo={};
+  const ev=V=>{const k=V.join();if(memo[k])return memo[k];let o=0,n=0;const lay={};for(const s of sz){const f=_stFit(d[s],V,Math.min(8,cs[s]+1));if(!f)return memo[k]={v:1e9};o+=f.o;n+=f.l.length;lay[s]=f.l;}
+    const u=[...new Set(Object.values(lay).flat())];return memo[k]={v:o*100+u.length*3+n*4,lay,o,V};};
+  let best=null;const srt=V=>[...new Set(V)].sort((a,b)=>b-a),t0=Date.now();
+  // התחלות שונות + החלפה/הוספה/הורדה של רמה כל עוד משתפר
+  for(let st=0;st<L.length&&Date.now()-t0<1500;st++){let V=K<2?[L[st]]:srt([L[0],L[st]]),c=ev(V),go=true;
+    while(go){go=false;let nb=c,nV=V;const tr=W=>{W=srt(W);if(W.length>K||!W.length)return;const r=ev(W);if(r.v<nb.v){nb=r;nV=W;}};
+      L.forEach(v=>{if(V.includes(v))return;tr([...V,v]);V.forEach((_,i)=>tr(V.map((x,j)=>j===i?v:x)));});V.forEach((_,i)=>tr(V.filter((x,j)=>j!==i)));
+      if(nb.v<c.v){c=nb;V=nV;go=true;}}
+    if(c.v<1e9&&(!best||c.v<best.v))best=c;}
+  return best&&{lay:best.lay,over:best.o};}
+// התוכנית בתוקף רק כשהסטים בשולחן הם הסטים שלה (שינוי ידני של סטים ⇒ null)
+function _stp(){const m=_mk,p=m?.pl;if(!p?.lay)return null;const sz=[...new Set(Object.values(m.base).map(b=>b.sz).filter(Boolean))];if(!sz.some(s=>p.lay[s]?.length)||sz.some(s=>_mkSetsOf(s)!==(p.lay[s]?.length||0)))return null;
+  const lv=[...new Set(sz.flatMap(s=>p.lay[s]||[]))].sort((a,b)=>b-a);return{lv,wt:lv.map((v,g)=>v-(lv[g+1]||0)),sz:sz.sort(_mkSzCmp)};}
+const _stQ=id=>_ps.pcs.find(q=>q.id===id)?.q||1;
+function _stGrp(it,P){const s=_mk.base[it.p].sz;if(!s)return 0;return Math.max(0,P.lv.indexOf(_mk.pl.lay[s][Math.floor(it.k/_stQ(it.p))]));}
+// אורכי המדרגות (מ"מ), אינדקס = קבוצה; R(it) = קצה ימני או null
+function _stLens(P,R){const m=_mk,L=P.lv.map(()=>0);m.items.forEach(it=>{const r=R(it);if(r!=null){const g=_stGrp(it,P);if(r>L[g])L[g]=r;}});for(let g=1;g<L.length;g++)L[g]=Math.max(L[g],L[g-1]);return L;}
+const _stR=it=>it.on?it.ix*_mk.R+_mkShape(it).w:null;
+// "עלות" הסידור: בלי מדרגות = האורך; עם = סה"כ בד במ"מ (Σ שכבות × אורך)
+function _mkCost(R){const P=_stp();if(!P)return _mk.items.reduce((L,i)=>Math.max(L,R(i)||0),0);const L=_stLens(P,R);return P.wt.reduce((a,w,g)=>a+w*L[g],0);}
+// מדרגות מהארוכה לקצרה: {g, len מ"מ, n שכבות, sz:{מידה:סטים}, dn = כל החלקים שלה הונחו}
+function _stRows(){const P=_stp();if(!P)return[];const m=_mk,L=_stLens(P,_stR);return P.lv.map((v,g)=>({g,len:L[g],n:P.wt[g],sz:Object.fromEntries(P.sz.map(s=>[s,(m.pl.lay[s]||[]).filter(x=>x>=v).length]).filter(x=>x[1])),
+  dn:m.items.every(i=>i.on||_stGrp(i,P)>g)})).reverse();}
+const _stTxt=sz=>Object.keys(sz).sort(_mkSzCmp).map(s=>s+(sz[s]>1?'×'+sz[s]:'')).join('-');
+// ── כמה צריך: דוח הגזירה הפתוח ⇐ הדוח השמור ⇐ טבלת הכמויות. {צבע:{מידה כמו בשם החלק:כמות}} ──
+const _stProd=()=>(S.products||[]).find(x=>String(x.id)===String(_ps?.pid));
+const _stCrOpen=()=>typeof _cr!=='undefined'&&_cr&&String(document.getElementById('cr-wrap')?.dataset.pid)===String(_ps?.pid);
+function _stNeed(){const p=_stProd()||{},have=new Set(Object.values(_mk.base).map(b=>b.sz)),k=s=>{const l=szLbl(s,p);return have.has(l)?l:String(s);},o={};
+  const l=_stCrOpen()&&_cr.need?.length?_cr.need:p.cutReport?.need?.length?p.cutReport.need:(p.quantities||[]).filter(q=>+q.qty>0).map(q=>({c:String(q.color||''),s:String(q.size),n:+q.qty}));
+  l.forEach(x=>{if(!(+x.n>0))return;const c=o[x.c]=o[x.c]||{},s=k(x.s);c[s]=(c[s]||0)+ +x.n;});return o;}
+function _stSum(o,c){const d={};Object.keys(o).filter(x=>c==null||c===''||x===c).forEach(x=>Object.keys(o[x]).forEach(s=>{d[s]=(d[s]||0)+o[x][s];}));return d;}
+function mkStOpen(){const m=_mk;if(!m)return;m.stOn=!m.stOn;if(m.stOn&&!m.pl)m.sf={d:_stSum(_stNeed()),H:'',K:5,c:''};else if(m.stOn)m.sf={d:{...m.pl.d},H:m.pl.H,K:m.pl.K,c:m.pl.c||''};renderMarker();}
+function mkStCol(c){const f=_mk.sf;f.c=c;f.d=_stSum(_stNeed(),c);f.H='';renderMarker();}
+function mkStCalc(){const m=_mk,f=m?.sf;if(!f)return;const have=[...new Set(Object.values(m.base).map(b=>b.sz).filter(Boolean))],d={};have.forEach(s=>{if(+f.d[s]>0)d[s]=Math.round(+f.d[s]);});
+  if(!Object.keys(d).length){showToast('צריך כמות לפחות למידה אחת · أدخل كمية لمقاس واحد على الأقل','var(--amber-txt)');return;}
+  const mx=Math.max(...Object.values(d)),H=Math.min(mx,Math.max(Math.ceil(mx/6),+f.H>0?Math.round(+f.H):mx)),K=Math.max(1,Math.min(8,parseInt(f.K)||5)),r=_stPlan(d,H,K);if(!r)return;
+  _mkOrdK(_ps.pcs);m.pl={d,H,K,c:f.c||'',lay:r.lay};m.ss={};have.forEach(s=>{m.ss[s]=(r.lay[s]||[]).length;});f.H=H;f.K=K;_mkSync();_mkSave();renderMarker();
+  if(+f.H>0&&H*6<mx)showToast('עד 6 סטים למידה','var(--amber-txt)');}
+function mkStOff(){const m=_mk;m.pl=null;m.stOn=false;_mkSave();renderMarker();}
+function _stPanel(inp){const m=_mk,f=m.sf;if(!m.stOn||!f)return'';const have=[...new Set(Object.values(m.base).map(b=>b.sz).filter(Boolean))].sort(_mkSzCmp),nd=_stNeed(),cl=Object.keys(nd),b='class="btn" style="font-size:12px"',lb='font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px';
+  const miss=Object.keys(f.d).filter(s=>f.d[s]>0&&!have.includes(s));
+  return'<div style="border:1px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><b style="font-size:13px;align-self:center">📐 כמה צריך מכל מידה · الكمية لكل مقاس</b>'
+    +have.map(s=>'<label style="'+lb+'"><b>'+esc(s)+'</b><input type="number" min="0" value="'+(f.d[s]||0)+'" oninput="_mk.sf.d[\''+s+'\']=Math.max(0,parseInt(this.value)||0)" style="'+inp+';width:64px"></label>').join('')
+    +(cl.length>1?'<label style="'+lb+'">צבע · اللون<select onchange="mkStCol(this.value)" style="'+inp+'"><option value="">כל הצבעים · الكل</option>'+cl.map(c=>'<option value="'+esc(c)+'"'+(c===f.c?' selected':'')+'>'+esc(COLORS[c]||c)+'</option>').join('')+'</select></label>':'')
+    +'<label style="'+lb+'">מקס\' שכבות · أقصى طبقات<input type="number" min="1" value="'+(f.H||'')+'" placeholder="'+Math.max(0,...Object.values(f.d))+'" oninput="_mk.sf.H=this.value" style="'+inp+';width:70px"></label>'
+    +'<label style="'+lb+'">מקס\' מדרגות · أقصى درجات<input type="number" min="1" max="8" value="'+f.K+'" oninput="_mk.sf.K=this.value" style="'+inp+';width:56px"></label>'
+    +'<button class="btn primary" style="font-size:12px" onclick="mkStCalc()">חשב מדרגות · احسب الدرجات</button>'+(m.pl?'<button '+b+' onclick="mkStOff()">✕ בטל מדרגות · إلغاء</button>':'')+'</div>'
+    +(miss.length?'<div style="font-size:12px;color:var(--amber-txt);margin-top:6px">⚠ אין בציור חלקים למידה · لا توجد قطع للمقاس: '+miss.map(esc).join(', ')+'</div>':'')
+    +'<div style="font-size:12px;color:var(--txt3);margin-top:6px">פחות שכבות = יותר סטים וציור ארוך יותר. אחרי החישוב לוחצים "🔁 סידור משופר". · طبقات أقل = أطقم أكثر وماركر أطول. بعد الحساب اضغط "🔁 ترتيب محسّن".</div></div>';}
+// טבלה: מדרגה · מידות · שכבות · אורך + יוצא מול צריך. pr = לדף A4
+function _stTable(pr){const m=_mk,R=_stRows();if(!m.pl)return'';if(!R.length)return'<div style="font-size:13px;color:var(--amber-txt);font-weight:700;margin-bottom:8px">⚠ הסטים שונו — המדרגות לא בתוקף, חשב שוב · تغيّرت الأطقم — أعد حساب الدرجات</div>';
+  const P=_stp(),td='border:1px solid '+(pr?'#bbb':'var(--brd)')+';padding:4px 8px;text-align:center',ok=R.every(r=>r.dn),tot=R.reduce((a,r)=>a+r.n*r.len,0)/1000,out=s=>(m.pl.lay[s]||[]).reduce((a,b)=>a+b,0),un=P.sz.reduce((a,s)=>a+out(s),0),nd=P.sz.reduce((a,s)=>a+(m.pl.d[s]||0),0);
+  return'<div style="font-size:13px;font-weight:700;margin:6px 0 4px">📐 מדרגות · الدرجات'+(m.pl.c?' · '+esc(COLORS[m.pl.c]||m.pl.c):'')+'</div><div style="overflow-x:auto;margin-bottom:8px"><table style="border-collapse:collapse;font-size:13px;'+(pr?'':'width:auto')+'"><tr>'
+    +['אורך (מ\') · الطول','מידות · المقاسات','שכבות · الطبقات','בד (מ\') · القماش'].map(t=>'<th style="'+td+'">'+t+'</th>').join('')+'</tr>'
+    +R.map((r,i)=>'<tr><td style="'+td+'"><b>'+(r.dn?(r.len/1000).toFixed(2):'?')+'</b>'+(i?'':' (מלא · كامل)')+'</td><td style="'+td+'" dir="ltr">'+esc(_stTxt(r.sz))+'</td><td style="'+td+'"><b>'+r.n+'</b></td><td style="'+td+'">'+(r.dn?(r.n*r.len/1000).toFixed(1):'?')+'</td></tr>').join('')
+    +'<tr><th style="'+td+'" colspan="2">סה"כ · المجموع</th><th style="'+td+'">'+P.lv[0]+'</th><th style="'+td+'">'+(ok?tot.toFixed(1)+(un?' · '+(tot/un).toFixed(3)+' ליח\'':''):'?')+'</th></tr></table></div>'
+    +'<div style="font-size:13px;margin-bottom:8px">יוצא / צריך · الناتج / المطلوب: '+P.sz.map(s=>{const o=out(s),n=m.pl.d[s]||0;return'<span style="white-space:nowrap"><b>'+esc(s)+'</b>: '+o+'/'+n+(o>n?' <b style="color:#b45309">(+'+(o-n)+')</b>':' ✓')+'</span>';}).join(' · ')+' · <b>'+un+'/'+nd+'</b></div>'
+    +(pr?'':_stCrOpen()?'<button class="btn" style="font-size:12px;margin-bottom:8px" onclick="mkStToCr()">➡ העבר מדרגות לדוח הגזירה · نقل الدرجات لتقرير القص</button>':'');}
+// ➡ דוח הגזירה הפתוח מאחור: מדרגות בלי פרסות מוחלפות; מדרגה שכבר פרסו עליה נשארת. האורך מעוגל למעלה לס"מ. שום דבר לא נשמר עד "שמור" בדוח
+function mkStToCr(){if(!_stCrOpen()){showToast('פתח את החלון מתוך דוח הגזירה · افتح النافذة من تقرير القص','var(--amber-txt)');return;}
+  const R=_stRows();if(!R.length||!R.every(r=>r.dn)){showToast('קודם מסדרים את כל החלקים בשולחן · رتّب كل القطع أولاً','var(--amber-txt)');return;}
+  if(_mkBad().size){showToast('⚠ יש חלקים באדום · توجد قطع بالأحمر','var(--red-txt)');return;}
+  const dg=s=>szDigit(s),bad=Object.keys(R[0].sz).filter(s=>!/^\d$/.test(dg(s)));if(bad.length){showToast('⚠ מידה '+esc(bad.join(', '))+' לא מוכרת בדוח','var(--amber-txt)');return;}
+  const keep=_cr.markers.filter(k=>_cr.rolls.some(o=>_crLayN(o,k.id))),drop=_cr.markers.filter(k=>!keep.includes(k)&&(+k.len>0||k.sz?.length)).length;
+  if((drop||keep.length)&&!confirm((drop?drop+' מדרגות קיימות בלי פרסות יוחלפו. ':'')+(keep.length?keep.length+' מדרגות שכבר פרסו עליהן יישארו. ':'')+'להמשיך? · سيتم استبدال الدرجات الفارغة. متابعة؟'))return;
+  _cr.markers=[...keep,...R.map(r=>({id:_crId(),len:Math.ceil(r.len/10-.001)/100,sz:Object.keys(r.sz).map(s=>({s:dg(s),n:r.sz[s]})).sort((a,b)=>a.s.localeCompare(b.s))}))];
+  R.forEach(r=>Object.keys(r.sz).forEach(s=>{if(!_cr.sizes.includes(dg(s)))_cr.sizes.push(dg(s));}));_cr.sizes.sort();renderCutReport();_crDraftSave();
+  showToast('✅ '+R.length+' מדרגות הועברו לדוח — לבדוק ולשמור שם · تم النقل — راجع واحفظ هناك','var(--green-txt)',5000);}
+// קווי המדרגות (בלי המלאה — היא קצה השולחן)
+const _stMarks=()=>{const R=_stRows();return R.slice(1).filter(r=>r.dn&&r.len>0).map(r=>({x:r.len,n:r.n,t:_stTxt(r.sz)}));};
 </script>
 </body>
 </html>

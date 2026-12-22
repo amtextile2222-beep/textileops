@@ -2,7 +2,8 @@
 // לכל זוג צורות נבנית פעם אחת טבלה: לכל הפרש שורות dy — אילו הפרשי x חופפים (כולל המרווח, אותו מבחן כמו _mkHit). הנחה = ה-x השמאלי הפנוי בכל שורה ⇒ אלפי סידורים לדקה בלי רשת תפוסה.
 // חיפוש: סדר ההנחה + סיבוב כפוי + משקל הרוחב, עם simulated annealing. _neCore רץ בתוך ה-worker — עצמאי לגמרי (toString), בלי משתנים מבחוץ.
 function _neCore(self){
-  self.onmessage=e=>{const{sh,its,NR,ms,seed,init}=e.data,n=its.length;let rs=seed*7919+17;
+  self.onmessage=e=>{const{sh,its,NR,ms,seed,init,gr,wt}=e.data,n=its.length,NG=wt.length,EX=new Float64Array(NG),aw=its.map((v,i)=>{let a=0;for(let g=gr[i];g<NG;g++)a+=wt[g];return a*sh[v[0]].ar;}); // gr = קבוצת המדרגה, wt = משקל כל אורך (סכום 1). בלי מדרגות: הכל 0 ו-[1]
+    const cost=ps=>{EX.fill(0);for(let k=0;k<n;k++){const p=ps[k],r=p.x+sh[p.s].cw,g=gr[p.i];if(r>EX[g])EX[g]=r;}let m=0,c=0;for(let g=0;g<NG;g++){if(EX[g]>m)m=EX[g];c+=wt[g]*m;}return c;};let rs=seed*7919+17;
     const rnd=()=>{rs=(rs+0x6D2B79F5)|0;let t=Math.imul(rs^rs>>>15,1|rs);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;},ri=k=>Math.floor(rnd()*k);
     const SEEN=new Uint8Array(NR+1),CY=new Int32Array(NR+1),NS=sh.length,tab=new Array(NS*NS);
     // a = המונח, b = החדש; dy=by-ay מ-(-(chB-1)-g) ⇒ [off, lo.., hi..]
@@ -17,7 +18,7 @@ function _neCore(self){
       ix[nd]=v.length;return{d0,nd,ix,v:Int32Array.from(v)};};
     const get=(a,b)=>tab[a*NS+b]||(tab[a*NS+b]=mk(a,b));
     // הנחת סדר מ-k0 (הקידומת כבר ב-ps). מחזיר ערך (אורך + משקל קטן לממוצע הקצוות) או Infinity אם חרג מ-lim
-    const run=(or,fv,be,up,ps,k0,lim)=>{let mx=0,sm=0;for(let k=0;k<k0;k++){const p=ps[k],r=p.x+sh[p.s].cw;if(r>mx)mx=r;sm+=r*sh[p.s].ar;}
+    const run=(or,fv,be,up,ps,k0,lim)=>{let mx=0,sm=0;for(let k=0;k<k0;k++){const p=ps[k],r=p.x+sh[p.s].cw;if(r>mx)mx=r;sm+=r*aw[p.i];}
       const T=[],Q=[],U=[],V=[],D=[],ST=8;
       for(let k=k0;k<n;k++){const it=or[k],vs=its[it],f=fv[it];let bs=Infinity,bx=0,by=0,bv=-1;
         for(let w=0;w<vs.length;w++){if(f>=0&&w!==f%vs.length)continue;const s=vs[w],S=sh[s],W=be*S.cw;if(S.ch>NR)continue;
@@ -32,12 +33,12 @@ function _neCore(self){
             let x=0,go=true;const xm=bs-W;
             while(go&&x<=xm){go=false;for(let q=0;q<c;q++){const v=Q[q],o=D[q];for(let i=U[q];i<V[q];i+=2)if(x>=o+v[i]&&x<=o+v[i+1]){x=o+v[i+1]+1;go=true;}}}
             if(x<xm||(x===xm&&bv===s&&(ud?y>by:y<by))){bs=x+W;bx=x;by=y;bv=s;}}}
-        if(bv<0)return Infinity;const r=bx+sh[bv].cw;if(r>lim)return Infinity;ps[k]={i:it,s:bv,x:bx,y:by};if(r>mx)mx=r;sm+=r*sh[bv].ar;}
-      return{L:mx,o:mx+0.35*sm/AR};};
-    let AR=0;its.forEach(v=>{AR+=sh[v[0]].ar;});
+        if(bv<0)return Infinity;const r=bx+sh[bv].cw;if(r>lim)return Infinity;ps[k]={i:it,s:bv,x:bx,y:by};if(r>mx)mx=r;sm+=r*aw[it];}
+      const L=NG>1?cost(ps):mx;return{L,mx,o:L+0.35*sm/AR};};
+    let AR=0;aw.forEach(v=>{AR+=v;});const LM=NG>1?1.12:1.06;
     const t0=Date.now();let or=init.slice(),fv=new Array(n).fill(-1),up=new Array(n).fill(0),be=1,ps=[],cur=run(or,fv,be,up,ps,0,1e9),ev=1;
     if(cur===Infinity){self.postMessage({done:1,fail:1});return;}
-    let B={L:cur.L,o:cur.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()},last=0,since=0,lp=0;
+    let B={L:cur.L,mx:cur.mx,o:cur.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()},last=0,since=0,lp=0;
     const post=()=>self.postMessage({L:B.L,ps:B.ps.map(p=>[p.i,p.s,p.x,p.y]),ev});post();
     const step=()=>{const e0=Date.now();
       while(Date.now()-e0<120){const fr=(Date.now()-t0)/ms;if(fr>=1){self.postMessage({done:1,ev});return;}
@@ -47,10 +48,10 @@ function _neCore(self){
         else if(m<.86){const a=ri(n);f2[o2[a]]=ri(its[o2[a]].length+1)-1;k0=a;}
         else if(m<.95){const a=ri(n);u2[o2[a]]=u2[o2[a]]?0:1;k0=a;}
         else b2=[0,.3,.6,1,1,1.3][ri(6)];
-        const p2=ps.slice(0,k0),r=run(o2,f2,b2,u2,p2,k0,cur.L*1.06);ev++;since++;
+        const p2=ps.slice(0,k0),r=run(o2,f2,b2,u2,p2,k0,cur.mx*LM);ev++;since++;
         if(r!==Infinity&&(r.o<=cur.o||rnd()<Math.exp((cur.o-r.o)/T))){or=o2;fv=f2;up=u2;be=b2;ps=p2;cur=r;
-          if(r.o<B.o-1e-9){const imp=r.L<B.L;B={L:r.L,o:r.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()};since=0;if(imp)post();}}
-        if(since>2500){since=0;or=B.or.slice();fv=B.fv.slice();up=B.up.slice();be=B.be;ps=B.ps.slice();cur={L:B.L,o:B.o};}
+          if(r.o<B.o-1e-9){const imp=r.L<B.L;B={L:r.L,mx:r.mx,o:r.o,or:or.slice(),fv:fv.slice(),up:up.slice(),be,ps:ps.slice()};since=0;if(imp)post();}}
+        if(since>2500){since=0;or=B.or.slice();fv=B.fv.slice();up=B.up.slice();be=B.be;ps=B.ps.slice();cur={L:B.L,mx:B.mx,o:B.o};}
       }
       self.postMessage({ev});setTimeout(step,0);};
     step();};
@@ -64,21 +65,21 @@ function mkNest(){
     if(ids[k]===undefined){const s=_mkShape({p:it.p,r,f,t:0});if(!s)continue;ids[k]=sh.length;vs.push({r,f});sh.push({cw:s.cw,ch:s.ch,g:s.g,ar:m.base[it.p].ar,ra:s.ra.rows.map(v=>v.flat()),di:s.di.map(v=>v.flat())});}
     o.push(ids[k]);}return o;});
   const big=m.items.filter((it,i)=>!its[i].some(s=>sh[s].ch<=m.NR));if(big.length){showToast('⚠ '+esc(m.base[big[0].p].n)+' לא נכנס ברוחב הבד · لا تدخل في عرض القماش','var(--amber-txt)');return;}
-  const ok0=m.items.every(i=>i.on)&&!_mkBad().size,L0=ok0?_mkLen():Infinity;
+  const ok0=m.items.every(i=>i.on)&&!_mkBad().size,L0=ok0?_mkCost(_stR):Infinity,P=_stp(),gr=m.items.map(i=>P?_stGrp(i,P):0),wt=P?P.wt.map(v=>v/P.lv[0]):[1];
   const A=i=>sh[its[i][0]],key=[i=>A(i).ar,i=>A(i).ch,i=>A(i).cw],nw=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1)),url=URL.createObjectURL(new Blob(['('+_neCore+')(self)'],{type:'text/javascript'}));
   const N=m.nest={wk:[],t0:Date.now(),ms,L0,best:Infinity,ev:[],done:0};
   const fin=()=>{if(m.nest===N&&++N.done>=N.wk.length)mkNestStop();};
   try{for(let w=0;w<nw;w++){const k=new Worker(url);N.wk.push(k);k.onerror=e=>{console.error('nest',e.message);fin();};
     k.onmessage=e=>{const d=e.data;if(m.nest!==N||_mk!==m)return;if(d.ev)N.ev[w]=d.ev;if(d.done){fin();return;}
-      if(!d.ps||d.L>=N.best)return;N.best=d.L;const len=Math.max(...d.ps.map(p=>p[2]*m.R+_mkShape({p:m.items[p[0]].p,...vs[p[1]],t:0}).w));if(len>=N.L0-.05)return;
+      if(!d.ps||d.L>=N.best)return;N.best=d.L;const rt=new Map(d.ps.map(p=>[m.items[p[0]],p[2]*m.R+_mkShape({p:m.items[p[0]].p,...vs[p[1]],t:0}).w])),len=_mkCost(i=>rt.get(i));if(len>=N.L0-.05)return;
       d.ps.forEach(([i,s,x,y])=>{Object.assign(m.items[i],vs[s],{t:0,ix:x,iy:y,on:1,man:0});});N.hit=1;m.sel=null;m.z=0;_mkDraw();_mkSide();};
-    k.postMessage({sh,its,NR:m.NR,ms,seed:w+1,init:its.map((_,i)=>i).sort((a,b)=>key[w%3](b)-key[w%3](a)||a-b)});}}
+    k.postMessage({sh,its,gr,wt,NR:m.NR,ms,seed:w+1,init:its.map((_,i)=>i).sort((a,b)=>gr[a]-gr[b]||key[w%3](b)-key[w%3](a)||a-b)});}}
   catch(e){console.error(e);N.wk.forEach(k=>k.terminate());m.nest=null;URL.revokeObjectURL(url);mkAuto(true);return;}
   URL.revokeObjectURL(url);m.clr=false;m.vl=0;N.iv=setInterval(()=>{if(_mk!==m||m.nest!==N){clearInterval(N.iv);return;}_mkNestBar();},500);_mkNestBar();
 }
 function _mkNestKill(){const N=_mk?.nest;if(!N)return null;N.wk.forEach(k=>k.terminate());clearInterval(N.iv);_mk.nest=null;_mkNestBar();return N;}
 function mkNestStop(){const N=_mkNestKill();if(!N)return;_mkSave();_mkDraw();_mkSide();
-  showToast(N.hit?'✅ '+(_mkLen()/1000).toFixed(2)+' m'+(N.L0<1e9?' (היה · كان '+(N.L0/1000).toFixed(2)+')':''):'הסידור הקיים קצר יותר — נשאר כמו שהוא · الترتيب الحالي أقصر — بقي كما هو',N.hit?undefined:'var(--amber-txt)');}
+  const c=_mkCost(_stR),P=_stp();showToast(N.hit?'✅ '+(P?'בד לכל השכבות · القماش لكل الطبقات ':'')+(c/1000).toFixed(P?1:2)+' m'+(N.L0<1e9?' (היה · كان '+(N.L0/1000).toFixed(P?1:2)+')':''):'הסידור הקיים קצר יותר — נשאר כמו שהוא · الترتيب الحالي أقصر — بقي كما هو',N.hit?undefined:'var(--amber-txt)');}
 function _mkNestBar(){const e=document.getElementById('mk-nb'),b=document.getElementById('mk-ng'),N=_mk?.nest;if(b)b.style.display=N?'none':'';if(!e)return;
   if(!N){e.style.display='none';e.innerHTML='';return;}
   const l=Math.max(0,Math.ceil((N.ms-(Date.now()-N.t0))/1000)),p=Math.min(100,(Date.now()-N.t0)/N.ms*100);e.style.display='flex';
@@ -86,12 +87,12 @@ function _mkNestBar(){const e=document.getElementById('mk-nb'),b=document.getEle
   document.getElementById('mk-np').style.width=p+'%';
   document.getElementById('mk-nx').textContent='🔁 משפר… · يتحسّن… '+Math.floor(l/60)+':'+String(l%60).padStart(2,'0')+' · '+N.ev.reduce((a,b)=>a+(b||0),0).toLocaleString('en')+' ניסיונות · محاولة';}
 // ── ↶ בטל / ↷ שחזר: _mkSave שומר את המצב הקודם בכל שינוי (כולל כמויות החלקים) ──
-const _mkSnap=()=>{const m=_mk;return JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,ss:m.ss,rot:m.rot,mir:m.mir,gd:m.gd,clr:m.clr,q:Object.fromEntries(_ps.pcs.map(p=>[p.id,p.q||1])),
+const _mkSnap=()=>{const m=_mk;return JSON.stringify({W:m.W,gap:m.gap,sets:m.sets,ss:m.ss,pl:m.pl||null,rot:m.rot,mir:m.mir,gd:m.gd,clr:m.clr,q:Object.fromEntries(_ps.pcs.map(p=>[p.id,p.q||1])),
   items:m.items.map(it=>({p:it.p,k:it.k,on:it.on?1:0,x:Math.round(it.ix*m.R*10)/10,y:Math.round(it.iy*m.R*10)/10,r:it.r,f:it.f,t:it.t,man:it.man?1:0}))});};
 function _mkHist(s){const m=_mk;if(m.last&&m.last!==s){m.un.push(m.last);if(m.un.length>60)m.un.shift();m.re=[];}m.last=s;_mkHBtn();}
 function _mkHBtn(){const m=_mk;[['mk-un',m.un],['mk-re',m.re]].forEach(([i,l])=>{const b=document.getElementById(i);if(b){b.disabled=!l.length;b.style.opacity=l.length?1:.4;}});}
 function mkUndo(d){const m=_mk;if(!m||m.drag||m.gdr)return;if(m.nest)mkNestStop();const a=d>0?m.re:m.un,b=d>0?m.un:m.re;if(!a.length)return;
-  b.push(m.last);const s=a.pop(),o=JSON.parse(s);['W','gap','sets','ss','rot','mir','gd','clr'].forEach(k=>{m[k]=o[k];});
+  b.push(m.last);const s=a.pop(),o=JSON.parse(s);['W','gap','sets','ss','pl','rot','mir','gd','clr'].forEach(k=>{m[k]=o[k];});
   _ps.pcs.forEach(p=>{if(o.q[p.id]&&(p.q||1)!==o.q[p.id]){p.q=o.q[p.id];m.qch=true;}});if(m.qch)_psSave();
   m.sel=m.gs=null;m.items=o.items.map(({x,y,...i})=>({...i,x,y,ix:undefined,iy:undefined}));_mkSetR();_mkSync();m.last=s;_mkSave();renderMarker();}
 document.addEventListener('keydown',e=>{if(!_mk||!(e.ctrlKey||e.metaKey)||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')&&e.target.type!=='checkbox')return;
