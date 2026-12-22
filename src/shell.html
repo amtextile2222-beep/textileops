@@ -157,28 +157,6 @@
 <div id="app-screen" class="hidden">
   <div class="topbar">
     <div class="logo">✂️ <span class="logo-txt">TextileOps</span></div>
-    <div class="nav">
-      <button class="nb active" onclick="goPage('dash')" id="nb-dash">📊 <span data-i18n="nav_dash">בקרה</span></button>
-      <button class="nb" onclick="goPage('att')" id="nb-att">🕐 <span data-i18n="nav_att">נוכחות</span></button>
-      <button class="nb hidden" onclick="goPage('attrep')" id="nb-attrep">📋 <span data-i18n="nav_attrep">דוח נוכחות</span></button>
-      <button class="nb" onclick="goPage('scan')" id="nb-scan">📷 <span data-i18n="nav_scan">סריקה</span></button>
-      <button class="nb" onclick="goPage('tasks')" id="nb-tasks">✅ <span data-i18n="nav_tasks">משימות</span></button>
-      <button class="nb hidden" onclick="openKiosk()" id="nb-kiosk">📺 <span data-i18n="nav_kiosk">מסך תצוגה</span></button>
-      <button class="nb" onclick="goPage('reports')" id="nb-reports">📈 <span data-i18n="nav_reports">דוחות</span></button>
-      <button class="nb" onclick="goPage('alerts')" id="nb-alerts">🔔 <span id="al-cnt" class="cnt hidden">0</span><span data-i18n="nav_alerts">התראות</span></button>
-      <button class="nb hidden" onclick="goPage('admin')" id="nb-admin">⚙️ <span data-i18n="nav_admin">ניהול</span></button>
-      <button class="nb hidden" onclick="goPage('mgrtasks')" id="nb-mgrtasks">👔 <span data-i18n="nav_mgrtasks">ניהול משימות</span></button>
-      <button class="nb hidden" onclick="goPage('taskscan')" id="nb-taskscan">📷 <span data-i18n="nav_taskscan">סורק משימות</span></button>
-      <button class="nb hidden" onclick="goPage('setup')" id="nb-setup">🔗 <span data-i18n="nav_setup">Firebase</span></button>
-      <button class="nb hidden" onclick="goPage('costs')" id="nb-costs">💰 <span data-i18n="nav_costs">עלויות</span></button>
-      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span>רואה חשבון</span></button>
-      <button class="nb hidden" onclick="goPage('expenses')" id="nb-expenses">💸 <span data-i18n="nav_expenses">הוצאות</span></button>
-      <button class="nb hidden" onclick="goPage('cashbox')" id="nb-cashbox">🧾 <span data-i18n="nav_cashbox">קופה</span></button>
-      <button class="nb hidden" onclick="goPage('products')" id="nb-products">👗 <span data-i18n="nav_products">מוצרים</span></button>
-      <button class="nb hidden" onclick="goPage('barcodes')" id="nb-barcodes">🏷️ <span data-i18n="nav_barcodes">ברקודים</span></button>
-      <button class="nb hidden" onclick="goPage('dnotes')" id="nb-dnotes">📄 <span data-i18n="nav_dnotes">תעודות משלוח</span></button>
-      <button class="nb hidden" onclick="goPage('workplan')" id="nb-workplan">🗓 <span data-i18n="nav_workplan">תוכנית עבודה</span></button>
-    </div>
     <div style="display:flex;align-items:center;gap:8px">
       <div class="lang-switcher">
         <!-- כפתור אחד במקום שני דגלים — הסרגל צפוף אצל עובדים בנייד. מציג את השפה שאליה עוברים -->
@@ -194,6 +172,46 @@
       <button class="btn" style="padding:5px 9px;font-size:12px" onclick="doLogout()" title="יציאה · خروج"><span class="lo-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span><span class="lo-txt" data-i18n="logout">יציאה</span></button>
     </div>
   </div>
+
+  <!-- 🧭 ניווט (22/12/2026): מחשב = תפריט צד, טלפון = חלון "עוד" מעל הסרגל התחתון (#tabbar, src/js/41-nav.js) -->
+  <div class="nav-bg" onclick="navMore(false)"></div>
+  <nav class="nav">
+    <div class="nav-g">
+      <button class="nb active" onclick="goPage('dash')" id="nb-dash">📊 <span data-i18n="nav_dash">בקרה</span></button>
+      <button class="nb" onclick="goPage('alerts')" id="nb-alerts">🔔 <span id="al-cnt" class="cnt hidden">0</span><span data-i18n="nav_alerts">התראות</span></button>
+    </div>
+    <div class="nav-g">
+      <div class="nav-t" data-i18n="nav_g_prod">ייצור</div>
+      <button class="nb" onclick="goPage('tasks')" id="nb-tasks">✅ <span data-i18n="nav_tasks">משימות</span></button>
+      <button class="nb" onclick="goPage('scan')" id="nb-scan">📷 <span data-i18n="nav_scan">סריקה</span></button>
+      <button class="nb hidden" onclick="goPage('taskscan')" id="nb-taskscan">📷 <span data-i18n="nav_taskscan">סורק משימות</span></button>
+      <button class="nb hidden" onclick="goPage('mgrtasks')" id="nb-mgrtasks">👔 <span data-i18n="nav_mgrtasks">ניהול משימות</span></button>
+      <button class="nb hidden" onclick="goPage('workplan')" id="nb-workplan">🗓 <span data-i18n="nav_workplan">תוכנית עבודה</span></button>
+      <button class="nb hidden" onclick="goPage('products')" id="nb-products">👗 <span data-i18n="nav_products">מוצרים</span></button>
+      <button class="nb hidden" onclick="goPage('barcodes')" id="nb-barcodes">🏷️ <span data-i18n="nav_barcodes">ברקודים</span></button>
+      <button class="nb hidden" onclick="goPage('dnotes')" id="nb-dnotes">📄 <span data-i18n="nav_dnotes">תעודות משלוח</span></button>
+      <button class="nb" onclick="goPage('reports')" id="nb-reports">📈 <span data-i18n="nav_reports">דוחות</span></button>
+      <button class="nb hidden" onclick="openKiosk()" id="nb-kiosk">📺 <span data-i18n="nav_kiosk">מסך תצוגה</span></button>
+    </div>
+    <div class="nav-g">
+      <div class="nav-t" data-i18n="nav_g_ppl">עובדים</div>
+      <button class="nb" onclick="goPage('att')" id="nb-att">🕐 <span data-i18n="nav_att">נוכחות</span></button>
+      <button class="nb hidden" onclick="goPage('attrep')" id="nb-attrep">📋 <span data-i18n="nav_attrep">דוח נוכחות</span></button>
+    </div>
+    <div class="nav-g">
+      <div class="nav-t" data-i18n="nav_g_mon">כספים</div>
+      <button class="nb hidden" onclick="goPage('costs')" id="nb-costs">💰 <span data-i18n="nav_costs">עלויות</span></button>
+      <button class="nb hidden" onclick="goPage('expenses')" id="nb-expenses">💸 <span data-i18n="nav_expenses">הוצאות</span></button>
+      <button class="nb hidden" onclick="goPage('cashbox')" id="nb-cashbox">🧾 <span data-i18n="nav_cashbox">קופה</span></button>
+      <button class="nb hidden" onclick="goPage('acct')" id="nb-acct">📒 <span>רואה חשבון</span></button>
+    </div>
+    <div class="nav-g">
+      <div class="nav-t" data-i18n="nav_g_set">הגדרות</div>
+      <button class="nb hidden" onclick="goPage('admin')" id="nb-admin">⚙️ <span data-i18n="nav_admin">ניהול</span></button>
+      <button class="nb hidden" onclick="goPage('setup')" id="nb-setup">🔗 <span data-i18n="nav_setup">Firebase</span></button>
+    </div>
+  </nav>
+  <div id="tabbar"></div>
 
   <!-- 🤖 עוזר AI — מנהל בלבד (src/js/29-ai-chat.js) -->
   <div id="ai-chat-panel" style="display:none;position:fixed;bottom:20px;left:20px;z-index:9500;width:420px;max-width:95vw;background:var(--bg);border:1px solid var(--b2);border-radius:var(--rl);box-shadow:0 8px 32px rgba(0,0,0,.2);flex-direction:column;overflow:hidden">
