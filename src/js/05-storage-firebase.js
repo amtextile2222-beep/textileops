@@ -322,7 +322,7 @@ function _syncWatchStart(){
 // ⚠️ עובדת בלי תמחור עדיין צריכה לדעת "יש למוצר תמחור?" לצפי בסריקה ⇒ הדגל priced
 // (כן/לא, בלי מספרים) נשמר במסמך המוצר. ראה _isPriced.
 const PRICING_FIELDS=['unitPrice','targetProfitPct','directMaterialsCost','cutPrice','cutProfitPct','extraMatPrice','quoteMinRate']; // 💬 quoteMinRate — מחיר דקה להצעת מחיר (18/11/2026)
-let _pricingMap={};
+let _pricingMap={},_pricingOk=false; // _pricingOk — המאזין החזיר נתונים (בלעדיהם ההכנסות = 0)
 // ⚠️ חייב להישאר זהה ל-canPricing ב-firestore.rules: מנהל · permissions מפורש עם products/dnotes ·
 // אחראי בלי permissions (ברירת המחדל שלו כוללת products; dnotes דורש סימון מפורש — OPTIN_PAGES)
 function _canPricing(){
@@ -367,7 +367,7 @@ function _startPricingListener(){
   const{collection}=window._fb;
   _live('productPricing',()=>collection(db,'productPricing'),snap=>{
     _pricingMap={};snap.docs.forEach(d=>{_pricingMap[d.id]=d.data();});
-    _applyPricing();saveLS();
+    _applyPricing();saveLS();_pricingOk=true;_pubRateCache();
     try{renderProducts();}catch(e){}
     if(document.querySelector('.page.active')?.id==='page-dnotes')try{renderDNotes();}catch(e){}
   },null,_canPricing);

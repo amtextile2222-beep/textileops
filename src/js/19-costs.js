@@ -875,6 +875,7 @@ function _pubRateW(){
     const v=_rateWCalc();if(!v)return;
     const pv=S.rateW||{},eq=(a,b)=>{a=a||{};b=b||{};const ka=Object.keys(a);return ka.length===Object.keys(b).length&&ka.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));};
     if(eq(v.w,pv.w)&&eq(v.p,pv.p))return;
+    if(_rcBrake('rateW'))return;
     S.rateW={...v,at:Date.now()};
     // updateDoc ולא merge (merge משאיר מפתחות של עובדים/מוצרים שהוסרו ⇒ השוואה שלא מתייצבת); מסמך חדש ⇒ fbSet
     fbReplaceFields('appSettings','rateW',S.rateW).catch(()=>fbSet('appSettings','rateW',S.rateW)).catch(e=>console.error('_pubRateW:',e));
@@ -882,21 +883,32 @@ function _pubRateW(){
 }
 // מקדם לעובד במשימה של מוצר p (cut = שלב גזירה)
 function _rwOf(wid,p,cut){const d=S.rateW;const a=+d?.w?.[wid],b=+(d?.p?.[p?.id]||[])[cut?1:0];return a>0&&b>0?a/b:1;}
+// ⚠️ (23/12/2026) התקורה כוללת מסים+בנק = אחוז מההכנסות, וחודש ההכנסה נקבע לפי חשבוניות העסקה — שנטענו רק
+// בכניסה ל"תעודות משלוח". מכשיר בלי הרשימה חישב 7.23, עם הרשימה 7.29 ⇒ שני מכשירי מנהל דרסו זה את זה בלי סוף
+// (עיגול כתום על adminSettings/costs). מפרסמים רק כשהכל נטען, ולא יותר מפעם ב-5 דק' לכל מסמך מאותו מכשיר.
+function _rcReady(){return _pfOk&&_pricingOk;}
+const _rcAt={};let _rcRe=null;
+function _rcBrake(k){
+  const left=300000-(Date.now()-(_rcAt[k]||0));
+  if(left<=0){_rcAt[k]=Date.now();return false;}
+  clearTimeout(_rcRe);_rcRe=setTimeout(_pubRateCache,left+500);return true;
+}
 let _rcT=null;
 function _pubRateCache(){clearTimeout(_rcT);_rcT=setTimeout(_pubRateCacheNow,3000);}
 function _pubRateCacheNow(){
-  _pubRateW();
+  if(_rcReady())_pubRateW();
   _crBackfill().catch(()=>{});
   _thumbBackfill().catch(()=>{});
   try{
     if(S.user?.role!=='manager'||!S.fbConnected||!S.costs)return;
+    if(!_rcReady())return;
     const ob=overheadBreakdown();if(!ob.actual||!(ob.perHour>=0))return;
     const r2=v=>Math.round(v*100)/100,w={};
     _costWorkers().forEach(x=>{const r=loadedHourlyRate(x.id);if(r>0)w[x.id]=r2(r);});
     if(!Object.keys(w).length)return;
     const oh=r2(ob.perHour),prev=S.costs.rateCache||{},pw=prev.w||{};
     const same=prev.oh===oh&&Object.keys(w).length===Object.keys(pw).length&&Object.keys(w).every(k=>pw[k]===w[k]);
-    if(same)return;
+    if(same||_rcBrake('rateCache'))return;
     S.costs.rateCache={oh,w,at:Date.now()};
     // updateDoc ולא merge: merge משאיר בתוך w עובדים שהוסרו ⇒ ההשוואה למעלה לא הייתה מתייצבת (כתיבה כל 3 שנ')
     fbReplaceFields('adminSettings','costs',{rateCache:S.costs.rateCache}).catch(e=>console.error('_pubRateCache:',e));
@@ -924,7 +936,9 @@ function _ensureOhHours(months){
   return _ohAttP;
 }
 // לקוראים אסינכרוניים: מוודא שהשעות בפועל נטענו לפני חישוב התקורה
-async function ohReady(){const ms=_sevMonths(_ohMonths());await _ensureOhHours(ms);await _ensureOhHours(ms);}
+async function ohReady(){
+  if(!_pfOk&&_canPricing()&&db&&S.fbConnected)try{await _pfLoad();_pfAt=Date.now();}catch(e){console.warn('ohReady pf:',e.message);} // 🧾 בלי החשבוניות התקורה יוצאת אחרת
+  const ms=_sevMonths(_ohMonths());await _ensureOhHours(ms);await _ensureOhHours(ms);}
 // 🧾 הכנסה של תעודה (06/11/2026) = **בדיוק כמו בלשונית תעודות משלוח** (dnFiltered): עבודה
 // (dnUnitPrice × total; בלי מחיר תפירה ⇒ 0) + חומר אריזה שנצרב על התעודה (shipPackCost).
 // 📅 חודש ההכנסה = **חודש ההתחשבנות**: תעודה שבחשבונית עסקה ⇒ החודש של החשבונית (pfMonth) —

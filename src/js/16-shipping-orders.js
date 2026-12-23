@@ -694,13 +694,15 @@ function proformaToF(d){
     matList:(d.matList||[]).map(m=>({...m})),from:d.from||'',to:d.to||'',q:'',cust:d.cust||''};
 }
 // 📜 רשימת חשבוניות העסקה שהופקו
-let _pfList=[];
+let _pfList=[],_pfOk=false; // _pfOk — נטענה בהצלחה לפחות פעם אחת (רשימה ריקה ≠ לא נטענה)
 async function _pfLoad(){
   const{collection,getDocs}=window._fb;
   const snap=await getDocs(collection(db,'proformaInvoices'));
   // _id = מזהה המסמך: בחשבונית רגילה = המספר, בחשבונית ידנית (📒) = manual_...
   // הידניות בסוף: כל ה-find(+x.no===no) של החשבוניות הרגילות פוגש קודם את הרגילה גם אם מספר מהפנקס זהה
   _pfList=snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>(!!a.manual-!!b.manual)||(+b.no||0)-(+a.no||0));
+  const first=!_pfOk;_pfOk=true;
+  if(first&&typeof _pubRateCache==='function')_pubRateCache(); // 💱 התקורה תלויה בחודש ההתחשבנות של החשבוניות
 }
 async function openProformaList(){
   if(!_canPricing()){showToast('⚠ אין הרשאה לחשבוניות','var(--red-txt)');return;}
