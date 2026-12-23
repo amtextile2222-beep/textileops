@@ -6,7 +6,7 @@ function renderMgrTasks(){
   // נוכחות עובדים
   const al=document.getElementById('mgr-att-list');
   if(al){
-    const bulk=window._mgrBulkMode||false;
+    const bulk=window._mgrBulkMode||false,absIds=new Set(_absToday().map(w=>w.id));
     al.innerHTML=S.workers.map(w=>{
       const isIn=w.status==='in';
       const ci=w.checkin?new Date(w.checkin):null;
@@ -22,7 +22,7 @@ function renderMgrTasks(){
           <div style="font-size:13px;font-weight:500">${esc(w.name)}</div>
           <div style="font-size:11px;color:var(--txt3)">${esc(w.dept)} · ▶${ciStr} ◀${coStr} · <span style="color:var(--blue-txt)">${netMs?fmtNetH(netMs):''}</span>${isIn&&curStation(w)?.name?` · <span style="color:var(--green-txt)">📍 ${esc(curStation(w).name)}</span>`:''}</div>
         </div>
-        ${!bulk?`<span class="badge ${isIn?'green':'red'}" style="align-self:center">${isIn?'<span class="pulse"></span> בעבודה':'יצא/ה'}</span>`:''}
+        ${!bulk?`<span class="badge ${isIn?'green':'red'}" style="align-self:center">${isIn?'<span class="pulse"></span> בעבודה':absIds.has(w.id)?(currentLang==='ar'?'لم يحضر':'לא הגיע/ה'):w.role==='manager'&&!(w.sessions||[]).length?'—':'יצא/ה'}</span>`:''}
         ${!bulk&&!isIn?`<button class="btn success" style="font-size:11px;padding:5px 12px" onclick="mgrPunchIn('${w.id}')">✅ כניסה</button>`:''}
         ${!bulk&&isIn?`<button class="btn danger" style="font-size:11px;padding:5px 12px" onclick="mgrPunchOut('${w.id}')">🚪 יציאה</button>`:''}
         ${!bulk&&isIn?`<button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrSendMsg('${w.id}','${escj(w.name)}')" title="שלח הודעה לעובד">📢</button>`:''}

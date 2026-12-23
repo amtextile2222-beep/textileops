@@ -959,7 +959,7 @@ body{font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="wa-long" checked onchange="saveSettings()" style="width:auto"/> שלח על משימה ארוכה ⏰</label>
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="wa-absent" checked onchange="saveSettings()" style="width:auto"/> שלח על עובדים נעדרים 👤</label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="wa-absent" checked onchange="saveSettings()" style="width:auto"/> שלח על עובדים נעדרים 👤 (פעם ביום, אחרי 09:00)</label>
           </div>
         </div>
       </div>
@@ -11345,7 +11345,7 @@ function checkAlerts(){
   _lateGroups(thresh).forEach(g=>{const t=g.tasks[0];
     S.alerts.push({type:'long',key:'long:'+g.tasks.map(x=>String(x.id)).sort()[0],hasExp:g.hasExp,msg:`${t.workerName} — ${fmtM(g.elapsedSec)}${g.hasExp?` (צפי ${fmtM(g.expSec)})`:''} על לקוח ${t.cust} מוצר ${[...new Set(g.tasks.map(x=>x.prod))].join(', ')}`,sev:'warn'});
   });
-  const absW=S.workers.filter(w=>w.role!=='manager'&&w.status==='out'&&!(Array.isArray(w.sessions)&&w.sessions.length)); // החתים ויצא ≠ נעדר (17/11: יציאה ב-14:06 שלחה שוב "23 נעדרים" עם העובד שיצא)
+  const absW=_absToday(); // החתים ויצא ≠ נעדר (17/11: יציאה ב-14:06 שלחה שוב "23 נעדרים" עם העובד שיצא)
   const abs=absW.length;
   if(abs>=absThresh)S.alerts.push({type:'absent',sig:absW.map(w=>w.id).sort().join(','),msg:`${abs} עובדים נעדרים היום: ${absW.map(w=>w.name).join(', ')}`,sev:'err'});
   const cnt=S.alerts.length;
@@ -11367,9 +11367,10 @@ function checkAlerts(){
     longs.forEach(a=>{S.tgSentAlerts[a.key]=true;});
     // 👤 נעדרים — רק אחרי שמישהו החתים היום (17/11/2026, החלטת המשתמש): מכשיר שנשאר פתוח בלילה שלח
     // ב-06:26 "23 נעדרים" לפני שמישהו הגיע, וגם בימים בלי עבודה
+    // 🕘 (23/12/2026) פעם אחת ביום, מ-09:00 (כמו לוח הבקרה): קודם כל כניסה בבוקר שינתה את הרשימה ⇒ 14, 13, 12, 11 נעדרים בזה אחר זה
     const anyIn=S.workers.some(w=>w.status==='in'||(Array.isArray(w.sessions)&&w.sessions.length)); // sessions מתאפס בחצות; יציאה ⇒ status=out אבל sessions נשאר
-    const absAlert=ws.waAbsent&&anyIn?S.alerts.find(a=>a.type==='absent'&&a.sig!==S.tgAbsentSig):null;
-    if(absAlert)S.tgAbsentSig=absAlert.sig;
+    const absAlert=ws.waAbsent&&anyIn&&new Date().getHours()>=9&&S.tgAbsentSig!==todayStr()?S.alerts.find(a=>a.type==='absent'):null;
+    if(absAlert)S.tgAbsentSig=todayStr();
     if(longs.length||absAlert){
       _tgClaimBusy=true;
       _tgClaimAlerts(longs.map(a=>a.key),absAlert?absAlert.sig:null).then(r=>{
@@ -11384,7 +11385,7 @@ function checkAlerts(){
     }
   }
 }
-// רישום משותף של התראות שנשלחו — מפתח לכל משימה ('long:'+id) + חתימת רשימת הנעדרים של היום.
+// רישום משותף של התראות שנשלחו — מפתח לכל משימה ('long:'+id) + היום שבו נשלחה רשימת הנעדרים (פעם אחת ביום).
 // הטרנזקציה מבטיחה שרק מכשיר אחד "תופס" כל התראה. מפתחות מעל 3 ימים נמחקים בכל כתיבה.
 let _tgClaimBusy=false;
 async function _tgClaimAlerts(keys,absSig){
@@ -11394,7 +11395,7 @@ async function _tgClaimAlerts(keys,absSig){
     const now=Date.now(),cut=now-3*864e5,sent={};
     Object.entries(d.sent||{}).forEach(([k,ts])=>{if(ts>cut)sent[k]=ts;});
     const got=keys.filter(k=>!sent[k]);got.forEach(k=>{sent[k]=now;});
-    const day=todayStr();const abs=!!absSig&&!(d.absDay===day&&d.absSig===absSig);
+    const day=todayStr();const abs=!!absSig&&d.absDay!==day;
     tx.set(ref,{sent,absSig:abs?absSig:(d.absSig||''),absDay:abs?day:(d.absDay||'')});
     return{keys:got,abs};
   });
@@ -11976,7 +11977,7 @@ function renderMgrTasks(){
   // נוכחות עובדים
   const al=document.getElementById('mgr-att-list');
   if(al){
-    const bulk=window._mgrBulkMode||false;
+    const bulk=window._mgrBulkMode||false,absIds=new Set(_absToday().map(w=>w.id));
     al.innerHTML=S.workers.map(w=>{
       const isIn=w.status==='in';
       const ci=w.checkin?new Date(w.checkin):null;
@@ -11992,7 +11993,7 @@ function renderMgrTasks(){
           <div style="font-size:13px;font-weight:500">${esc(w.name)}</div>
           <div style="font-size:11px;color:var(--txt3)">${esc(w.dept)} · ▶${ciStr} ◀${coStr} · <span style="color:var(--blue-txt)">${netMs?fmtNetH(netMs):''}</span>${isIn&&curStation(w)?.name?` · <span style="color:var(--green-txt)">📍 ${esc(curStation(w).name)}</span>`:''}</div>
         </div>
-        ${!bulk?`<span class="badge ${isIn?'green':'red'}" style="align-self:center">${isIn?'<span class="pulse"></span> בעבודה':'יצא/ה'}</span>`:''}
+        ${!bulk?`<span class="badge ${isIn?'green':'red'}" style="align-self:center">${isIn?'<span class="pulse"></span> בעבודה':absIds.has(w.id)?(currentLang==='ar'?'لم يحضر':'לא הגיע/ה'):w.role==='manager'&&!(w.sessions||[]).length?'—':'יצא/ה'}</span>`:''}
         ${!bulk&&!isIn?`<button class="btn success" style="font-size:11px;padding:5px 12px" onclick="mgrPunchIn('${w.id}')">✅ כניסה</button>`:''}
         ${!bulk&&isIn?`<button class="btn danger" style="font-size:11px;padding:5px 12px" onclick="mgrPunchOut('${w.id}')">🚪 יציאה</button>`:''}
         ${!bulk&&isIn?`<button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrSendMsg('${w.id}','${escj(w.name)}')" title="שלח הודעה לעובד">📢</button>`:''}

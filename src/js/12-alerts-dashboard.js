@@ -18,7 +18,7 @@ function checkAlerts(){
   _lateGroups(thresh).forEach(g=>{const t=g.tasks[0];
     S.alerts.push({type:'long',key:'long:'+g.tasks.map(x=>String(x.id)).sort()[0],hasExp:g.hasExp,msg:`${t.workerName} — ${fmtM(g.elapsedSec)}${g.hasExp?` (צפי ${fmtM(g.expSec)})`:''} על לקוח ${t.cust} מוצר ${[...new Set(g.tasks.map(x=>x.prod))].join(', ')}`,sev:'warn'});
   });
-  const absW=S.workers.filter(w=>w.role!=='manager'&&w.status==='out'&&!(Array.isArray(w.sessions)&&w.sessions.length)); // החתים ויצא ≠ נעדר (17/11: יציאה ב-14:06 שלחה שוב "23 נעדרים" עם העובד שיצא)
+  const absW=_absToday(); // החתים ויצא ≠ נעדר (17/11: יציאה ב-14:06 שלחה שוב "23 נעדרים" עם העובד שיצא)
   const abs=absW.length;
   if(abs>=absThresh)S.alerts.push({type:'absent',sig:absW.map(w=>w.id).sort().join(','),msg:`${abs} עובדים נעדרים היום: ${absW.map(w=>w.name).join(', ')}`,sev:'err'});
   const cnt=S.alerts.length;
@@ -40,9 +40,10 @@ function checkAlerts(){
     longs.forEach(a=>{S.tgSentAlerts[a.key]=true;});
     // 👤 נעדרים — רק אחרי שמישהו החתים היום (17/11/2026, החלטת המשתמש): מכשיר שנשאר פתוח בלילה שלח
     // ב-06:26 "23 נעדרים" לפני שמישהו הגיע, וגם בימים בלי עבודה
+    // 🕘 (23/12/2026) פעם אחת ביום, מ-09:00 (כמו לוח הבקרה): קודם כל כניסה בבוקר שינתה את הרשימה ⇒ 14, 13, 12, 11 נעדרים בזה אחר זה
     const anyIn=S.workers.some(w=>w.status==='in'||(Array.isArray(w.sessions)&&w.sessions.length)); // sessions מתאפס בחצות; יציאה ⇒ status=out אבל sessions נשאר
-    const absAlert=ws.waAbsent&&anyIn?S.alerts.find(a=>a.type==='absent'&&a.sig!==S.tgAbsentSig):null;
-    if(absAlert)S.tgAbsentSig=absAlert.sig;
+    const absAlert=ws.waAbsent&&anyIn&&new Date().getHours()>=9&&S.tgAbsentSig!==todayStr()?S.alerts.find(a=>a.type==='absent'):null;
+    if(absAlert)S.tgAbsentSig=todayStr();
     if(longs.length||absAlert){
       _tgClaimBusy=true;
       _tgClaimAlerts(longs.map(a=>a.key),absAlert?absAlert.sig:null).then(r=>{
@@ -57,7 +58,7 @@ function checkAlerts(){
     }
   }
 }
-// רישום משותף של התראות שנשלחו — מפתח לכל משימה ('long:'+id) + חתימת רשימת הנעדרים של היום.
+// רישום משותף של התראות שנשלחו — מפתח לכל משימה ('long:'+id) + היום שבו נשלחה רשימת הנעדרים (פעם אחת ביום).
 // הטרנזקציה מבטיחה שרק מכשיר אחד "תופס" כל התראה. מפתחות מעל 3 ימים נמחקים בכל כתיבה.
 let _tgClaimBusy=false;
 async function _tgClaimAlerts(keys,absSig){
@@ -67,7 +68,7 @@ async function _tgClaimAlerts(keys,absSig){
     const now=Date.now(),cut=now-3*864e5,sent={};
     Object.entries(d.sent||{}).forEach(([k,ts])=>{if(ts>cut)sent[k]=ts;});
     const got=keys.filter(k=>!sent[k]);got.forEach(k=>{sent[k]=now;});
-    const day=todayStr();const abs=!!absSig&&!(d.absDay===day&&d.absSig===absSig);
+    const day=todayStr();const abs=!!absSig&&d.absDay!==day;
     tx.set(ref,{sent,absSig:abs?absSig:(d.absSig||''),absDay:abs?day:(d.absDay||'')});
     return{keys:got,abs};
   });
