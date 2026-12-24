@@ -595,7 +595,7 @@ function renderCutReport(){
     ${(_cr.strips||[]).map((t,ti)=>`<div style="${box};display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap">
       <label style="${lbl};flex:1;min-width:110px">שם · الاسم<input value="${esc(t.name||'')}" placeholder="צווארון" oninput="_cr.strips[${ti}].name=this.value" style="${fld}"/></label>
       <label style="${lbl};width:80px">רוחב ס"מ · عرض<input type="number" step="0.1" min="0" inputmode="decimal" value="${_crNum(t.w)}" oninput="_cr.strips[${ti}].w=this.value===''?'':(+this.value||0);crCalcView()" style="${fld}"/></label>
-      <label style="${lbl};width:80px">יח' לרצועה · قطع<select onchange="_cr.strips[${ti}].per=+this.value;crCalcView()" style="${fld}">${[1,2,3,4].map(n=>`<option value="${n}"${(+t.per||1)===n?' selected':''}>${n}</option>`).join('')}</select></label>
+      <label style="${lbl};width:80px">יח' לרצועה · قطع<input type="number" step="1" min="1" inputmode="numeric" value="${+t.per||1}" oninput="_cr.strips[${ti}].per=Math.max(1,Math.round(+this.value)||1);crCalcView()" onblur="this.value=_cr.strips[${ti}].per" style="${fld}"/></label>
       <button class="btn" style="font-size:12px" onclick="_cr.strips.splice(${ti},1);renderCutReport()">✕</button>
     </div>`).join('')}
     <button class="btn" style="width:100%;font-size:13px;margin-bottom:12px" onclick="_cr.strips.push({id:_crId(),name:'',w:'',per:1});renderCutReport()">➕ סרט · شريط</button>
