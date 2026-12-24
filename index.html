@@ -27370,7 +27370,7 @@ function hypOpen(kind,chk){
     <div style="background:${demo?'var(--amber-bg)':'var(--red-bg)'};color:${demo?'var(--amber-txt)':'var(--red-txt)'};font-size:13px;font-weight:600;border-radius:8px;padding:8px 10px;margin-bottom:10px">${demo?'🧪 מצב ניסיון — המסמך לא אמיתי ולא נשלח לרשות המסים':'⚠ מסמך אמיתי. אי אפשר למחוק אותו, רק לזכות ב-Hyp. ודא שלא כתבת אותו כבר בפנקס.'}</div>
     ${kind==='inv'?`${open.length?`<div style="font-size:12px;font-weight:600">על אילו שיקים?</div>${open.map(x=>`<label style="display:flex;align-items:center;gap:7px;font-size:13px;margin-top:5px;cursor:pointer"><input type="checkbox" class="hyp-chk" value="${esc(x.id)}" data-amt="${+x.amount||0}" ${due(x)?'checked':''} onchange="hypSum(1)" style="width:auto"/> שיק ${esc(x.chk)} · ${hd(x.due)} · ${dnMoney(x.amount)}${due(x)?'':' <span style="color:var(--txt3)">(עוד לא נפרע)</span>'}</label>`).join('')}`:''}
       <div class="field" style="margin:10px 0 0"><label>סה"כ כולל מע"מ (נשאר ${dnMoney(left)})</label><input id="hyp-total" type="number" step="0.01" inputmode="decimal" oninput="hypSum()" style="${inp}"/></div>
-      <div class="field" style="margin:8px 0 0"><label>פירוט בחשבונית</label><input id="hyp-desc" maxlength="200" value="${esc('ייצור בגדים לפי חשבונית עסקה '+d.no+mo+(units?' · '+units+" יח'":''))}" style="${inp}"/></div>`
+      <div class="field" style="margin:8px 0 0"><label>פירוט בחשבונית</label><input id="hyp-desc" maxlength="200" data-b="${esc('ייצור בגדים לפי חשבונית עסקה '+d.no+mo+(units?' · '+units+" יח'":''))}" oninput="this.dataset.ed=1" style="${inp}"/></div>`
     :`<div style="font-size:14px;line-height:1.8">שיק <b>${esc(c.chk)}</b> · ${esc(c.bank||'—')} ${esc(c.branch||'')} ${esc(c.acct||'')}<br>פירעון ${hd(c.due)} · <b>${dnMoney(c.amount)}</b></div>`}
     <div id="hyp-sum" style="font-size:13px;line-height:1.7;background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:10px"></div>
     <div style="font-size:12px;color:var(--txt3);margin-top:6px">ח.פ / ע.מ: ${crn||'<span style="color:var(--red-txt)">'+(ci.taxId?'שגוי ('+esc(ci.taxId)+')':'חסר')+'</span>'} · תאריך המסמך: היום</div>
@@ -27378,9 +27378,17 @@ function hypOpen(kind,chk){
   document.body.appendChild(w);
   if(kind==='inv')hypSum(1);else{document.getElementById('hyp-sum').remove();if(!c.chk||!c.bank||!c.due){const b=document.getElementById('hyp-go');b.disabled=true;b.textContent='חסר בשיק בנק או מספר';}}
 }
+// הפירוט כולל את השיקים שסומנו (מספר + תאריך השיק); תיקון ידני של הפירוט נשמר
+function _hypDesc(b,cs){
+  if(!cs.length)return b;const hd=x=>/^\d{4}-\d{2}-\d{2}/.test(x||'')?x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(0,4):'';
+  const one=c=>[c.chk,hd(c.due)&&'לתאריך '+hd(c.due)].filter(Boolean).join(' ');
+  const s=b+(cs.length===1?' · עבור שיק '+one(cs[0]):' · עבור שיקים: '+cs.map(one).join(', '));
+  return s.length<=200?s:b+' · עבור '+cs.length+' שיקים';
+}
 function hypSum(fromChk){
   const d=_hypDlg&&_pfList.find(x=>x._id===_hypDlg.pf),el=document.getElementById('hyp-total');if(!d||!el)return;const left=_hypLeft(d);
-  if(fromChk){const s=[...document.querySelectorAll('.hyp-chk:checked')].reduce((t,x)=>t+(+x.dataset.amt||0),0);el.value=Math.min(left,s>0?s:left).toFixed(2);}
+  if(fromChk){const s=[...document.querySelectorAll('.hyp-chk:checked')].reduce((t,x)=>t+(+x.dataset.amt||0),0);el.value=Math.min(left,s>0?s:left).toFixed(2);
+    const de=document.getElementById('hyp-desc');if(de&&!de.dataset.ed)de.value=_hypDesc(de.dataset.b,(d.checks||[]).filter(c=>[...document.querySelectorAll('.hyp-chk:checked')].some(x=>x.value===String(c.id))));}
   const tot=Math.round((parseFloat(el.value)||0)*100)/100,v=+(d.vatPct??S.settings?.vatPct??18)||0,net=Math.round(tot/(1+v/100)*100)/100,crn=_hypCrn((S.customerInfo||{})[d.cust]?.taxId);
   const bad=!(tot>0)?'יש להזין סכום':tot>left+0.009?'הסכום גבוה ממה שנשאר ('+dnMoney(left)+')':net>5000&&!crn?'מעל 5,000 ₪ לפני מע"מ חייבים ח.פ / ע.מ תקין של הלקוח (למספר הקצאה). תקן אותו ב"פרטי לקוח".':'';
   document.getElementById('hyp-sum').innerHTML=`לפני מע"מ ${dnMoney(net)} · מע"מ ${v}% ${dnMoney(tot-net)} · <b>סה"כ ${dnMoney(tot)}</b>${net>5000&&!bad?'<br>🔢 '+(_hypDemo()?'בניסיון אין מספר הקצאה, ולכן ה-PDF לא ייפתח. לראות מסמך לדוגמה — נסה סכום קטן יותר.':'יתבקש מספר הקצאה מרשות המסים')+'':''}${bad?'<br><b style="color:var(--red-txt)">⚠ '+bad+'</b>':''}`;
