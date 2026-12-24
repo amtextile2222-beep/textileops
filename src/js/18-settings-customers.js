@@ -377,7 +377,7 @@ function sigDrawOpen(){
   document.getElementById('sgd-ok').onclick=()=>{const img=_sigCrop(cv);if(!img){showToast('⚠ לא נחתם כלום','var(--red-txt)');return;}wrap.remove();sigSave(img);};
 }
 function fillCompanyInfo(){
-  try{sigRenderPrev();}catch(e){}
+  try{sigRenderPrev();hypCard();}catch(e){}
   const co=S.settings?.company||{};
   const s=(id,v)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=v||'';};
   s('co-name',co.name);s('co-addr',co.addr);s('co-city',co.city);s('co-phone',co.phone);s('co-taxid',co.taxId);s('co-email',co.email);

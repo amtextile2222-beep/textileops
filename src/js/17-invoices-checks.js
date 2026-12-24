@@ -31,7 +31,7 @@ function openInvChecks(no){
   // 🛑 לא נסגר בלחיצה על הרקע — שיק חצי ממולא עם צילום היה הולך לאיבוד (כמו חלון המוצר, 07/10)
   wrap.innerHTML='<div id="chk-box" style="background:var(--card);border-radius:14px;padding:18px;max-width:680px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto"></div>';
   document.body.appendChild(wrap);
-  renderInvChecks();
+  renderInvChecks();hypOnOpen(d);
 }
 function renderInvChecks(){
   const box=document.getElementById('chk-box');if(!box)return;
@@ -57,7 +57,7 @@ function renderInvChecks(){
         <td style="font-size:12px">${esc(c.bank||'')}</td><td>${esc(c.branch||'')}</td><td>${esc(c.acct||'')}</td>
         <td style="white-space:nowrap">${hd(c.due)}</td>
         <td style="text-align:center;white-space:nowrap;font-weight:700">${dnMoney(c.amount)}</td>
-        <td style="white-space:nowrap;font-size:12px">${chkTaxTag(d,c)}</td>
+        <td style="white-space:nowrap;font-size:12px">${chkTaxTag(d,c)}${hypRcCell(d,c)}</td>
         <td style="white-space:nowrap;text-align:left">
           ${+c.imgs?`<button class="btn" style="font-size:11px;padding:4px 8px" onclick="chkShowImgs('${escj(c.id)}')">📷 ${+c.imgs}</button>`:''}
           ${isMgr&&!d.void?`<button class="btn" style="font-size:11px;padding:4px 8px" title="עריכה" onclick="editInvCheck('${escj(c.id)}')">✏️</button>`:''}
@@ -128,19 +128,21 @@ function renderTaxInvs(){
     ${list.length?`<div class="tbl-wrap"><table>
       <thead><tr><th>מס'</th><th>תאריך</th><th style="text-align:center">לפני מע"מ</th><th style="text-align:center">מע"מ</th><th style="text-align:center">סה"כ</th><th>שיקים</th><th></th></tr></thead>
       <tbody>${list.map(t=>`<tr>
-        <td><b>${esc(String(t.no))}</b><div style="font-size:10px;color:var(--txt3)">${esc(t.by||'')}</div></td>
+        <td><b>${esc(String(t.no))}</b><div style="font-size:10px;color:var(--txt3)">${esc(t.by||'')}</div>${_hypTag(t)}</td>
         <td style="white-space:nowrap">${hd(t.date)}</td>
         <td style="text-align:center;white-space:nowrap">${dnMoney(t.net)}</td>
         <td style="text-align:center;white-space:nowrap">${dnMoney(t.vat!=null?t.vat:(+t.total||0)-(+t.net||0))}</td>
         <td style="text-align:center;white-space:nowrap;font-weight:700">${dnMoney(t.total)}</td>
         <td style="font-size:12px">${(t.chkIds||[]).map(chkNo).filter(Boolean).map(esc).join(', ')||'—'}</td>
         <td style="white-space:nowrap;text-align:left">
-          ${+t.imgs?`<button class="btn" style="font-size:11px;padding:4px 8px" onclick="chkShowImgs('${escj(t.id)}')">📷 ${+t.imgs}</button>`:''}
+          ${_hypActs(d,t)}
+          ${+t.imgs&&!(t.uuid&&+t.imgs===1&&t.file)?`<button class="btn" style="font-size:11px;padding:4px 8px" onclick="chkShowImgs('${escj(t.id)}')">📷 ${+t.imgs}</button>`:''}
           ${!d.void&&(+t.imgs||0)<CHK_IMG_MAX?`<button class="btn" style="font-size:11px;padding:4px 8px" title="צרף צילום של חשבונית המס" onclick="_taxAttId='${escj(t.id)}';document.getElementById('tx-att').click()">📎</button>`:''}
           ${isMgr?`<button class="btn" style="font-size:11px;padding:4px 8px;color:var(--red-txt)" onclick="delTaxInv('${escj(t.id)}')">🗑</button>`:''}
         </td>
       </tr>`).join('')}</tbody></table></div>`:''}
-    ${d.void||left<=0.009?'':`<details style="margin-top:8px;border:1px dashed var(--brd);border-radius:8px;padding:6px 9px"${list.length?'':' open'}>
+    ${hypBox(d)}
+    ${d.void||left<=0.009||_hypPendOf(d)?'':`<details style="margin-top:8px;border:1px dashed var(--brd);border-radius:8px;padding:6px 9px"${list.length||_hypOn()?'':' open'}>
       <summary style="font-size:13px;font-weight:600;cursor:pointer">➕ רישום חשבונית מס מהפנקס</summary>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
         <div class="field" style="margin:0"><label>מספר</label><input id="tx-no" inputmode="numeric" style="${inp}"/></div>
@@ -250,7 +252,7 @@ async function saveTaxInv(){
 async function delTaxInv(id){
   if(S.user?.role!=='manager')return;
   const d=_chkD();const t=(d?.taxInvs||[]).find(x=>x.id===id);if(!t)return;
-  if(!await showConfirm('מחיקת רישום','למחוק את רישום חשבונית מס '+t.no+' ('+dnMoney(t.total)+')?\nחשבונית המס עצמה בפנקס לא מושפעת.','מחק','חזור'))return;
+  if(!await showConfirm('מחיקת רישום','למחוק את רישום חשבונית מס '+t.no+' ('+dnMoney(t.total)+')?\n'+(t.uuid?'⚠ החשבונית הופקה ב-Hyp ונשארת שם. למחוק מכאן רק אחרי שהוצאת עליה חשבונית זיכוי ב-Hyp.':'חשבונית המס עצמה בפנקס לא מושפעת.'),'מחק','חזור'))return;
   try{d.taxInvs=await _chkTx(arr=>arr.filter(x=>x.id!==id),'taxInvs');if(+t.imgs)try{await fbDel('checkImages',_chkNo+'_'+id);}catch(e){}renderInvChecks();renderProformaList();renderChecksReport();showToast('🗑 נמחק');}
   catch(e){showToast('⚠ המחיקה נכשלה: '+(e.message||''),'var(--red-txt)');}
 }
@@ -301,7 +303,7 @@ async function saveInvCheck(){
     d.checks=await _chkTx(arr=>{
       if(!ed)return[...arr,c];
       if(!arr.some(x=>x.id===c.id))throw new Error('השיק נמחק בינתיים');
-      return arr.map(x=>x.id===c.id?c:x);
+      return arr.map(x=>x.id===c.id?(x.rc?{...c,rc:x.rc}:c):x); // קבלה (rc) נכתבת בשרת — לא לדרוס מעותק ישן
     });
     // כל הצילומים הוסרו בעריכה ⇒ מוחקים את המסמך (לא להשאיר צילום יתום של חשבון בנק)
     if(ed&&+ed.imgs&&!_chkImgs.length)try{await fbDel('checkImages',_chkNo+'_'+c.id);}catch(e){}
@@ -317,6 +319,8 @@ async function saveInvCheck(){
 async function editInvCheck(id){
   if(S.user?.role!=='manager')return;
   const d=_chkD();const c=(d?.checks||[]).find(x=>x.id===id);if(!c||d.void)return;
+  if(_hypPendOf(d)){alert('יש הפקה ב-Hyp שלא הסתיימה — קודם "🔄 השלם"');return;}
+  if(c.rc&&!confirm('לשיק הזה הופקה קבלה '+c.rc.no+' ב-Hyp. שינוי כאן לא משנה את הקבלה. לערוך בכל זאת?'))return;
   let imgs=[];
   if(+c.imgs)try{const{doc,getDoc}=window._fb;const s=await getDoc(doc(db,'checkImages',_chkNo+'_'+id));imgs=s.data()?.imgs||[];}
   catch(e){showToast('⚠ טעינת הצילום נכשלה: '+(e.message||''),'var(--red-txt)');return;}
@@ -327,7 +331,8 @@ async function editInvCheck(id){
 async function delInvCheck(id){
   if(S.user?.role!=='manager')return;
   const d=_chkD();const c=(d?.checks||[]).find(x=>x.id===id);if(!c)return;
-  if(!await showConfirm('מחיקת שיק','למחוק את שיק '+c.chk+' ('+dnMoney(c.amount)+') מחשבונית '+d.no+'?','מחק','חזור'))return;
+  if(_hypPendOf(d)){alert('יש הפקה ב-Hyp שלא הסתיימה — קודם "🔄 השלם"');return;}
+  if(!await showConfirm('מחיקת שיק','למחוק את שיק '+c.chk+' ('+dnMoney(c.amount)+') מחשבונית '+d.no+'?'+(c.rc?'\n⚠ הופקה עליו קבלה '+c.rc.no+' ב-Hyp, והיא נשארת שם.':''),'מחק','חזור'))return;
   try{
     d.checks=await _chkTx(arr=>arr.filter(x=>x.id!==id));
     if(_chkEdit===id){_chkEdit=null;_chkImgs=[];}
@@ -344,7 +349,8 @@ async function chkShowImgs(id,no){
   const w=document.createElement('div');
   w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10003;overflow-y:auto;padding:16px;text-align:center';
   w.onclick=e=>{if(e.target===w)w.remove();}; // צפייה בלבד — אין מה לאבד
-  w.innerHTML=`<button class="btn" style="margin-bottom:10px" onclick="this.parentElement.remove()">✕ סגור</button>`+imgs.map(s=>`<img src="${s}" style="display:block;max-width:100%;margin:0 auto 10px;border-radius:8px"/>`).join('');
+  w.innerHTML=`<button class="btn" style="margin-bottom:10px" onclick="this.parentElement.remove()">✕ סגור</button>`+imgs.map((s,i)=>/^data:application\/pdf/.test(s)?`<button class="btn" data-pdf="${i}" style="display:block;margin:0 auto 10px">📄 פתח PDF</button>`:`<img src="${s}" style="display:block;max-width:100%;margin:0 auto 10px;border-radius:8px"/>`).join('');
+  w.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>{const x=_acDataUrl(imgs[+b.dataset.pdf]);if(x)_dlFile(new Blob([x.b],{type:'application/pdf'}),'חשבונית_מס.pdf');});
   document.body.appendChild(w);
 }
 // 🖨 אישור קבלת תשלום ללקוח — **לא** "קבלה": מסמך פנימי שמפרט את השיקים שהתקבלו על החשבונית

@@ -8,6 +8,7 @@ const crypto = require('crypto');
 // את אותו קובץ ל-index.html). שינוי בו ⇒ build + push **וגם** פריסת customerTrack.
 const calc = require('./shared/calc');
 const { pkList, pkRegOptions, pkRegVerify, pkAuthOptions, pkAuthVerify, pkAdd } = require('./passkey'); // 🔐 טביעת אצבע / Face ID
+const { hypRun } = require('./hyp'); // 🧾 חשבונית מס / קבלה דרך Hyp
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -2575,3 +2576,12 @@ const { judgeAtt, judgeHist, makeAuditTrigger } = require('./audit');
 const auditTg = text => { const { token, chatId } = tgCfg(); return (token && chatId) ? sendTelegram(token, chatId, text).catch(() => {}) : Promise.resolve(); };
 exports.auditAtt = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'attHistory', judge: judgeAtt, label: 'נוכחות' });
 exports.auditHist = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'histTasks', judge: judgeHist, label: 'היסטוריית משימות' });
+
+// 🧾 (24/12/2026) הפקת חשבונית מס / קבלה דרך Hyp — מנהל בלבד. המפתח ב-Secret (HYP_KEY), הלוגיקה ב-hyp.js
+// ⚠️ לפני הפריסה הראשונה: firebase functions:secrets:set HYP_KEY — בלי ה-Secret הפריסה של הפונקציה הזו נכשלת.
+exports.hypDoc = functions.runWith({ secrets: ['HYP_KEY'], timeoutSeconds: 90 }).https.onCall(async (data, context) => {
+  if (callerRole(context) !== 'manager') throw new functions.https.HttpsError('permission-denied', 'למנהל בלבד');
+  const uid = String(context.auth.uid || ''); let name = '';
+  try { const s = await db.collection('workers').doc(uid.replace(/\//g, '_')).get(); name = (s.data() || {}).name || ''; } catch (e) {}
+  return hypRun(data, { uid, name }, { db, FieldValue, key: String(process.env.HYP_KEY || '').trim() });
+});

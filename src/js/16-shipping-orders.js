@@ -766,6 +766,7 @@ async function voidProforma(no){
   if(S.user?.role!=='manager')return;
   const d=_pfList.find(x=>+x.no===+no);if(!d)return;
   if(!await showConfirm('ביטול חשבונית עסקה','לבטל את חשבונית עסקה מס\' '+no+' ('+dnMoney(d.total)+')?\nהיא תישאר ברשימה כמבוטלת, והמספר לא יחזור לשימוש.','בטל חשבונית','חזור'))return;
+  if((d.taxInvs||[]).some(t=>t.uuid)&&!confirm('על החשבונית הזו הופקה חשבונית מס ב-Hyp. הביטול כאן לא מבטל אותה שם — צריך להוציא זיכוי ב-Hyp. להמשיך?'))return;
   const upd={void:true,voidBy:S.user?.name||'',voidAt:Date.now()};
   try{await fbSet('proformaInvoices',String(no),upd);Object.assign(d,upd);renderProformaList();renderDNotes();showToast('🚫 חשבונית '+no+' בוטלה');}
   catch(e){showToast('⚠ הביטול נכשל: '+(e.message||''),'var(--red-txt)');}
