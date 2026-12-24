@@ -4040,7 +4040,7 @@ function crCalcView(){
     const r=_crExtra(col,m);
     ex.innerHTML=r?`אפשר עוד · ممكن <b style="font-size:14px;color:var(--green-txt)">${r.u}</b> יח' — ${Object.entries(r.units).sort().map(([s,n])=>'מידה '+esc(s)+': <b>'+n+'</b>').join(' · ')}
       <br>פריסה · الفرد: ${r.rows.map(x=>`<b>${_crM(+x.m.len)}</b> <bdi dir="ltr" style="color:var(--txt3)">${_crSzTxt(x.m)}</bdi> × <b>${x.n}</b>`).join(' · ')}
-      <br><span style="color:var(--txt3)">נוצל ~${_crM(r.len)} מ' · נשאר ~${_crM(m-r.len)} מ'</span>`
+      <br><span style="color:var(--txt3)">נוצל ~${_crM(r.len)} מ'${_crStripParts(r.rows).length?` (פריסה · فرد ${_crM(_crLayM(r.rows))}${_crStripParts(r.rows).map(x=>` + 🎀 ${esc(x.t.name||'סרט · شريط')} ${_crM(x.m)}, ${x.n} רצועות`).join('')})`:''} · נשאר ~${_crM(m-r.len)} מ'</span>`
       :'<span style="color:var(--red-txt)">הבד לא מספיק אפילו לפריסה אחת · القماش لا يكفي</span>';});
   const el=document.getElementById('cr-sum');if(!el)return;
   const th='padding:3px 6px';
@@ -4088,7 +4088,7 @@ function _crHtml(p,sub){
   const left=_cr.rolls.reduce((a,o,i)=>a+(o.m!==''&&+o.m>0?c.rolls[i].left:0),0);
   const plan=cols.map(col=>({col,rows:_crPlan(col,c).rows})).filter(x=>x.rows.some(r=>r.n));
   const ex=Object.entries(_cr.extra).filter(([,m])=>+m>0).map(([col,m])=>({col,m:+m,r:_crExtra(col,+m)}));
-  const exTbl=ex.length?`<h3>בד שנשאר — כמה עוד אפשר (לפי יחס ההזמנה)</h3><table><tr><th>צבע</th><th>מטר שנשאר</th><th>עוד יח'</th><th>לפי מידה</th><th>פריסה</th></tr>${ex.map(({col,m,r})=>`<tr><td>${cn(col)}</td><td>${_crM(m)}</td><td><b>${r?r.u:0}</b></td><td>${r?Object.entries(r.units).sort().map(([s,n])=>esc(s)+': '+n).join(' · '):'—'}</td><td>${r?r.rows.map(x=>_crM(+x.m.len)+' × '+x.n).join(' · '):'—'}</td></tr>`).join('')}</table>`:'';
+  const exTbl=ex.length?`<h3>בד שנשאר — כמה עוד אפשר (לפי יחס ההזמנה)</h3><table><tr><th>צבע</th><th>מטר שנשאר</th><th>עוד יח'</th><th>לפי מידה</th><th>פריסה</th></tr>${ex.map(({col,m,r})=>`<tr><td>${cn(col)}</td><td>${_crM(m)}</td><td><b>${r?r.u:0}</b></td><td>${r?Object.entries(r.units).sort().map(([s,n])=>esc(s)+': '+n).join(' · '):'—'}</td><td>${r?r.rows.map(x=>_crM(+x.m.len)+' × '+x.n).join(' · ')+_crStripParts(r.rows).map(x=>`<div class="s">+ ${esc(x.t.name||'סרט')}: ${_crM(x.m)} מ' (${x.n} רצועות)</div>`).join(''):'—'}</td></tr>`).join('')}</table>`:'';
   const html=`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     @page{size:A4;margin:0}body{font-family:Arial,sans-serif;color:#000;margin:0;padding:12mm;font-size:12px}
     h2{margin:0 0 2px;font-size:18px}h3{font-size:14px;margin:14px 0 5px}.sub{color:#444;font-size:12px;margin-bottom:6px}
