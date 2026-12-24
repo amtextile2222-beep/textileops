@@ -28,7 +28,8 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple
 h1{font-size:19px;margin:4px 0 2px;color:var(--blue)}
 .sub{font-size:13px;color:var(--txt3);margin-bottom:12px}
 .card{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 1px 2px rgba(20,50,58,.06),0 4px 16px rgba(20,50,58,.06);margin-bottom:12px}
-#doc{width:100%;border:1px solid var(--brd);border-radius:10px;background:#fff;min-height:300px;display:block}
+.pick{display:flex;align-items:center;gap:6px;margin:0;font-size:15px;white-space:nowrap;cursor:pointer}.pick input{width:22px;height:22px;padding:0;margin:0}
+.doc{width:100%;border:1px solid var(--brd);border-radius:10px;background:#fff;min-height:300px;display:block}
 label{display:block;font-size:14px;font-weight:700;margin:12px 0 5px}
 input{width:100%;font-size:17px;padding:11px 12px;border:1px solid var(--brd);border-radius:10px;font-family:inherit;background:#fff;color:var(--txt)}
 #pad{width:100%;height:190px;border:2px dashed #9bb;border-radius:10px;background:#fff;touch-action:none;display:block;cursor:crosshair}
@@ -50,40 +51,57 @@ button{font-family:inherit;font-size:15px;border-radius:10px;border:1px solid va
 </div>
 <script>
 const URL_FN='https://us-central1-textileops-aef4a.cloudfunctions.net/dnSign';
-const T=(new URLSearchParams(location.search).get('t')||'').toLowerCase();
+// ✍ (24/12/2026) כמה תעודות בקישור אחד: t=<טוקן>-<טוקן>… — חותמים פעם אחת, והחתימה נשלחת לכל תעודה בנפרד
+const TS=[...new Set((new URLSearchParams(location.search).get('t')||'').toLowerCase().split('-').filter(Boolean))];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const heD=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 const today=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');};
-let D=null;
+let DS=[]; // [{t,no,custName,name,html,rcv}]
+const nos=x=>String(x.no||0).padStart(4,'0');
 async function load(){
-  if(!/^[a-f0-9]{32}$/.test(T)){$('sub').textContent='הקישור לא תקין';return;}
+  if(!TS.length||TS.length>40||TS.some(t=>!/^[a-f0-9]{32}$/.test(t))){$('sub').textContent='הקישור לא תקין';return;}
+  let miss=0;
   try{
-    const r=await fetch(URL_FN+'?t='+T);
-    if(r.status===404){$('sub').textContent='התעודה לא נמצאה — ייתכן שהקישור בוטל';return;}
-    if(!r.ok)throw 0;
-    D=await r.json();
+    const rs=await Promise.all(TS.map(async t=>{const r=await fetch(URL_FN+'?t='+t);if(r.status===404){miss++;return null;}if(!r.ok)throw 0;return{...await r.json(),t};}));
+    DS=rs.filter(Boolean);
   }catch(e){$('sub').textContent='שגיאה בטעינה — בדקו את החיבור ונסו שוב';return;}
-  const no=String(D.no||0).padStart(4,'0');
-  document.title='תעודת משלוח '+no+' — אישור קבלה';
-  $('ttl').textContent='📄 תעודת משלוח '+no;
-  $('sub').textContent=(D.custName?D.custName+' · ':'')+(D.name||'');
+  if(!DS.length){$('sub').textContent=TS.length>1?'התעודות לא נמצאו — ייתכן שהקישור בוטל':'התעודה לא נמצאה — ייתכן שהקישור בוטל';return;}
+  const D=DS[0];
+  if(DS.length===1){
+    document.title='תעודת משלוח '+nos(D)+' — אישור קבלה';
+    $('ttl').textContent='📄 תעודת משלוח '+nos(D);
+    $('sub').textContent=(D.custName?D.custName+' · ':'')+(D.name||'');
+  }else{
+    document.title=DS.length+' תעודות משלוח — אישור קבלה';
+    $('ttl').textContent='📄 '+DS.length+' תעודות משלוח';
+    $('sub').textContent=(D.custName?D.custName+' · ':'')+'חתימה אחת לכל התעודות';
+  }
+  if(miss)$('sub').textContent+=' · '+(miss===1?'תעודה אחת בוטלה':miss+' תעודות בוטלו');
   render();
 }
 function render(){
-  const signed=D.rcv;
-  $('main').innerHTML=`<div class="card"><iframe id="doc" sandbox="allow-same-origin allow-modals" title="תעודת משלוח"></iframe>
-    <div class="row"><span class="hint">זו התעודה שאתם מאשרים</span><button onclick="printDoc()">🖨 הדפסה</button></div></div>
-    <div class="card" id="act">${signed?okHtml(signed):formHtml()}</div>`;
-  const fr=$('doc');fr.srcdoc=signed?fillRcv(D.html,signed):D.html;
+  const many=DS.length>1,open=DS.filter(x=>!x.rcv);
+  $('main').innerHTML=DS.map((x,i)=>`<div class="card">${many?`<div class="row" style="margin:0 0 8px"><b style="font-size:16px">תעודה ${nos(x)}<span class="hint" style="font-weight:400"> · ${esc(x.name||'')}</span></b>${x.rcv?'<b style="color:var(--green)">✅ נחתמה</b>':`<label class="pick"><input type="checkbox" id="ck${i}" ${x.skip?'':'checked'} onchange="DS[${i}].skip=!this.checked;cnt()"/> קיבלתי</label>`}</div>`:''}
+    <iframe id="doc${i}" class="doc" sandbox="allow-same-origin allow-modals" title="תעודת משלוח ${nos(x)}"></iframe>
+    <div class="row"><span class="hint">${many?'':'זו התעודה שאתם מאשרים'}</span><button onclick="printDoc(${i})">🖨 הדפסה</button></div>${many&&x.rcv?okHtml(x.rcv):''}</div>`).join('')
+    +(many&&!open.length?'':`<div class="card" id="act">${open.length?formHtml(open.length):okHtml(DS[0].rcv)}</div>`);
+  DS.forEach((x,i)=>show($('doc'+i),x));
+  if(open.length){initPad();cnt();}
+}
+function show(fr,x){
+  fr.srcdoc=x.rcv?fillRcv(x.html,x.rcv):x.html;
   // התעודה בנויה לרוחב A4 (~794px) — בטלפון מקטינים אותה לרוחב המסך (zoom), בלי גלילה הצידה
   // 📏 הרוחב = מהאלמנט הכי שמאלי עד הכי ימני — בעברית חריגה שמאלה לא נכנסת ל-scrollWidth (שורת החתימות בתעודה עם מידה אחת)
   fr.onload=()=>{try{const h=fr.contentDocument.documentElement;let l=0,r=h.clientWidth;
     fr.contentDocument.querySelectorAll('body *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width){if(b.left<l)l=b.left;if(b.right>r)r=b.right;}});
     const w=Math.max(h.scrollWidth,r-l),k=Math.min(1,(fr.clientWidth-4)/Math.max(w,1));
     if(k<1)h.style.zoom=k;fr.style.height=(h.scrollHeight*(k<1&&!('zoom' in h.style)?k:1)+24)+'px';}catch(e){fr.style.height='900px';}};
-  if(!signed)initPad();
 }
+// התעודות שנחתמות עכשיו: לא חתומות, ובכמה תעודות — רק אלה שמסומנות "קיבלתי"
+const picked=()=>DS.filter((x,i)=>!x.rcv&&(DS.length===1||$('ck'+i)?.checked));
+function goTxt(){const n=picked().length;return DS.length===1||n===1?'✍ אישור קבלה':'✍ אישור קבלה — '+n+' תעודות';}
+function cnt(){const b=$('go');if(b)b.textContent=goTxt();}
 // ✍ (16/12/2026) התעודה נשמרה בשליחת הקישור עם שורות מקבל ריקות ⇒ אחרי החתימה ממלאים אותן (תצוגה + הדפסה), כמו באפליקציה
 const okSig=r=>/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.sig||'');
 function fillRcv(h,r){
@@ -91,8 +109,8 @@ function fillRcv(h,r){
     .replace(/<div><b>תאריך קבלה<\/b>_+<\/div>/,`<div><b>תאריך קבלה</b> ${esc(heD(r.d))}</div>`);
 }
 const okHtml=r=>`<div class="ok">✅ הקבלה אושרה ונחתמה<div style="font-weight:400;font-size:14px;margin-top:4px">המקבל: <b>${esc(r.n)}</b> · תאריך קבלה: <b>${esc(heD(r.d))}</b></div>${/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.sig||'')?`<img src="${r.sig}" alt="חתימה"/>`:''}</div>`;
-const formHtml=()=>`<div style="font-size:16px;font-weight:800">✍ אישור קבלת הסחורה</div>
-  <div class="hint">בדקו את התעודה, מלאו את הפרטים וחתמו.</div>
+const formHtml=n=>`<div style="font-size:16px;font-weight:800">✍ אישור קבלת הסחורה</div>
+  <div class="hint">${DS.length>1?'בדקו את התעודות, הסירו "קיבלתי" מתעודה שלא הגיעה, מלאו את הפרטים וחתמו פעם אחת.':'בדקו את התעודה, מלאו את הפרטים וחתמו.'}</div>
   <label for="nm">שם המקבל</label><input id="nm" autocomplete="name" maxlength="60" placeholder="שם מלא"/>
   <label for="dt">תאריך קבלה</label><input id="dt" type="date" value="${today()}" max="${today()}"/>
   <label>חתימה</label><canvas id="pad"></canvas>
@@ -116,17 +134,29 @@ async function send(){
   if(n.length<2){err('נא למלא את שם המקבל');$('nm').focus();return;}
   if(!d||d>today()){err('נא לבחור תאריך קבלה (לא עתידי)');return;}
   if(!drawn){err('נא לחתום בתוך המסגרת');return;}
+  const list=picked();
+  if(!list.length){err('נא לסמן "קיבלתי" לפחות בתעודה אחת');return;}
   err('');const b=$('go');b.disabled=true;b.textContent='⏳ שולח…';
-  try{
-    const sig=$('pad').toDataURL('image/png');
-    const r=await fetch(URL_FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:T,n,d,sig})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok){err(j.error==='date'?'תאריך הקבלה לפני תאריך התעודה':j.error==='gone'||j.error==='none'?'הקישור בוטל — פנו למפעל':'השליחה נכשלה — נסו שוב');b.disabled=false;b.textContent='✍ אישור קבלה';return;}
-    const g=await fetch(URL_FN+'?t='+T).catch(()=>null);if(g&&g.ok)D=await g.json();if(!D.rcv)D.rcv={n,d,sig};
-    render();
-  }catch(e){err('אין חיבור — נסו שוב');b.disabled=false;b.textContent='✍ אישור קבלה';}
+  const sig=$('pad').toDataURL('image/png'),bad=[];let ok=0;
+  // ברצף — תעודות של אותה הזמנה נכתבות לאותו מסמך
+  for(const x of list){
+    if(list.length>1)b.textContent='⏳ שולח '+(ok+bad.length+1)+' מתוך '+list.length+'…';
+    let m='';
+    try{
+      const r=await fetch(URL_FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:x.t,n,d,sig})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)m=j.error==='date'?'תאריך הקבלה לפני תאריך התעודה':j.error==='gone'||j.error==='none'?'הקישור בוטל — פנו למפעל':'השליחה נכשלה — נסו שוב';
+      else{ok++;x.rcv={n,d,sig};
+        if(j.already){const g=await fetch(URL_FN+'?t='+x.t).catch(()=>null);const f=g&&g.ok?await g.json().catch(()=>null):null;if(f&&f.rcv)x.rcv=f.rcv;}}
+    }catch(e){m='אין חיבור — נסו שוב';}
+    if(m)bad.push((DS.length>1?'תעודה '+nos(x)+': ':'')+m);
+  }
+  if(ok){render();if($('nm')){$('nm').value=n;$('dt').value=d;}}
+  else{b.disabled=false;cnt();}
+  if(bad.length)err(bad.join(' · '));
+  if(ok&&DS.length>1)window.scrollTo(0,bad.length?document.body.scrollHeight:0);
 }
-function printDoc(){try{$('doc').contentWindow.focus();$('doc').contentWindow.print();}catch(e){window.print();}}
+function printDoc(i){try{$('doc'+i).contentWindow.focus();$('doc'+i).contentWindow.print();}catch(e){window.print();}}
 load();
 </script>
 </body>

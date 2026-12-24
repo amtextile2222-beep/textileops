@@ -51,6 +51,61 @@ async function dnSignCancel(pid,idx){
   try{renderDNotes();}catch(e){}
   showToast('↺ '+(t?'החתימה/הקישור בוטלו':'בוטל')+' — תעודה '+no,'var(--green-txt)');
 }
+// האם התעודה עוד לא סומנה "🚚 יצא ללקוח" (התאריך שלה עוד ישתנה — והקישור שומר צילום)
+const _dnNotLeft=(p,sh)=>!isSmpSh(sh)&&!sh.dep&&String(sh.date||'')>=PIPE_DEPART_FROM&&!(p.departedAt&&_shipAtMs(sh)<=Date.parse(p.departedAt));
+// יוצר קישור לתעודה (מסמך dnSign + shipments[i].sgn), או מחזיר את הקיים. null = נכשל (כבר הוצגה הודעה)
+async function _dnSignMake(r){
+  const p=r.p,list=r.list.map(x=>({...x})),sh=list[r.i];
+  if(sh.sgn&&sh.sgn.t)return sh.sgn.t;
+  const t=_dnTok();
+  // אותו דף כמו בהדפסה, עם חתימת העסק אם קיימת (ללא שאלה — המסמך שהלקוח חותם עליו)
+  let html=deliveryNoteHtml(p,sh,r.i,list.length);
+  const slot='<span class="sig-slot"></span>';
+  if(html.includes(slot)){let img=null;try{img=await bizSigGet();}catch(e){}
+    html=html.split(slot).join(img?`<img src="${img}" alt="" style="display:block;max-height:58px;max-width:180px;margin:-6px 0 -20px"/>`:'');}
+  try{
+    await fbSet('dnSign',t,{pid:p.id,no:+sh.no||0,date:String(sh.date||'').slice(0,10),cust:String(p.cust||''),custName:S.customerNames?.[p.cust]||'',
+      prod:String(p.prod||''),name:String(p.name||''),html,at:Date.now(),by:S.user?.id||'',byName:S.user?.name||S.user?.user||''});
+  }catch(e){alert('יצירת הקישור נכשלה: '+(e?.message||e));return null;}
+  list[r.i]={...sh,sgn:{t,at:Date.now(),by:S.user?.name||S.user?.user||''}};
+  p.shipments=list;saveLS();
+  try{await fbReplaceFields('products',p.id,{shipments:list});}catch(e){alert('שמירת הסימון נכשלה: '+(e?.message||e));return null;}
+  return t;
+}
+// ✍ כמה תעודות מסומנות בקישור אחד (24/12/2026, בקשת המשתמש): sign.html?t=<טוקן>-<טוקן>… ⇒ הלקוח רואה את כולן וחותם פעם אחת.
+// לכל תעודה טוקן משלה (כמו בשליחה בודדת) — השרת, הסטטוס והביטול לא השתנו. תעודות שכבר נחתמו לא נכנסות.
+const DNS_MAX=20;
+async function dnSignSendMany(rows){
+  if(!_canPricing()){showToast('⚠ אין הרשאה','var(--red-txt)');return;}
+  if(!S.fbConnected||!db){alert('אין חיבור לשרת — לא ניתן ליצור קישור לחתימה');return;}
+  const open=rows.filter(r=>!r.s.rcv),done=rows.length-open.length;
+  if(!rows.length){showToast('⚠ לא סומנו תעודות','var(--red-txt)');return;}
+  if(!open.length){showToast('✍ כל התעודות המסומנות כבר נחתמו','var(--green-txt)');return;}
+  if(new Set(open.map(r=>String(r.p.cust))).size>1){alert('סומנו תעודות של כמה לקוחות.\nקישור לחתימה הוא ללקוח אחד — סמן רק תעודות של אותו לקוח.');return;}
+  if(open.length>DNS_MAX){alert('עד '+DNS_MAX+' תעודות בקישור אחד (סומנו '+open.length+').');return;}
+  if(open.length===1)return dnSignSend(open[0].p.id,open[0].i);
+  const sorted=open.slice().sort((a,b)=>((+a.s.no||1e9)-(+b.s.no||1e9))||String(a.s.date||'').localeCompare(String(b.s.date||'')));
+  const nl=sorted.filter(r=>!r.s.sgn&&_dnNotLeft(r.p,r.s));
+  if(nl.length&&!await showConfirm('✍ יש תעודות שעוד לא יצאו','עוד לא סומנו "🚚 יצא ללקוח": <b>'+nl.map(r=>r.s.no?String(r.s.no).padStart(4,'0'):esc(r.p.prod||'')).join(', ')+'</b>\nביציאה התאריך שלהן יתעדכן — אבל הקישור ישמור את התאריך של היום.\n\nמומלץ לשלוח אחרי היציאה.','שלח בכל זאת','חזור'))return;
+  showToast('⏳ מכין קישור ל-'+sorted.length+' תעודות…','var(--txt3)',4000);
+  const got=[];
+  // ברצף — תעודות של אותו מוצר נשמרות באותה רשימת משלוחים
+  for(const x of sorted){
+    const r=await dnEnsureNo(x.p.id,x.i);if(!r||!r.list[r.i].no){alert('לתעודה של '+(x.p.prod||'')+' אין מספר — נסה שוב');return;}
+    const t=await _dnSignMake(r);if(!t){try{renderDNotes();}catch(e){}return;}
+    got.push({t,p:r.p,s:r.list[r.i]});
+  }
+  try{renderDNotes();}catch(e){}
+  const ln=x=>String(x.s.no).padStart(4,'0')+' · דגם '+(x.p.prod||'')+' · '+(+x.s.total||0)+" יח'";
+  const url=DNS_URL+got.map(x=>x.t).join('-');
+  const text='תעודות משלוח לאישור קבלה ('+got.length+'):\n'+got.map(ln).join('\n')+'\nלצפייה בתעודות ולאישור קבלה בחתימה אחת:\n'+url;
+  const phone=_waPhone((S.customerInfo||{})[got[0].p.cust]?.phone);
+  if(await showConfirm('✍ '+got.length+' תעודות — קישור אחד לחתימה',got.map(x=>esc(ln(x))).join('<br>')+'<br><br>הלקוח רואה את כל התעודות וחותם פעם אחת על כולן. כל תעודה תסומן "✍ נחתמה".'+(done?'<br>'+(done===1?'תעודה אחת שכבר נחתמה לא נכללה.':done+' תעודות שכבר נחתמו לא נכללו.'):''),'💬 שלח בוואטסאפ'+(phone?' ללקוח':''),'📋 העתק קישור')){
+    window.open('https://wa.me/'+(phone||'')+'?text='+encodeURIComponent(text),'_blank','noopener');
+  }else{
+    try{await navigator.clipboard.writeText(url);showToast('📋 הקישור הועתק','var(--green-txt)');}catch(e){prompt('העתק את הקישור:',url);}
+  }
+}
 async function dnSignSend(pid,idx){
   if(!_canPricing()){showToast('⚠ אין הרשאה','var(--red-txt)');return;}
   if(!S.fbConnected||!db){alert('אין חיבור לשרת — לא ניתן ליצור קישור לחתימה');return;}
@@ -59,22 +114,10 @@ async function dnSignSend(pid,idx){
   if(!sh.no){alert('לתעודה אין מספר — נסה שוב');return;}
   let t=sh.sgn&&sh.sgn.t;
   // 📅 (16/12/2026) הקישור שומר צילום של התעודה, ו"🚚 יצא ללקוח" מעדכן את התאריך ליום היציאה ⇒ לפני יציאה — שאלה
-  if(!t&&!isSmpSh(sh)&&!sh.dep&&String(sh.date||'')>=PIPE_DEPART_FROM&&!(p.departedAt&&_shipAtMs(sh)<=Date.parse(p.departedAt))
+  if(!t&&_dnNotLeft(p,sh)
     &&!await showConfirm('✍ התעודה עוד לא יצאה','תעודה '+String(sh.no).padStart(4,'0')+' עוד לא סומנה "🚚 יצא ללקוח".\nביציאה התאריך שלה יתעדכן ליום היציאה — אבל הקישור ישמור את התאריך של היום.\n\nמומלץ לשלוח את הקישור אחרי היציאה.','שלח בכל זאת','חזור'))return;
   if(!t){
-    t=_dnTok();
-    // אותו דף כמו בהדפסה, עם חתימת העסק אם קיימת (ללא שאלה — המסמך שהלקוח חותם עליו)
-    let html=deliveryNoteHtml(p,sh,r.i,list.length);
-    const slot='<span class="sig-slot"></span>';
-    if(html.includes(slot)){let img=null;try{img=await bizSigGet();}catch(e){}
-      html=html.split(slot).join(img?`<img src="${img}" alt="" style="display:block;max-height:58px;max-width:180px;margin:-6px 0 -20px"/>`:'');}
-    try{
-      await fbSet('dnSign',t,{pid:p.id,no:+sh.no||0,date:String(sh.date||'').slice(0,10),cust:String(p.cust||''),custName:S.customerNames?.[p.cust]||'',
-        prod:String(p.prod||''),name:String(p.name||''),html,at:Date.now(),by:S.user?.id||'',byName:S.user?.name||S.user?.user||''});
-    }catch(e){alert('יצירת הקישור נכשלה: '+(e?.message||e));return;}
-    list[r.i]={...sh,sgn:{t,at:Date.now(),by:S.user?.name||S.user?.user||''}};
-    p.shipments=list;saveLS();
-    try{await fbReplaceFields('products',p.id,{shipments:list});}catch(e){alert('שמירת הסימון נכשלה: '+(e?.message||e));return;}
+    t=await _dnSignMake(r);if(!t)return;
     try{renderDNotes();}catch(e){}
   }
   const url=DNS_URL+t,no=String(sh.no).padStart(4,'0');

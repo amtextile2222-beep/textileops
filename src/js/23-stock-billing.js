@@ -495,7 +495,7 @@ function renderDNotes(){
     +(f.pack?` <span style="color:var(--txt3)">(📦 ${dnMoney(f.pack)})</span>`:'')
     +(f.missing?` · <b style="color:var(--red-txt)">⚠ ${f.missing} בלי מחיר</b>`:'')
     +(voids.length?` · <span style="color:var(--txt3)">🕳 ${voids.length===1?'תעודה אחת בוטלה':voids.length+' תעודות בוטלו'}</span>`:'')
-    +(selVis?` · <b style="color:var(--blue-txt)">☑ ${selVis} מסומנות</b> <a href="#" onclick="dnSelClear();return false" style="font-size:11px">נקה סימון</a>`:'');
+    +(selVis?` · <b style="color:var(--blue-txt)">☑ ${selVis} מסומנות</b> <a href="#" onclick="dnSelClear();return false" style="font-size:11px">נקה סימון</a>${_canPricing()?` · <a href="#" onclick="dnSignSendMany(dnFiltered(true).rows);return false" style="font-weight:700">✍ שלח לחתימה</a>`:''}`:'');
   const heDate=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'—';
   if(!rows.length&&!voids.length){
     box.innerHTML=`<div class="card" style="text-align:center;color:var(--txt3);font-size:13px;padding:18px">אין תעודות תואמות</div>`;

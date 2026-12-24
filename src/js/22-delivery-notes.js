@@ -230,6 +230,7 @@ function dnPrintDialog(){
     <div style="font-size:12px;color:var(--txt3);margin-bottom:12px">${sel?`סומנו <b style="color:var(--txt)">${sel}</b> תעודות מתוך ${all} שבסינון`:'לא סומנו תעודות — סמן ☑ בטבלה כדי להדפיס כמה תעודות יחד'}</div>
     ${b("document.getElementById('dnp-wrap')?.remove();printDeliveryNotes(dnFiltered(true).rows)",'📄',sel?`הדפס ${sel===1?'תעודה אחת':sel+' תעודות'} מסומנות`:'הדפס תעודות מסומנות','כל תעודה בעמוד נפרד, בהדפסה אחת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();shareDeliveryNotes(dnFiltered(true).rows)",'💬',sel?`שלח ${sel===1?'תעודה אחת':sel+' תעודות'} מסומנות בוואטסאפ`:'שלח תעודות מסומנות בוואטסאפ','PDF אחד — כל תעודה בעמוד משלה',!sel)}
+    ${b("document.getElementById('dnp-wrap')?.remove();dnSignSendMany(dnFiltered(true).rows)",'✍',sel?`שלח ${sel===1?'תעודה אחת':sel+' תעודות'} לחתימה בוואטסאפ`:'שלח תעודות לחתימה בוואטסאפ','קישור אחד — הלקוח רואה את כולן וחותם פעם אחת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement(true)",'🧾','התחשבנות — רק המסומנות','דוח אחד עם שורה לכל תעודה מסומנת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement()",'🧾','התחשבנות — כל התעודות שבסינון',all+' תעודות לפי הסינון במסך',!all)}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},false,null,true)`,'💬','שלח התחשבנות בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח כמו בהדפסה',!(sel||all))}
