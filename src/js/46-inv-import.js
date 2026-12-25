@@ -2,7 +2,7 @@
 // בוחרים קבצים (PDF/תמונות) ⇒ קריאה בדפדפן בלבד (pdf.js; סריקה/תמונה — Tesseract) ⇒ טבלה לבדיקה ותיקון ⇒ שמירה אחת כהוצאות ידניות (acct_YYYY-MM.man + acctFiles).
 // הסכומים נקבעים לפי חשבון ולא לפי מילים: שלישייה לפני מע"מ + מע"מ = סה"כ בשיעור 18/17/16% (_abTriple) — עובד בכל שפה וקידוד, וגם בודק את עצמו ב-OCR.
 // 🏷 שם הספק נזכר לפי ח.פ: adminSettings/acct.sup={ח.פ:שם}. ⚠ חשבון בזק/סלקום הוא חשבונית מס רק אחרי תשלום ⇒ הערה + "רשום לפי יום התשלום".
-let _abR=[],_abBusy=false,_acSup={};
+let _abR=[],_abBusy=false,_acSup={},_acSupP={};
 const _abHeb=/[\u0590-\u05FF\u0600-\u06FF]/;
 const _abRev=s=>[...s].reverse().join('');
 // קובצי סלקום וכד': עברית בקידוד ישן (windows-1255 שנקרא כלטינית) והפוכה ⇒ ממירים והופכים, המספרים והלטינית נשארים בכיוונם
@@ -126,6 +126,7 @@ async function acBulk(input){
   for(const r of _abR){
     if(!document.getElementById('ab-wrap'))break;
     try{Object.assign(r,await _abReadFile(r.f));}catch(e){r.notes=['⚠ הקובץ לא נקרא ('+(e.message||'שגיאה')+') — מלא ידנית.'];}
+    const sp=r.sid&&_acSupP[r.sid];if(sp){r.pe=sp.e??null;r.pv=sp.v??null;if(_acPcOf(sp).e<100||_acPcOf(sp).v<100)r.notes.push('٪ האחוז נלקח מהפעם הקודמת אצל הספק הזה.');}
     r.wait=false;_abRow(r);
   }
   if(_abW){try{await _abW.terminate();}catch(e){}_abW=null;}
@@ -152,7 +153,7 @@ function _abRow(r){
   const fld=(k,lbl,type,w,extra)=>`<div class="field" style="margin:0;flex:1;min-width:${w}px"><label>${lbl}</label><div style="display:flex;gap:4px"><input id="ab-${k}-${r.i}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(String(r[k]||''))}" onchange="_abSet(${r.i},'${k}',this.value)" style="font-size:13px;flex:1;min-width:60px"/>${extra||''}</div></div>`;
   el.style.opacity=r.on?1:.5;
   el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" ${r.on?'checked':''} onchange="_abSet(${r.i},'on',this.checked)" style="width:18px;height:18px;margin:0"><span style="font-size:12px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="auto">${esc(r.f.name)}</span><button class="btn" style="font-size:12px;padding:3px 10px" onclick="_abView(${r.i})">👁 הצג</button></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('sup','ספק','text',130)}${fld('no',"מס' חשבונית",'text',110)}${fld('date','תאריך','date',130)}${fld('amt','סכום כולל מע"מ (₪)','number',110)}${fld('vat','מזה מע"מ (₪)','number',160,_acVatBtns('ab-amt-'+r.i,'ab-vat-'+r.i).replace(/onclick="([^"]+)"/g,(m,f)=>`onclick="${f};_abSet(${r.i},'vat',document.getElementById('ab-vat-${r.i}').value)"`))}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('sup','ספק','text',130)}${fld('no',"מס' חשבונית",'text',110)}${fld('date','תאריך','date',130)}${fld('amt','סכום כולל מע"מ (₪)','number',110)}${fld('vat','מזה מע"מ (₪)','number',160,_acVatBtns('ab-amt-'+r.i,'ab-vat-'+r.i).replace(/onclick="([^"]+)"/g,(m,f)=>`onclick="${f};_abSet(${r.i},'vat',document.getElementById('ab-vat-${r.i}').value)"`))}${_acPcFld('ab-pc-'+r.i,{e:r.pe??'',v:r.pv??''},`_abPc(${r.i})`)}</div>
     <div id="ab-n-${r.i}" style="font-size:12px;margin-top:6px"></div>`;
   _abNote(r);
 }
@@ -162,7 +163,8 @@ function _abNote(r){
   n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(d?`<div style="color:var(--red-txt)">${esc(d)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
     +(r.pay&&r.date!==r.pay?`<button class="btn" style="font-size:12px;padding:3px 10px;margin-top:4px" onclick="_abSet(${r.i},'date','${r.pay}');_abRow(_abR[${r.i}])">📅 רשום לפי יום התשלום</button>`:'')+(out?`<div style="color:var(--txt3)">📅 התאריך מחוץ לתקופה הפתוחה — יירשם בחודש ${esc(r.date.slice(0,7))}.</div>`:'');
 }
-function _abErr(r){return !r.on?'':!r.sup?'חסר שם ספק':!r.date?'חסר תאריך':!(r.amt>0)?'חסר סכום':_acVatBad(r.amt,r.vat);}
+function _abPc(i){const r=_abR[i],p=_acPcRead('ab-pc-'+i);if(!r)return;r.pe=p.e;r.pv=p.v;r.pBad=p.bad;_abR.forEach(_abNote);_abSum();}
+function _abErr(r){return !r.on?'':!r.sup?'חסר שם ספק':!r.date?'חסר תאריך':!(r.amt>0)?'חסר סכום':_acVatBad(r.amt,r.vat)||r.pBad||'';}
 function _abSet(i,k,v){
   const r=_abR[i];if(!r)return;r[k]=k==='on'?!!v:k==='amt'||k==='vat'?_acR2(parseFloat(v)):String(v||'').trim();
   if(k==='on')_abRow(r);_abR.forEach(_abNote);_abSum();
@@ -187,7 +189,7 @@ async function acBulkSave(){
   if(S.user?.role!=='manager'||!_acD||_abBusy)return;
   const l=_abR.filter(r=>r.on&&!r.wait);if(!l.length||l.some(_abErr))return;
   const dup=l.filter(_abDup);if(dup.length&&!await showConfirm('אולי כבר נרשם',dup.length+' חשבוניות נראות כאילו כבר נרשמו. לשמור בכל זאת?','שמור','חזור לבדיקה'))return;
-  const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='',out=0;const sup={};
+  const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='',out=0;const sup={},supP={};
   if(b)b.disabled=true;
   try{
     for(const r of l){
@@ -197,14 +199,16 @@ async function acBulkSave(){
         if(!files.length||files.reduce((s,x)=>s+x.u.length,0)>AC_FILE_MAX)throw new Error('הקובץ גדול מדי: '+r.f.name);
         r.id=r.id||'am'+Date.now()+'_'+r.i; // ניסיון חוזר ⇒ אותו מזהה, בלי כפילות
         await fbSet('acctFiles',r.id,{files,by:S.user?.name||'',at:Date.now()});
-        const rec={id:r.id,d:r.date,desc:r.sup+(r.no?' · חשבונית '+r.no:'')+(r.fx?' · '+r.fx:''),amount:_acR2(r.amt),vat:_acR2(r.vat),n:files.length,no:r.no||''},mo=r.date.slice(0,7);
+        const rec={id:r.id,d:r.date,desc:r.sup+(r.no?' · חשבונית '+r.no:'')+(r.fx?' · '+r.fx:''),amount:_acR2(r.amt),vat:_acR2(r.vat),n:files.length,no:r.no||'',pct:r.pe??null,vpct:r.pv??null},mo=r.date.slice(0,7);
         await _acManWrite(mo,x=>[...x.filter(y=>y.id!==r.id),rec]);
         if(_acD.months.includes(mo))_acD.man=[..._acD.man.filter(y=>y.id!==r.id),{...rec,mo}];else out++;
         if(r.sid&&_acSup[r.sid]!==r.sup)sup[r.sid]=_acSup[r.sid]=r.sup;
+        if(r.sid)supP[r.sid]=_acSupP[r.sid]={e:r.pe??null,v:r.pv??null};
         r.done=true;ok++;
       }catch(e){err=e.message||'שגיאה';r.notes=['⛔ לא נשמר: '+err,...r.notes.filter(x=>!x.startsWith('⛔'))];}
     }
-    if(Object.keys(sup).length)try{await fbSet('adminSettings','acct',{sup});}catch(e){}
+    // 🛑 לא לכתוב מפה ריקה — merge עם {} מוחק את כל השמות השמורים
+    if(Object.keys(supP).length)try{await fbSet('adminSettings','acct',{...(Object.keys(sup).length?{sup}:{}),supP});}catch(e){}
   }finally{_abBusy=false;}
   _acDraw();
   if(!err){document.getElementById('ab-wrap')?.remove();_abR=[];showToast('✅ נוספו '+ok+' חשבוניות'+(out?' ('+out+' בחודש אחר)':''));return;}
