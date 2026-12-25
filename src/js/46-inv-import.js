@@ -154,6 +154,7 @@ function _abRow(r){
   el.style.opacity=r.on?1:.5;
   el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" ${r.on?'checked':''} onchange="_abSet(${r.i},'on',this.checked)" style="width:18px;height:18px;margin:0"><span style="font-size:12px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="auto">${esc(r.f.name)}</span><button class="btn" style="font-size:12px;padding:3px 10px" onclick="_abView(${r.i})">👁 הצג</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('sup','ספק','text',130)}${fld('no',"מס' חשבונית",'text',110)}${fld('date','תאריך','date',130)}${fld('amt','סכום כולל מע"מ (₪)','number',110)}${fld('vat','מזה מע"מ (₪)','number',160,_acVatBtns('ab-amt-'+r.i,'ab-vat-'+r.i).replace(/onclick="([^"]+)"/g,(m,f)=>`onclick="${f};_abSet(${r.i},'vat',document.getElementById('ab-vat-${r.i}').value)"`))}${_acPcFld('ab-pc-'+r.i,{e:r.pe??'',v:r.pv??''},`_abPc(${r.i})`)}</div>
+    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-top:8px;cursor:pointer"><input type="checkbox" ${r.yr?'checked':''} onchange="_abSet(${r.i},'yr',this.checked)" style="width:17px;height:17px;margin:0">📅 הוצאה שנתית (ביטוח, טסט) — לחלק ל-12 חודשים בחישוב המס</label>
     <div id="ab-n-${r.i}" style="font-size:12px;margin-top:6px"></div>`;
   _abNote(r);
 }
@@ -166,7 +167,7 @@ function _abNote(r){
 function _abPc(i){const r=_abR[i],p=_acPcRead('ab-pc-'+i);if(!r)return;r.pe=p.e;r.pv=p.v;r.pBad=p.bad;_abR.forEach(_abNote);_abSum();}
 function _abErr(r){return !r.on?'':!r.sup?'חסר שם ספק':!r.date?'חסר תאריך':!(r.amt>0)?'חסר סכום':_acVatBad(r.amt,r.vat)||r.pBad||'';}
 function _abSet(i,k,v){
-  const r=_abR[i];if(!r)return;r[k]=k==='on'?!!v:k==='amt'||k==='vat'?_acR2(parseFloat(v)):String(v||'').trim();
+  const r=_abR[i];if(!r)return;r[k]=k==='on'||k==='yr'?!!v:k==='amt'||k==='vat'?_acR2(parseFloat(v)):String(v||'').trim();
   if(k==='on')_abRow(r);_abR.forEach(_abNote);_abSum();
 }
 function _abSum(){
@@ -202,6 +203,7 @@ async function acBulkSave(){
         const rec={id:r.id,d:r.date,desc:r.sup+(r.no?' · חשבונית '+r.no:'')+(r.fx?' · '+r.fx:''),amount:_acR2(r.amt),vat:_acR2(r.vat),n:files.length,no:r.no||'',pct:r.pe??null,vpct:r.pv??null},mo=r.date.slice(0,7);
         await _acManWrite(mo,x=>[...x.filter(y=>y.id!==r.id),rec]);
         if(_acD.months.includes(mo))_acD.man=[..._acD.man.filter(y=>y.id!==r.id),{...rec,mo}];else out++;
+        if(r.yr)await _acYrSave('m:'+r.id,{f:mo},rec);
         if(r.sid&&_acSup[r.sid]!==r.sup)sup[r.sid]=_acSup[r.sid]=r.sup;
         if(r.sid)supP[r.sid]=_acSupP[r.sid]={e:r.pe??null,v:r.pv??null};
         r.done=true;ok++;

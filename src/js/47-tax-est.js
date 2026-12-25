@@ -7,6 +7,32 @@
 const _TX={
   2026:{br:[[84120,10],[120720,14],[228000,20],[301200,31],[560280,35],[721560,47],[Infinity,50]],pt:2904,ni:{red:7703,max:51910,min:3442,n1:4.47,h1:3.23,n2:12.83,h2:5.17}}
 };
+// 📅 הוצאה שנתית (ביטוח רכב, טסט): בדוח — פעם אחת, מלאה, בתאריך שלה; בחישוב המס — 1/12 לכל חודש, 12 חודשים מ-f, גם כשהתקופה הפתוחה היא אחרת.
+//   adminSettings/acct.yr={מפתח שורה:{f: חודש התחלה, n: פירוט, a: סכום, b: הבסיס המוכר בלי מע"מ}} · null = לא שנתית.
+let _acYr={};
+const _yrN=mo=>{const[y,m]=String(mo).split('-').map(Number);return y*12+m;};
+function _acYrFld(id,o,date){
+  return `<div style="flex:1;min-width:230px;align-self:center"><label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="${id}" ${o?'checked':''} onchange="document.getElementById('${id}-w').style.display=this.checked?'flex':'none'" style="width:17px;height:17px;margin:0">📅 הוצאה שנתית (ביטוח, טסט)</label>
+    <div id="${id}-w" style="display:${o?'flex':'none'};gap:6px;align-items:center;font-size:12px;margin-top:6px">מתחילה בחודש <input type="month" id="${id}-f" value="${esc(o?.f||String(date||'').slice(0,7))}" style="font-size:13px;flex:1"/></div></div>`;
+}
+function _acYrFill(id,o){const c=document.getElementById(id);if(!c)return;c.checked=!!o;document.getElementById(id+'-f').value=o?.f||'';document.getElementById(id+'-w').style.display=o?'flex':'none';}
+const _acYrRead=(id,date)=>document.getElementById(id)?.checked?{f:document.getElementById(id+'-f').value||String(date).slice(0,7)}:null;
+const _yrBase=e=>_acPart(e.amount-e.rv,e.pct);
+// rec = הרשומה שנשמרה (לחודש שמחוץ לתקופה הפתוחה, שאינו ב-_acExpAll)
+async function _acYrSave(key,o,rec){
+  if(!o&&!_acYr[key])return;
+  let v=null;
+  if(o){const e=_acExpAll().find(x=>x.key===key)||(()=>{const p=_acPcOf({e:rec.pct,v:rec.vpct});return{desc:rec.desc,amount:rec.amount,pct:p.e,rv:_acPart(rec.vat,p.v)};})();v={f:o.f,n:e.desc,a:e.amount,b:_yrBase(e)};}
+  await fbSet('adminSettings','acct',{yr:{[key]:v}});if(v)_acYr[key]=v;else delete _acYr[key];
+}
+// החלק של ההוצאות השנתיות בתקופה הפתוחה
+function _yrPart(){
+  const live=new Map(_acExpAll().map(e=>[e.key,e])),out=[];
+  Object.entries(_acYr).forEach(([k,o])=>{if(!o?.f||_acCfg.xitems.includes(k))return;
+    const e=live.get(k),st=_yrN(o.f),n=_acD.months.filter(m=>_yrN(m)>=st&&_yrN(m)<st+12).length;if(!n)return;
+    out.push({n:e?e.desc:o.n,a:e?e.amount:o.a,f:o.f,k:n,v:_acR2((e?_yrBase(e):o.b)*n/12)});});
+  return out;
+}
 let _acTx={pts:2.25,ded:0},_txOpen=false;
 function _txRates(y){const ys=Object.keys(_TX).map(Number).sort((a,b)=>a-b),u=ys.filter(k=>k<=y).pop()||ys[0];return{..._TX[u],y:u};}
 // ביטוח לאומי לחודש לפי רווח חודשי
@@ -22,8 +48,8 @@ function _txCalc(profit,n,o,y){
 }
 function _txSum(){
   const sum=(l,f)=>l.reduce((t,x)=>t+(+f(x)||0),0),n=_acD.months.length,T=_acD.tx||{},m=k=>sum(_acD.months,mo=>T[mo]?.[k]);
-  const inc=_acR2(sum(_acInc(),x=>x.net)),exp=_acR2(sum(_acExp(),e=>_acPart(e.amount-e.rv,e.pct))),w=m('w'),o=m('o'),profit=_acR2(inc-exp-w-o);
-  return{inc,exp,w,o,pn:m('pn'),pt:m('pt'),profit,noW:_acD.months.filter(mo=>T[mo]?.w==null),..._txCalc(profit,n,_acTx,+_acD.to.slice(0,4))};
+  const inc=_acR2(sum(_acInc(),x=>x.net)),exp=_acR2(sum(_acExp().filter(e=>!e.yr),_yrBase)),yl=_yrPart(),yv=_acR2(sum(yl,x=>x.v)),w=m('w'),o=m('o'),profit=_acR2(inc-exp-yv-w-o);
+  return{inc,exp,yl,yv,w,o,pn:m('pn'),pt:m('pt'),profit,noW:_acD.months.filter(mo=>T[mo]?.w==null),..._txCalc(profit,n,_acTx,+_acD.to.slice(0,4))};
 }
 function _txHtml(){
   if(!_acD)return'';
@@ -33,7 +59,7 @@ function _txHtml(){
   return `<details class="card" style="margin-bottom:12px" ${_txOpen?'open':''} ontoggle="_txOpen=this.open"><summary class="sec" style="cursor:pointer;margin:0">🏛 ביטוח לאומי ומס הכנסה לפי הרווח (הערכה): <span id="tx-tot">${dnMoney(tot)}</span></summary>
     ${r.noW.length?`<div id="tx-now" style="font-size:12px;color:var(--red-txt);font-weight:600;margin-top:8px">⚠ לא הוזן שכר עובדים ל-${r.noW.join(', ')} — הרווח והמס כאן גבוהים מדי. אם אין שכר, הקלד 0.</div>`:''}
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">
-      <div style="flex:1;min-width:240px">${row('הכנסות לפני מע"מ',dnMoney(r.inc))}${row('הוצאות מוכרות (בלי מע"מ שמוחזר)','− '+dnMoney(r.exp))}${row('שכר עובדים','− '+dnMoney(r.w))}${row('הוצאות אחרות','− '+dnMoney(r.o))}${row(r.profit<0?'הפסד בתקופה':'רווח בתקופה',dnMoney(Math.abs(r.profit)),1)}${r.n>1?row('ממוצע לחודש',dnMoney(r.pm)):''}</div>
+      <div style="flex:1;min-width:240px">${row('הכנסות לפני מע"מ',dnMoney(r.inc))}${row('הוצאות מוכרות (בלי מע"מ שמוחזר)','− '+dnMoney(r.exp))}${r.yl.length?row('הוצאות שנתיות — החלק לתקופה','− '+dnMoney(r.yv))+r.yl.map(x=>`<div style="font-size:11px;color:var(--txt3);padding-right:10px">📅 ${esc(x.n)}: ${dnMoney(x.a)} לשנה · ${x.k}/12 · ${dnMoney(x.v)}</div>`).join(''):''}${row('שכר עובדים','− '+dnMoney(r.w))}${row('הוצאות אחרות','− '+dnMoney(r.o))}${row(r.profit<0?'הפסד בתקופה':'רווח בתקופה',dnMoney(Math.abs(r.profit)),1)}${r.n>1?row('ממוצע לחודש',dnMoney(r.pm)):''}</div>
       <div style="flex:1;min-width:240px">${row('ביטוח לאומי',dnMoney(r.nN))}${row('ביטוח בריאות',dnMoney(r.nH))}${r.profit>0?row('רווח בתקופה',dnMoney(r.profit),1)+row('פחות 52% מהביטוח הלאומי','− '+dnMoney(r.nD))+(+_acTx.ded?row('פחות ניכויים (פנסיה וכו׳)','− '+dnMoney(_acTx.ded*r.n/12)):'')+row('הכנסה חייבת במס',dnMoney(r.ya*r.n/12)):''}${row('מס הכנסה (אחרי נקודות זיכוי)',dnMoney(r.tT))}${row('סה"כ לתקופה',dnMoney(tot),1)}${row('נשאר לביטוח לאומי',due(_acR2(r.nT-r.pn)))}${row('נשאר למס הכנסה',due(_acR2(r.tT-r.pt)))}</div>
     </div>
     ${r.ni.min?`<div style="font-size:11px;color:var(--txt3)">ביטוח לאומי לפי הכנסה מזערית (${dnMoney(r.R.ni.min)} לחודש).</div>`:''}

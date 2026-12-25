@@ -54,7 +54,7 @@ async function acLoad(){
   let man=[],trans=[];const tx={};
   try{
     const[cfg,tp,mds]=await Promise.all([fbGet('adminSettings','acct'),fbGet('adminSettings','transport'),Promise.all(months.map(k=>fbGet('adminSettings','acct_'+k))),_pfLoad()]);
-    _acCfg={xcats:cfg?.xcats||[],novar:!!cfg?.novar,cars:cfg?.cars||[],xitems:cfg?.xitems||[]};_acVatM={...(cfg?.vat||{})};_acSup={...(cfg?.sup||{})};_acPctM={...(cfg?.pct||{})};_acSupP={...(cfg?.supP||{})};_acTx={pts:2.25,ded:0,...(cfg?.tx||{})};mds.forEach((md,i)=>{if(md?.tax)tx[months[i]]=md.tax;});
+    _acCfg={xcats:cfg?.xcats||[],novar:!!cfg?.novar,cars:cfg?.cars||[],xitems:cfg?.xitems||[]};_acVatM={...(cfg?.vat||{})};_acSup={...(cfg?.sup||{})};_acPctM={...(cfg?.pct||{})};_acSupP={...(cfg?.supP||{})};_acYr={...(cfg?.yr||{})};_acTx={pts:2.25,ded:0,...(cfg?.tx||{})};mds.forEach((md,i)=>{if(md?.tax)tx[months[i]]=md.tax;});
     mds.forEach((md,i)=>(Array.isArray(md?.man)?md.man:[]).forEach(x=>man.push({...x,mo:months[i]})));
     _trPrices=tp?.p||{};_trTrips=Array.isArray(tp?.trip)?tp.trip:[];_trNoTrip=Array.isArray(tp?.noTrip)?tp.noTrip:[];
     await _trLoadIntake(d0,d1,true);
@@ -77,7 +77,7 @@ function _acExpAll(){
     .concat(trans.filter(t=>c.cars.includes(t.car)&&t.cost>0).map(t=>({src:'t',key:'t:'+t.car+':'+P,date:d1,desc:'הובלות — '+trCarName(t.car)+' ('+t.nOut+' תעודות, '+t.nIn+' קליטות)',cat:'הובלות',amount:t.cost,by:'',pay:'',photo:''})))
     .concat(man.map(x=>({src:'m',key:'m:'+x.id,id:x.id,date:x.d,desc:x.desc||'',cat:'ידני',amount:+x.amount||0,by:'',pay:'',photo:'',n:+x.n||0,vat:+x.vat||0,pc:{e:x.pct,v:x.vpct}})))
     .map(e=>({...e,vat:e.src==='m'?e.vat:+_acVatM[e.key]||0,x:c.xitems.includes(e.key)}))
-    .map(e=>{const p=_acPcOf(e.src==='m'?e.pc:_acPctM[e.key]);return{...e,pct:p.e,vpct:p.v,ra:_acPart(e.amount,p.e),rv:_acPart(e.vat,p.v)};})
+    .map(e=>{const p=_acPcOf(e.src==='m'?e.pc:_acPctM[e.key]);return{...e,pct:p.e,vpct:p.v,ra:_acPart(e.amount,p.e),rv:_acPart(e.vat,p.v),yr:_acYr[e.key]||null};})
     .sort((a,b)=>String(a.date).localeCompare(b.date));
 }
 const _acExp=()=>_acExpAll().filter(e=>!e.x);
@@ -123,12 +123,13 @@ function _acDraw(){
         <div class="field" style="margin:0;flex:1;min-width:100px"><label>סכום כולל מע"מ (₪)</label><input type="number" id="ac-m-amt" min="0" step="0.01" style="font-size:13px"/></div>
         <div class="field" style="margin:0;flex:1;min-width:150px"><label>מזה מע"מ (₪)</label><div style="display:flex;gap:4px"><input type="number" id="ac-m-vat" min="0" step="0.01" placeholder="אין" style="font-size:13px;flex:1;min-width:70px"/>${_acVatBtns('ac-m-amt','ac-m-vat')}</div></div>
         ${_acPcFld('ac-m-pc','')}
+        ${_acYrFld('ac-m-yr',null)}
       </div>
       <div class="field" style="margin-top:8px"><label id="ac-m-flbl">צילום / קובץ (תמונה או PDF, אפשר כמה)</label><input type="file" id="ac-m-file" multiple accept="image/*,application/pdf,.pdf" style="font-size:13px"/></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="ac-m-save" style="flex:1" onclick="acManSave()">💾 הוסף לדוח</button><button class="btn" id="ac-m-cancel" style="display:none" onclick="acManEdit('')">ביטול</button></div>
     </details>
     ${expAll.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}></th><th ${th}>תאריך</th><th ${th}>פירוט</th><th ${th}>סוג</th><th ${th}>סכום</th><th ${th}>מזה מע"מ</th><th ${th}>מוכר</th><th ${th}>תשלום</th><th ${th}>קבלה</th></tr></thead><tbody>
-    ${expAll.map(e=>`<tr><td ${td}>${ck(e.key,!e.x)}</td><td ${td}><span${fade(e.x)}>${esc(e.date)}</span></td><td ${td}><span${fade(e.x)}>${esc(e.desc)}</span>${e.by?`<div style="font-size:10px;color:var(--txt3)">👤 ${esc(e.by)}</div>`:''}</td><td ${td}><span${fade(e.x)}>${esc(e.cat)}</span></td><td ${td}><span${fade(e.x)}><b>${dnMoney(e.amount)}</b></span></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px;white-space:nowrap${e.vat?'':';opacity:.6'}${e.vat&&_acVatBad(e.amount,e.vat)?';color:var(--red-txt)':''}" title="רישום המע״מ של ההוצאה" onclick="acVatEdit('${escj(e.key)}')">${e.vat?dnMoney(e.vat):'+ מע"מ'}</button></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px${e.pct===100&&e.vpct===100?';opacity:.6':''}" title="כמה מההוצאה ומהמע״מ מוכר" onclick="acVatEdit('${escj(e.key)}')">${esc(_acPcTxt(e))}</button>${e.pct<100?`<div style="font-size:11px;color:var(--txt2)">${dnMoney(e.ra)}</div>`:''}</td><td ${td}>${esc(e.pay)}</td>
+    ${expAll.map(e=>`<tr><td ${td}>${ck(e.key,!e.x)}</td><td ${td}><span${fade(e.x)}>${esc(e.date)}</span></td><td ${td}><span${fade(e.x)}>${esc(e.desc)}</span>${e.yr?`<div style="font-size:11px;color:var(--txt2)">📅 שנתית, מ-${esc(e.yr.f)}</div>`:''}${e.by?`<div style="font-size:10px;color:var(--txt3)">👤 ${esc(e.by)}</div>`:''}</td><td ${td}><span${fade(e.x)}>${esc(e.cat)}</span></td><td ${td}><span${fade(e.x)}><b>${dnMoney(e.amount)}</b></span></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px;white-space:nowrap${e.vat?'':';opacity:.6'}${e.vat&&_acVatBad(e.amount,e.vat)?';color:var(--red-txt)':''}" title="רישום המע״מ של ההוצאה" onclick="acVatEdit('${escj(e.key)}')">${e.vat?dnMoney(e.vat):'+ מע"מ'}</button></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px${e.pct===100&&e.vpct===100?';opacity:.6':''}" title="כמה מההוצאה ומהמע״מ מוכר" onclick="acVatEdit('${escj(e.key)}')">${esc(_acPcTxt(e))}</button>${e.pct<100?`<div style="font-size:11px;color:var(--txt2)">${dnMoney(e.ra)}</div>`:''}</td><td ${td}>${esc(e.pay)}</td>
       <td ${td} style="white-space:nowrap">${e.photo?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acViewImg('${escj(e.id)}')">🖼</button>`:e.src==='m'&&e.n?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acManView('${escj(e.id)}')">📎 ${e.n}</button>`:e.src==='w'||e.src==='m'?'<span style="color:var(--amber-txt)">—</span>':''}${e.src==='m'?` <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManEdit('${escj(e.id)}')">✏️</button> <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManDel('${escj(e.id)}')">🗑</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>${xe?`<div style="font-size:11px;color:var(--txt3);margin-top:6px">${xe} הוסרו מהדוח</div>`:''}`:'<div style="font-size:12px;color:var(--txt3)">אין הוצאות בתקופה הזו</div>'}
   </div>`;
@@ -169,6 +170,7 @@ function acVatEdit(key){
     <div style="font-size:11px;color:var(--txt3)">16% — חשבונית מקאסה. ריק = בלי מע"מ.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${_acPcFld('av-pc',{e:e.pct===100?'':e.pct,v:e.vpct===e.pct?'':e.vpct})}</div>
     <div style="font-size:11px;color:var(--txt3);margin-top:6px">את האחוז קובע רואה החשבון. ריק = הכול מוכר.</div>
+    ${e.src==='t'?'':`<div style="margin-top:10px">${_acYrFld('av-yr',e.yr,e.date)}</div>`}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="av-go" style="flex:1">💾 שמור</button><button class="btn" style="flex:1" onclick="document.getElementById('av-wrap').remove()">ביטול</button></div></div>`;
   document.body.appendChild(w);document.getElementById('av-go').onclick=()=>_acVatSave(key);document.getElementById('av-v').focus();
 }
@@ -179,6 +181,7 @@ async function _acVatSave(key){
   try{
     if(e.src==='m'){const m=_acD.man.find(y=>y.id===e.id);await _acManWrite(m.mo,l=>l.map(y=>y.id===e.id?{...y,vat:v,pct:p.e,vpct:p.v}:y));Object.assign(m,{vat:v,pct:p.e,vpct:p.v});}
     else{await fbSet('adminSettings','acct',{vat:{[key]:v},pct:{[key]:{e:p.e,v:p.v}}});_acVatM[key]=v;_acPctM[key]={e:p.e,v:p.v};}
+    if(e.src!=='t')await _acYrSave(key,_acYrRead('av-yr',e.date));
     document.getElementById('av-wrap')?.remove();_acDraw();showToast('✅ נשמר');
   }catch(er){if(b)b.disabled=false;showToast('⚠ השמירה נכשלה: '+(er.message||''),'var(--red-txt)',6000);}
 }
@@ -203,7 +206,7 @@ async function _acManWrite(mo,fn){
 }
 function acManEdit(id){
   const x=id&&(_acD?.man||[]).find(y=>y.id===id),$=k=>document.getElementById(k);
-  $('ac-m-id').value=x?id:'';$('ac-m-d').value=x?x.d:_acD.d1;$('ac-m-desc').value=x?x.desc||'':'';$('ac-m-amt').value=x?x.amount:'';$('ac-m-vat').value=x&&+x.vat?x.vat:'';$('ac-m-pc-e').value=x?.pct??'';$('ac-m-pc-v').value=x?.vpct??'';$('ac-m-file').value='';
+  $('ac-m-id').value=x?id:'';$('ac-m-d').value=x?x.d:_acD.d1;$('ac-m-desc').value=x?x.desc||'':'';$('ac-m-amt').value=x?x.amount:'';$('ac-m-vat').value=x&&+x.vat?x.vat:'';$('ac-m-pc-e').value=x?.pct??'';$('ac-m-pc-v').value=x?.vpct??'';_acYrFill('ac-m-yr',x?_acYr['m:'+x.id]:null);$('ac-m-file').value='';
   $('ac-m-save').textContent=x?'💾 שמור שינויים':'💾 הוסף לדוח';$('ac-m-cancel').style.display=x?'':'none';
   $('ac-m-flbl').textContent=x?'הוספת צילום / קובץ (הקיימים נשארים'+(+x.n?' — '+x.n+' קבצים':'')+')':'צילום / קובץ (תמונה או PDF, אפשר כמה)';
   const b=$('ac-m-box');if(x){b.open=true;b.scrollIntoView({behavior:'smooth',block:'center'});}
@@ -215,7 +218,7 @@ async function acManSave(){
   if(!d){alert('יש לבחור תאריך');return;}
   if(!desc){alert('יש להזין פירוט');return;}
   if(!(amount>0)){alert('יש להזין סכום');return;}
-  const vat=_acR2(parseFloat(document.getElementById('ac-m-vat')?.value)),pc=_acPcRead('ac-m-pc'),bad=_acVatBad(amount,vat)||pc.bad;if(bad){alert(bad);return;}
+  const vat=_acR2(parseFloat(document.getElementById('ac-m-vat')?.value)),yr=_acYrRead('ac-m-yr',d),pc=_acPcRead('ac-m-pc'),bad=_acVatBad(amount,vat)||pc.bad;if(bad){alert(bad);return;}
   if((d<_acD.d0||d>_acD.d1)&&!confirm('התאריך מחוץ לתקופה שנבחרה — ההוצאה תירשם בחודש '+d.slice(0,7)+' ולא תופיע כאן. להמשיך?'))return;
   const btn=document.getElementById('ac-m-save');if(btn){btn.disabled=true;btn.textContent='⏳ שומר…';}
   try{
@@ -230,6 +233,7 @@ async function acManSave(){
     if(old&&old.mo!==mo)await _acManWrite(old.mo,l=>l.filter(y=>y.id!==id));
     await _acManWrite(mo,l=>l.some(y=>y.id===id)?l.map(y=>y.id===id?rec:y):[...l,rec]);
     _acD.man=_acD.man.filter(y=>y.id!==id);if(_acD.months.includes(mo))_acD.man.push({...rec,mo});
+    await _acYrSave('m:'+id,yr,rec);
     showToast(old?'✅ נשמר':'✅ נוסף לדוח');_acDraw();
   }catch(e){showToast('⚠ השמירה נכשלה: '+(e.message||''),'var(--red-txt)',6000);}
   finally{if(btn){btn.disabled=false;btn.textContent='💾 הוסף לדוח';}}
@@ -237,7 +241,7 @@ async function acManSave(){
 async function acManDel(id){
   const x=(_acD?.man||[]).find(y=>y.id===id);if(!x)return;
   if(!await showConfirm('מחיקת הוצאה ידנית','למחוק את "'+esc(x.desc)+'" ('+dnMoney(x.amount)+') והקבצים שלה?','מחק','חזור'))return;
-  try{await _acManWrite(x.mo,l=>l.filter(y=>y.id!==id));_acD.man=_acD.man.filter(y=>y.id!==id);if(+x.n)try{await fbDel('acctFiles',id);}catch(e){}_acDraw();showToast('🗑 נמחק');}
+  try{await _acManWrite(x.mo,l=>l.filter(y=>y.id!==id));_acD.man=_acD.man.filter(y=>y.id!==id);if(+x.n)try{await fbDel('acctFiles',id);}catch(e){}try{await _acYrSave('m:'+id,null);}catch(e){}_acDraw();showToast('🗑 נמחק');}
   catch(e){showToast('⚠ המחיקה נכשלה: '+(e.message||''),'var(--red-txt)');}
 }
 async function acManView(id){
