@@ -2585,3 +2585,17 @@ exports.hypDoc = functions.runWith({ secrets: ['HYP_KEY'], timeoutSeconds: 90 })
   try { const s = await db.collection('workers').doc(uid.replace(/\//g, '_')).get(); name = (s.data() || {}).name || ''; } catch (e) {}
   return hypRun(data, { uid, name }, { db, FieldValue, key: String(process.env.HYP_KEY || '').trim() });
 });
+
+// 📨 (25/12/2026) חשבוניות הוצאה דרך בוט הטלגרם — ראה acct-inbox.js. acctTgHook = מה שטלגרם קורא לו; acctTg = האפליקציה (מנהל)
+const acctInbox = require('./acct-inbox');
+const ACCT_HOOK_URL = `https://us-central1-${process.env.GCLOUD_PROJECT || 'textileops-aef4a'}.cloudfunctions.net/acctTgHook`;
+exports.acctTgHook = functions.https.onRequest(async (req, res) => {
+  const { token } = tgCfg();
+  if (req.method !== 'POST' || !token || !acctInbox.same(req.get('X-Telegram-Bot-Api-Secret-Token'), acctInbox.secretOf(token))) { res.status(403).send(''); return; }
+  try { await acctInbox.hook(req.body, { db, FieldValue, token }); res.status(200).send('ok'); }
+  catch (e) { console.error('acctTgHook error:', e && e.message); res.status(500).send(''); } // טלגרם ישלח שוב; המזהה לפי ההודעה ⇒ בלי כפילות
+});
+exports.acctTg = functions.runWith({ memory: '512MB' }).https.onCall(async (data, context) => {
+  if (callerRole(context) !== 'manager') throw new functions.https.HttpsError('permission-denied', 'למנהל בלבד');
+  return acctInbox.run(data, { db, FieldValue, token: tgCfg().token, url: ACCT_HOOK_URL });
+});

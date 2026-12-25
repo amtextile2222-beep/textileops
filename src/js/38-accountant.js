@@ -117,6 +117,7 @@ function _acDraw(){
   </div>
   <div class="card"><div class="sec">💸 חשבוניות וקבלות הוצאה</div>
     <label class="btn primary" style="display:flex;justify-content:center;font-size:13px;margin-bottom:10px;cursor:pointer">📥 הוספת כמה חשבוניות (PDF / תמונות)<input type="file" id="ac-bulk" multiple accept="image/*,application/pdf,.pdf" style="display:none" onchange="acBulk(this)"/></label>
+    <div id="ti-box" style="margin-bottom:10px">${_tiHtml()}</div>
     <details id="ac-m-box" style="margin-bottom:10px"><summary style="font-size:13px;font-weight:600;cursor:pointer">➕ הוצאה ידנית (עם צילום או קובץ)</summary>
       <input type="hidden" id="ac-m-id" value=""/>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">

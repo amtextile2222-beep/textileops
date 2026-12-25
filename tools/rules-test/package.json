@@ -6,7 +6,8 @@
     "test": "cd ../.. && firebase emulators:exec --only firestore --project demo-test \"node tools/rules-test/test.js\"",
     "otp": "cd ../.. && firebase emulators:exec --only firestore --project demo-test \"node tools/rules-test/otp-test.js\"",
     "smp": "cd ../.. && firebase emulators:exec --only firestore --project demo-test \"node tools/rules-test/smp-test.js\"",
-    "hyp": "cd ../.. && firebase emulators:exec --only firestore --project demo-test \"node tools/rules-test/hyp-test.js\""
+    "hyp": "cd ../.. && firebase emulators:exec --only firestore --project demo-test \"node tools/rules-test/hyp-test.js\"",
+    "tg": "cd ../.. && firebase emulators:exec --only firestore --project demo-test \"node tools/rules-test/tg-test.js\""
   },
   "dependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

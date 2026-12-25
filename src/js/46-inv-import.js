@@ -146,13 +146,13 @@ function _abOpen(){
     <div style="display:flex;gap:8px"><button class="btn primary" id="ab-go" style="flex:2" onclick="acBulkSave()" disabled>⏳ קורא…</button><button class="btn" style="flex:1" onclick="acBulkClose()">ביטול</button></div></div>`;
   document.body.appendChild(w);_abR.forEach(_abRow);_abSum();
 }
-async function acBulkClose(){if(_abR.some(r=>!r.wait&&r.on)&&!await showConfirm('סגירה בלי לשמור','החשבוניות ברשימה לא יישמרו.','סגור בלי לשמור','חזור'))return;document.getElementById('ab-wrap')?.remove();_abR=[];}
+async function acBulkClose(){if(_abR.some(r=>!r.wait&&r.on)&&!await showConfirm('סגירה בלי לשמור','החשבוניות ברשימה לא יישמרו.'+(_abR.some(r=>r.f._tg)?' מה שהגיע מטלגרם יישאר ממתין.':''),'סגור בלי לשמור','חזור'))return;document.getElementById('ab-wrap')?.remove();_abR=[];}
 function _abRow(r){
   const el=document.getElementById('ab-'+r.i);if(!el)return;
   if(r.wait){el.innerHTML='<span style="font-size:13px;color:var(--txt3)">⏳ '+esc(r.f.name)+'</span>';return;}
   const fld=(k,lbl,type,w,extra)=>`<div class="field" style="margin:0;flex:1;min-width:${w}px"><label>${lbl}</label><div style="display:flex;gap:4px"><input id="ab-${k}-${r.i}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(String(r[k]||''))}" onchange="_abSet(${r.i},'${k}',this.value)" style="font-size:13px;flex:1;min-width:60px"/>${extra||''}</div></div>`;
   el.style.opacity=r.on?1:.5;
-  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" ${r.on?'checked':''} onchange="_abSet(${r.i},'on',this.checked)" style="width:18px;height:18px;margin:0"><span style="font-size:12px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="auto">${esc(r.f.name)}</span><button class="btn" style="font-size:12px;padding:3px 10px" onclick="_abView(${r.i})">👁 הצג</button></div>
+  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" ${r.on?'checked':''} onchange="_abSet(${r.i},'on',this.checked)" style="width:18px;height:18px;margin:0"><span style="font-size:12px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="auto">${esc(r.f.name)}</span><button class="btn" style="font-size:12px;padding:3px 10px" onclick="_abView(${r.i})">👁 הצג</button>${r.f._tg?`<button class="btn" style="font-size:12px;padding:3px 10px" title="מחק מהרשימה" onclick="tiDrop(${r.i})">🗑</button>`:''}</div>${r.f._cap?`<div style="font-size:12px;margin-bottom:6px">💬 ${esc(r.f._cap)}</div>`:''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('sup','ספק','text',130)}${fld('no',"מס' חשבונית",'text',110)}${fld('date','תאריך','date',130)}${fld('amt','סכום כולל מע"מ (₪)','number',110)}${fld('vat','מזה מע"מ (₪)','number',160,_acVatBtns('ab-amt-'+r.i,'ab-vat-'+r.i).replace(/onclick="([^"]+)"/g,(m,f)=>`onclick="${f};_abSet(${r.i},'vat',document.getElementById('ab-vat-${r.i}').value)"`))}${_acPcFld('ab-pc-'+r.i,{e:r.pe??'',v:r.pv??''},`_abPc(${r.i})`)}</div>
     <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-top:8px;cursor:pointer"><input type="checkbox" ${r.yr?'checked':''} onchange="_abSet(${r.i},'yr',this.checked)" style="width:17px;height:17px;margin:0">📅 הוצאה שנתית (ביטוח, טסט) — לחלק ל-12 חודשים בחישוב המס</label>
     <div id="ab-n-${r.i}" style="font-size:12px;margin-top:6px"></div>`;
@@ -190,7 +190,7 @@ async function acBulkSave(){
   if(S.user?.role!=='manager'||!_acD||_abBusy)return;
   const l=_abR.filter(r=>r.on&&!r.wait);if(!l.length||l.some(_abErr))return;
   const dup=l.filter(_abDup);if(dup.length&&!await showConfirm('אולי כבר נרשם',dup.length+' חשבוניות נראות כאילו כבר נרשמו. לשמור בכל זאת?','שמור','חזור לבדיקה'))return;
-  const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='',out=0;const sup={},supP={};
+  const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='',out=0;const sup={},supP={},tg=[];
   if(b)b.disabled=true;
   try{
     for(const r of l){
@@ -198,7 +198,7 @@ async function acBulkSave(){
       try{
         const files=await _acReadFiles([r.f]);
         if(!files.length||files.reduce((s,x)=>s+x.u.length,0)>AC_FILE_MAX)throw new Error('הקובץ גדול מדי: '+r.f.name);
-        r.id=r.id||'am'+Date.now()+'_'+r.i; // ניסיון חוזר ⇒ אותו מזהה, בלי כפילות
+        r.id=r.id||(r.f._tg?'tg'+r.f._tg:'am'+Date.now()+'_'+r.i); // ניסיון חוזר ⇒ אותו מזהה, בלי כפילות
         await fbSet('acctFiles',r.id,{files,by:S.user?.name||'',at:Date.now()});
         const rec={id:r.id,d:r.date,desc:r.sup+(r.no?' · חשבונית '+r.no:'')+(r.fx?' · '+r.fx:''),amount:_acR2(r.amt),vat:_acR2(r.vat),n:files.length,no:r.no||'',pct:r.pe??null,vpct:r.pv??null},mo=r.date.slice(0,7);
         await _acManWrite(mo,x=>[...x.filter(y=>y.id!==r.id),rec]);
@@ -206,11 +206,12 @@ async function acBulkSave(){
         if(r.yr)await _acYrSave('m:'+r.id,{f:mo},rec);
         if(r.sid&&_acSup[r.sid]!==r.sup)sup[r.sid]=_acSup[r.sid]=r.sup;
         if(r.sid)supP[r.sid]=_acSupP[r.sid]={e:r.pe??null,v:r.pv??null};
-        r.done=true;ok++;
+        r.done=true;ok++;if(r.f._tg)tg.push(r.f._tg);
       }catch(e){err=e.message||'שגיאה';r.notes=['⛔ לא נשמר: '+err,...r.notes.filter(x=>!x.startsWith('⛔'))];}
     }
     // 🛑 לא לכתוב מפה ריקה — merge עם {} מוחק את כל השמות השמורים
     if(Object.keys(supP).length)try{await fbSet('adminSettings','acct',{...(Object.keys(sup).length?{sup}:{}),supP});}catch(e){}
+    await _tiDone(tg);
   }finally{_abBusy=false;}
   _acDraw();
   if(!err){document.getElementById('ab-wrap')?.remove();_abR=[];showToast('✅ נוספו '+ok+' חשבוניות'+(out?' ('+out+' בחודש אחר)':''));return;}

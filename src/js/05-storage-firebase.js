@@ -436,6 +436,7 @@ function startDataListeners(){
         // 🔔 התראות ללקוח (23/10/2026): שעות שליחה + מכשירים רשומים — נכתבים ע"י customerPush / כאן
         if(d.id==='custNotifyCfg'){_custNotifyCfg=d.data()||{};_custLinkRefresh();}
         if(d.id==='hyp'){_hypCfg=d.data()||{};hypCard();} // 🧾 חשבוניות דרך Hyp (45)
+        if(d.id==='acctInbox')_tiSet(d.data()); // 📨 חשבוניות מהבוט (48)
         if(d.id==='custPush'){_custPushToks=d.data()?.tokens||{};_custLinkRefresh();}
       });
       renderAll();
