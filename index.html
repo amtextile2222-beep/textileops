@@ -27753,7 +27753,7 @@ function _txNi(p,R){
 function _txInc(y,R,pts){let t=0,from=0;y=Math.max(0,y);for(const[to,p]of R.br){if(y>from)t+=(Math.min(y,to)-from)*p/100;from=to;}return Math.max(0,t-(+pts||0)*R.pt);}
 function _txCalc(profit,n,o,y){
   const R=_txRates(y),pm=profit/n,ni=_txNi(pm,R),ya=Math.max(0,(pm-0.52*ni.n)*12-(+o.ded||0)),ty=_txInc(ya,R,o.pts);
-  return{R,pm,ni,ya,ty,n,nT:_acR2(ni.t*n),nN:_acR2(ni.n*n),nH:_acR2(ni.h*n),tT:_acR2(ty*n/12)};
+  return{R,pm,ni,ya,ty,n,nT:_acR2(ni.t*n),nN:_acR2(ni.n*n),nH:_acR2(ni.h*n),nD:_acR2(0.52*ni.n*n),tT:_acR2(ty*n/12)};
 }
 function _txSum(){
   const sum=(l,f)=>l.reduce((t,x)=>t+(+f(x)||0),0),n=_acD.months.length,T=_acD.tx||{},m=k=>sum(_acD.months,mo=>T[mo]?.[k]);
@@ -27769,7 +27769,7 @@ function _txHtml(){
     ${r.noW.length?`<div id="tx-now" style="font-size:12px;color:var(--red-txt);font-weight:600;margin-top:8px">⚠ לא הוזן שכר עובדים ל-${r.noW.join(', ')} — הרווח והמס כאן גבוהים מדי. אם אין שכר, הקלד 0.</div>`:''}
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">
       <div style="flex:1;min-width:240px">${row('הכנסות לפני מע"מ',dnMoney(r.inc))}${row('הוצאות מוכרות (בלי מע"מ שמוחזר)','− '+dnMoney(r.exp))}${row('שכר עובדים','− '+dnMoney(r.w))}${row('הוצאות אחרות','− '+dnMoney(r.o))}${row(r.profit<0?'הפסד בתקופה':'רווח בתקופה',dnMoney(Math.abs(r.profit)),1)}${r.n>1?row('ממוצע לחודש',dnMoney(r.pm)):''}</div>
-      <div style="flex:1;min-width:240px">${row('ביטוח לאומי',dnMoney(r.nN))}${row('ביטוח בריאות',dnMoney(r.nH))}${row('מס הכנסה (אחרי נקודות זיכוי)',dnMoney(r.tT))}${row('סה"כ לתקופה',dnMoney(tot),1)}${row('נשאר לביטוח לאומי',due(_acR2(r.nT-r.pn)))}${row('נשאר למס הכנסה',due(_acR2(r.tT-r.pt)))}</div>
+      <div style="flex:1;min-width:240px">${row('ביטוח לאומי',dnMoney(r.nN))}${row('ביטוח בריאות',dnMoney(r.nH))}${r.profit>0?row('רווח בתקופה',dnMoney(r.profit),1)+row('פחות 52% מהביטוח הלאומי','− '+dnMoney(r.nD))+(+_acTx.ded?row('פחות ניכויים (פנסיה וכו׳)','− '+dnMoney(_acTx.ded*r.n/12)):'')+row('הכנסה חייבת במס',dnMoney(r.ya*r.n/12)):''}${row('מס הכנסה (אחרי נקודות זיכוי)',dnMoney(r.tT))}${row('סה"כ לתקופה',dnMoney(tot),1)}${row('נשאר לביטוח לאומי',due(_acR2(r.nT-r.pn)))}${row('נשאר למס הכנסה',due(_acR2(r.tT-r.pt)))}</div>
     </div>
     ${r.ni.min?`<div style="font-size:11px;color:var(--txt3)">ביטוח לאומי לפי הכנסה מזערית (${dnMoney(r.R.ni.min)} לחודש).</div>`:''}
     <div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}>חודש</th><th ${th}>שכר עובדים (עלות מעסיק, לפי התלושים)</th><th ${th}>הוצאות אחרות שלא בלשונית</th><th ${th}>ביטוח לאומי ששילמת</th><th ${th}>מקדמות מס ששילמת</th></tr></thead><tbody>
