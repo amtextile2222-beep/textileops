@@ -5,7 +5,7 @@
 //   הוצאות ידניות עם צילום/קובץ (רק ללשונית הזו).
 // ⚙ adminSettings/acct = {xcats:[סוגים שלא נכנסים; '_none' = בלי סוג], novar, cars:[מובילים שנכנסים], xitems:[שורות שהוסרו — _acKey]}
 //   — סוג חדש נכנס אוטומטית, מוביל — רק כשסומן; ☑ בכל שורה מוריד/מחזיר אותה (נשמר).
-// ✍ ידניות: adminSettings/acct_YYYY-MM.man=[{id,d,desc,amount,vat,n:מס' קבצים}] (החודש = לפי התאריך) · הקבצים: acctFiles/{id}={files:[{n,u}]} (Rules: מנהל).
+// ✍ ידניות: adminSettings/acct_YYYY-MM.man=[{id,d,desc,amount,vat,n:מס' קבצים,no:מס' חשבונית}] (כמה בבת אחת — 46-inv-import) (החודש = לפי התאריך) · הקבצים: acctFiles/{id}={files:[{n,u}]} (Rules: מנהל).
 // 🧮 מע"מ בהוצאות (25/12/2026, בקשת המשתמש): amount = כולל מע"מ, vat = המע"מ שבתוכו. ידנית ⇒ man[].vat · כל שורה אחרת ⇒ adminSettings/acct.vat={_acKey:סכום}
 //   (fbSet = merge ⇒ נכתב מפתח אחד בכל פעם; 0 = בלי). הפרש = מע"מ הכנסות פחות מע"מ הוצאות — הערכה בלבד. 16% = חשבונית מקאסה (ספק מהרשות).
 // "⬇ הורד ZIP" = דוח PDF + הכנסות.csv + הוצאות.csv (אקסל) + תיקיות הצילומים · "📄 PDF" = הדוח לבד (_dnPdfBlob מ-22).
@@ -47,7 +47,7 @@ async function acLoad(){
   let man=[],trans=[];
   try{
     const[cfg,tp,mds]=await Promise.all([fbGet('adminSettings','acct'),fbGet('adminSettings','transport'),Promise.all(months.map(k=>fbGet('adminSettings','acct_'+k))),_pfLoad()]);
-    _acCfg={xcats:cfg?.xcats||[],novar:!!cfg?.novar,cars:cfg?.cars||[],xitems:cfg?.xitems||[]};_acVatM={...(cfg?.vat||{})};
+    _acCfg={xcats:cfg?.xcats||[],novar:!!cfg?.novar,cars:cfg?.cars||[],xitems:cfg?.xitems||[]};_acVatM={...(cfg?.vat||{})};_acSup={...(cfg?.sup||{})};
     mds.forEach((md,i)=>(Array.isArray(md?.man)?md.man:[]).forEach(x=>man.push({...x,mo:months[i]})));
     _trPrices=tp?.p||{};_trTrips=Array.isArray(tp?.trip)?tp.trip:[];_trNoTrip=Array.isArray(tp?.noTrip)?tp.noTrip:[];
     await _trLoadIntake(d0,d1,true);
@@ -105,6 +105,7 @@ function _acDraw(){
     </tbody></table></div>${xi?`<div style="font-size:11px;color:var(--txt3);margin-top:6px">${xi} הוסרו מהדוח</div>`:''}${noTax?`<div style="font-size:11px;color:var(--amber-txt);margin-top:6px">⚠ ${noTax} בלי צילום — אפשר לצרף בחלון השיקים של חשבונית העסקה</div>`:''}`:'<div style="font-size:12px;color:var(--txt3)">לא נרשמו חשבוניות מס בתקופה הזו</div>'}
   </div>
   <div class="card"><div class="sec">💸 חשבוניות וקבלות הוצאה</div>
+    <label class="btn primary" style="display:flex;justify-content:center;font-size:13px;margin-bottom:10px;cursor:pointer">📥 הוספת כמה חשבוניות (PDF / תמונות)<input type="file" id="ac-bulk" multiple accept="image/*,application/pdf,.pdf" style="display:none" onchange="acBulk(this)"/></label>
     <details id="ac-m-box" style="margin-bottom:10px"><summary style="font-size:13px;font-weight:600;cursor:pointer">➕ הוצאה ידנית (עם צילום או קובץ)</summary>
       <input type="hidden" id="ac-m-id" value=""/>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
@@ -206,7 +207,7 @@ async function acManSave(){
       if(files.reduce((s,x)=>s+x.u.length,0)>AC_FILE_MAX){alert('הקבצים גדולים מדי — פצל לשתי הוצאות או צרף פחות עמודים');return;}
       await fbSet('acctFiles',id,{files,by:S.user?.name||'',at:Date.now()});n=files.length;
     }
-    const rec={id,d,desc,amount,vat,n},mo=d.slice(0,7);
+    const rec={id,d,desc,amount,vat,n,no:old?.no||''},mo=d.slice(0,7);
     if(old&&old.mo!==mo)await _acManWrite(old.mo,l=>l.filter(y=>y.id!==id));
     await _acManWrite(mo,l=>l.some(y=>y.id===id)?l.map(y=>y.id===id?rec:y):[...l,rec]);
     _acD.man=_acD.man.filter(y=>y.id!==id);if(_acD.months.includes(mo))_acD.man.push({...rec,mo});
