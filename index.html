@@ -1501,9 +1501,12 @@ body{font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         <button class="btn" style="font-size:13px" onclick="acLoad()">🔄 רענן</button>
       </div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <button class="btn" id="ac-pdf" style="font-size:13px;flex:1" onclick="acPdf()">📄 PDF</button>
+        <button class="btn" id="ac-pdf" style="font-size:13px;flex:1;white-space:nowrap" onclick="acPdf()">📄 הורד PDF</button>
+        <button class="btn" id="ac-print" style="font-size:13px;flex:1;white-space:nowrap" onclick="acPrint()">🖨 הדפסה</button>
+        <button class="btn" id="ac-wa" style="font-size:13px;flex:1;white-space:nowrap" onclick="acWa()">💬 וואטסאפ</button>
         <button class="btn primary" id="ac-zip" style="font-size:13px;flex:2" onclick="acZip()">⬇ הורד ZIP לרואה החשבון</button>
       </div>
+      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-top:8px;cursor:pointer"><input type="checkbox" id="ac-scans" checked style="width:17px;height:17px;margin:0">לצרף ל-PDF, להדפסה ולוואטסאפ את צילומי החשבוניות</label>
     </div>
     <div id="ac-body"></div>
   </div>
@@ -26393,13 +26396,15 @@ function _acExpAll(){
     .map(e=>{const p=_acPcOf(e.src==='m'?e.pc:_acPctM[e.key]);return{...e,pct:p.e,vpct:p.v,ra:_acPart(e.amount,p.e),rv:_acPart(e.vat,p.v),yr:_acYr[e.key]||null};})
     .sort((a,b)=>String(a.date).localeCompare(b.date));
 }
+// בלי מסמך (קבלה/חשבונית) — גם הוצאה מהעלויות והובלות, שהן סכום פנימי ולא חשבונית (25/12/2026)
+const _acNoDoc=e=>!e.photo&&!e.n;
 const _acExp=()=>_acExpAll().filter(e=>!e.x);
 const _acInc=()=>_acD.inc.filter(t=>!_acCfg.xitems.includes(t.key));
 function _acDraw(){
   const box=document.getElementById('ac-body');if(!box||!_acD)return;
   const expAll=_acExpAll(),exp=expAll.filter(e=>!e.x),inc=_acInc(),sum=(l,k)=>l.reduce((s,x)=>s+(+x[k]||0),0),c=_acCfg;
   const th='style="padding:5px 6px;text-align:right;border-bottom:1px solid var(--brd);font-size:11px;color:var(--txt2)"',td='style="padding:5px 6px;border-bottom:0.5px solid var(--b);font-size:12px"';
-  const noImg=exp.filter(e=>(e.src==='w'&&!e.photo)||(e.src==='m'&&!e.n)).length,noTax=inc.filter(t=>!+t.imgs).length;
+  const noImg=exp.filter(_acNoDoc).length,noTax=inc.filter(t=>!+t.imgs).length;
   const chip=(on,lbl,cb)=>`<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:4px 9px;border:1px solid var(--brd);border-radius:999px;margin:0 0 6px 6px;cursor:pointer;white-space:nowrap;background:${on?'var(--blue-bg,#e0f2fe)':'transparent'}"><input type="checkbox" ${on?'checked':''} onchange="${cb}" style="margin:0">${lbl}</label>`;
   const ck=(key,on)=>`<input type="checkbox" ${on?'checked':''} title="${on?'בדוח — לחץ להוריד':'הוסר מהדוח — לחץ להחזיר'}" onchange="acItem('${escj(key)}',this.checked)" style="width:17px;height:17px;cursor:pointer;margin:0">`;
   const fade=x=>x?' style="opacity:.4;text-decoration:line-through"':'';
@@ -26408,7 +26413,7 @@ function _acDraw(){
   box.innerHTML=`
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
     <div class="card" style="flex:1;min-width:140px;margin:0"><div style="font-size:11px;color:var(--txt3)">🧾 הכנסות (${inc.length})</div><div style="font-size:18px;font-weight:700">${dnMoney(sum(inc,'total'))}</div><div style="font-size:11px;color:var(--txt3)">מע"מ ${dnMoney(sum(inc,'vat'))}</div></div>
-    <div class="card" style="flex:1;min-width:140px;margin:0"><div style="font-size:11px;color:var(--txt3)">💸 הוצאות (${exp.length})</div><div style="font-size:18px;font-weight:700">${dnMoney(sum(exp,'amount'))}</div>${sum(exp,'ra')<sum(exp,'amount')-0.004?`<div id="ac-rec" style="font-size:12px;font-weight:600">מוכר ${dnMoney(sum(exp,'ra'))}</div>`:''}<div style="font-size:11px;color:var(--txt3)">מע"מ מוכר ${dnMoney(vb.e)}</div><div style="font-size:11px;color:${noImg?'var(--amber-txt)':'var(--txt3)'}">${noImg?'⚠ '+noImg+' בלי צילום קבלה':'לכולן יש צילום'}</div></div>
+    <div class="card" style="flex:1;min-width:140px;margin:0"><div style="font-size:11px;color:var(--txt3)">💸 הוצאות (${exp.length})</div><div style="font-size:18px;font-weight:700">${dnMoney(sum(exp,'amount'))}</div>${sum(exp,'ra')<sum(exp,'amount')-0.004?`<div id="ac-rec" style="font-size:12px;font-weight:600">מוכר ${dnMoney(sum(exp,'ra'))}</div>`:''}<div style="font-size:11px;color:var(--txt3)">מע"מ מוכר ${dnMoney(vb.e)}</div><div style="font-size:11px;color:${noImg?'var(--amber-txt)':'var(--txt3)'}">${noImg?'⚠ '+noImg+' בלי חשבונית / קבלה':'לכולן יש צילום'}</div></div>
     <div class="card" style="flex:1;min-width:140px;margin:0"><div style="font-size:11px;color:var(--txt3)">🧮 מע"מ ${vb.d<0?'להחזר':'לתשלום'} (הערכה)</div><div id="ac-vat-d" style="font-size:18px;font-weight:700">${dnMoney(Math.abs(vb.d))}</div><div style="font-size:11px;color:${noVat?'var(--amber-txt)':'var(--txt3)'}">${noVat?'⚠ '+noVat+' הוצאות בלי מע"מ רשום':'הכנסות פחות הוצאות'}</div></div>
   </div>
   ${_txHtml()}
@@ -26443,8 +26448,8 @@ function _acDraw(){
     </details>
     ${expAll.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}></th><th ${th}>תאריך</th><th ${th}>פירוט</th><th ${th}>סוג</th><th ${th}>סכום</th><th ${th}>מזה מע"מ</th><th ${th}>מוכר</th><th ${th}>תשלום</th><th ${th}>קבלה</th></tr></thead><tbody>
     ${expAll.map(e=>`<tr><td ${td}>${ck(e.key,!e.x)}</td><td ${td}><span${fade(e.x)}>${esc(e.date)}</span></td><td ${td}><span${fade(e.x)}>${esc(e.desc)}</span>${e.yr?`<div style="font-size:11px;color:var(--txt2)">📅 שנתית, מ-${esc(e.yr.f)}</div>`:''}${e.by?`<div style="font-size:10px;color:var(--txt3)">👤 ${esc(e.by)}</div>`:''}</td><td ${td}><span${fade(e.x)}>${esc(e.cat)}</span></td><td ${td}><span${fade(e.x)}><b>${dnMoney(e.amount)}</b></span></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px;white-space:nowrap${e.vat?'':';opacity:.6'}${e.vat&&_acVatBad(e.amount,e.vat)?';color:var(--red-txt)':''}" title="רישום המע״מ של ההוצאה" onclick="acVatEdit('${escj(e.key)}')">${e.vat?dnMoney(e.vat):'+ מע"מ'}</button></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px${e.pct===100&&e.vpct===100?';opacity:.6':''}" title="כמה מההוצאה ומהמע״מ מוכר" onclick="acVatEdit('${escj(e.key)}')">${esc(_acPcTxt(e))}</button>${e.pct<100?`<div style="font-size:11px;color:var(--txt2)">${dnMoney(e.ra)}</div>`:''}</td><td ${td}>${esc(e.pay)}</td>
-      <td ${td} style="white-space:nowrap">${e.photo?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acViewImg('${escj(e.id)}')">🖼</button>`:e.src==='m'&&e.n?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acManView('${escj(e.id)}')">📎 ${e.n}</button>`:e.src==='w'||e.src==='m'?'<span style="color:var(--amber-txt)">—</span>':''}${e.src==='m'?` <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManEdit('${escj(e.id)}')">✏️</button> <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManDel('${escj(e.id)}')">🗑</button>`:''}</td></tr>`).join('')}
-    </tbody></table></div>${xe?`<div style="font-size:11px;color:var(--txt3);margin-top:6px">${xe} הוסרו מהדוח</div>`:''}`:'<div style="font-size:12px;color:var(--txt3)">אין הוצאות בתקופה הזו</div>'}
+      <td ${td} style="white-space:nowrap">${e.photo?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acViewImg('${escj(e.id)}')">🖼</button>`:e.src==='m'&&e.n?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acManView('${escj(e.id)}')">📎 ${e.n}</button>`:e.x?'':'<span style="color:var(--amber-txt);font-size:11px">⚠ חסרה</span>'}${e.src==='m'?` <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManEdit('${escj(e.id)}')">✏️</button> <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManDel('${escj(e.id)}')">🗑</button>`:''}</td></tr>`).join('')}
+    </tbody></table></div>${exp.some(e=>_acNoDoc(e)&&(e.src==='v'||e.src==='t'))?'<div style="font-size:12px;color:var(--amber-txt);margin-top:6px">⚠ הוצאות מדף העלויות והובלות הן סכום פנימי, לא חשבונית. אחרי שמוסיפים את החשבונית עצמה (📥 למעלה) — הורד את ה-☑ מהשורה, כדי שלא תיספר פעמיים.</div>':''}${xe?`<div style="font-size:11px;color:var(--txt3);margin-top:6px">${xe} הוסרו מהדוח</div>`:''}`:'<div style="font-size:12px;color:var(--txt3)">אין הוצאות בתקופה הזו</div>'}
   </div>`;
 }
 function acViewImg(id){if(id)viewExpensePhoto(id);}
@@ -26583,18 +26588,44 @@ function _acReportHtml(){
   <tr class="tot"><td ${td} colspan="3">סה"כ</td><td ${num}>${dnMoney(s(inc,'net'))}</td><td ${num}>${dnMoney(s(inc,'vat'))}</td><td ${num}>${dnMoney(s(inc,'total'))}</td></tr></table>
   <h2>הוצאות</h2>
   <table><tr><th ${th}>#</th><th ${th}>תאריך</th><th ${th}>פירוט</th><th ${th}>סוג</th><th ${th}>תשלום</th><th ${th}>קבלה</th><th ${th}>סכום</th><th ${th}>מזה מע"מ</th><th ${th}>% מוכר</th><th ${th}>סכום מוכר</th><th ${th}>מע"מ מוכר</th></tr>
-  ${exp.map((e,i)=>`<tr><td ${td}>${i+1}</td><td ${num}>${esc(e.date)}</td><td ${td}>${esc(e.desc)}</td><td ${td}>${esc(e.cat)}</td><td ${td}>${esc(e.pay)}</td><td ${td}>${e.photo||e.n?'✓':e.src==='w'||e.src==='m'?'חסר':''}</td><td ${num}>${dnMoney(e.amount)}</td><td ${num}>${e.vat?dnMoney(e.vat):''}</td><td ${td}>${esc(_acPcTxt(e))}</td><td ${num}>${dnMoney(e.ra)}</td><td ${num}>${e.vat?dnMoney(e.rv):''}</td></tr>`).join('')||`<tr><td ${td} colspan="11">אין</td></tr>`}
+  ${exp.map((e,i)=>`<tr><td ${td}>${i+1}</td><td ${num}>${esc(e.date)}</td><td ${td}>${esc(e.desc)}</td><td ${td}>${esc(e.cat)}</td><td ${td}>${esc(e.pay)}</td><td ${td}>${_acNoDoc(e)?'חסר':'✓'}</td><td ${num}>${dnMoney(e.amount)}</td><td ${num}>${e.vat?dnMoney(e.vat):''}</td><td ${td}>${esc(_acPcTxt(e))}</td><td ${num}>${dnMoney(e.ra)}</td><td ${num}>${e.vat?dnMoney(e.rv):''}</td></tr>`).join('')||`<tr><td ${td} colspan="11">אין</td></tr>`}
   <tr class="tot"><td ${td} colspan="6">סה"כ</td><td ${num}>${dnMoney(s(exp,'amount'))}</td><td ${num}>${dnMoney(s(exp,'vat'))}</td><td></td><td ${num}>${dnMoney(s(exp,'ra'))}</td><td ${num}>${dnMoney(vb.e)}</td></tr></table>
   <div style="font-size:11px;color:#555;margin-top:4px">סכום מוכר = הסכום הכולל × האחוז שהוזן. המע"מ המוכר = המע"מ × האחוז שלו.</div>
   </body></html>`;
 }
-async function acPdf(){
-  if(S.user?.role!=='manager'||!_acD)return;
-  const btn=document.getElementById('ac-pdf');if(btn){btn.disabled=true;btn.textContent='⏳ מכין…';}
-  try{await _dlFile(await _dnPdfBlob(_acReportHtml()),'דוח_רואה_חשבון_'+_acPer()+'.pdf');}
-  catch(e){showToast('⚠ ה-PDF נכשל: '+(e.message||''),'var(--red-txt)',6000);}
-  finally{if(btn){btn.disabled=false;btn.textContent='📄 PDF';}}
+// 🖼 צילומי החשבוניות של הדוח, לפי הסדר: [{t: כותרת, u: תמונה}] — PDF ⇒ תמונה לכל עמוד. miss = מה שלא נטען
+async function _acScans(){
+  const out=[];let miss=0;const{doc,getDoc}=window._fb;
+  const push=async(t,l)=>{for(const u of l||[]){
+    if(!/^data:application\/pdf/.test(u)){out.push({t,u});continue;}
+    try{const x=_acDataUrl(u),im=await _fileToImgs(new File([x.b],'x.pdf',{type:'application/pdf'}),30);if(!im.length)miss++;im.forEach(v=>out.push({t,u:v}));}catch(e){miss++;}}};
+  for(const t of _acInc())if(+t.imgs)try{await push('חשבונית מס '+t.no+' · '+t.cust+' · '+t.date,(await getDoc(doc(db,'checkImages',t.pf+'_'+t.id))).data()?.imgs);}catch(e){miss++;}
+  const exp=_acExp();
+  for(let i=0;i<exp.length;i++){const e=exp[i],t='הוצאה '+(i+1)+' · '+e.desc+' · '+e.date+' · '+dnMoney(e.amount);
+    if(e.photo)await push(t,[e.photo]);
+    if(e.src==='m'&&e.n)try{await push(t,((await fbGet('acctFiles',e.id))?.files||[]).map(f=>f.u));}catch(er){miss++;}}
+  return{out,miss};
 }
+// 📄 הורדה · 🖨 הדפסה · 💬 וואטסאפ (25/12/2026, בקשת המשתמש) — אותו דוח, עם צילומי החשבוניות לפי ה-☑
+const _acScanDiv=(x,h)=>`<div class="scan"><div style="font-size:13px;font-weight:700;margin-bottom:8px">${esc(x.t)}</div><img src="${x.u}" style="display:block;margin:0 auto;max-width:100%;max-height:${h}"></div>`;
+async function _acOut(id,fn){
+  if(S.user?.role!=='manager'||!_acD)return;
+  const btn=document.getElementById(id),old=btn?.innerHTML;if(btn){btn.disabled=true;btn.textContent='⏳ מכין…';}
+  try{
+    let sc=[];
+    if(document.getElementById('ac-scans')?.checked){const r=await _acScans();sc=r.out;
+      if(r.miss&&!await showConfirm('⚠ חסרים צילומים',r.miss+' קבצים לא נטענו, ולא יהיו בדוח. להמשיך בכל זאת?','המשך','ביטול'))return;}
+    await fn(sc,_acReportHtml());
+  }catch(e){showToast('⚠ ההכנה נכשלה: '+(e.message||''),'var(--red-txt)',6000);}
+  finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
+}
+const _acPdfName=()=>'דוח_רואה_חשבון_'+_acPer()+'.pdf';
+const _acPdfMake=(sc,rep)=>_dnPdfBlob([rep,...sc.map(x=>'<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#111}</style></head><body>'+_acScanDiv(x,'980px')+'</body></html>')]);
+function acPdf(){return _acOut('ac-pdf',async(sc,rep)=>_dlFile(await _acPdfMake(sc,rep),_acPdfName()));}
+function acPrint(){return _acOut('ac-print',async(sc,rep)=>{
+  if(_isIOS()){await _printPdfBlob(await _acPdfMake(sc,rep),_acPdfName());return;}
+  _printViaIframe(rep.replace('</style>','@page{size:A4;margin:10mm}tr{break-inside:avoid}.scan{break-before:page}</style>').replace('</body>',()=>sc.map(x=>_acScanDiv(x,'245mm')).join('')+'</body>'));});}
+function acWa(){return _acOut('ac-wa',async(sc,rep)=>_waSharePdf(await _acPdfMake(sc,rep),_acPdfName(),'שלום, מצורף דוח הכנסות והוצאות לתקופה '+_acPerTxt()+(sc.length?', כולל צילומי החשבוניות.':'.'),''));}
 // ── ZIP בלי ספרייה (שיטת store — הצילומים כבר דחוסים) ──
 let _crcT=null;
 function _crc32(b){if(!_crcT){_crcT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;_crcT[n]=c>>>0;}}
@@ -26638,7 +26669,7 @@ async function acZip(){
     for(let i=0;i<exp.length;i++){const e=exp[i],base='הוצאות/'+String(i+1).padStart(3,'0')+'_'+e.date+'_'+_acFn(e.desc),names=[];
       if(e.photo){const x=_acDataUrl(e.photo);if(x){names.push(base+'.'+x.ext);files.push({name:base+'.'+x.ext,data:x.b});}}
       if(e.src==='m'&&e.n){try{const d=await fbGet('acctFiles',e.id);(d?.files||[]).forEach((f,k)=>{const x=_acDataUrl(f.u);if(!x)return;const n=base+(k?'_'+(k+1):'')+'.'+x.ext;files.push({name:n,data:x.b});names.push(n);});}catch(er){miss++;}}
-      expRows.push([i+1,e.date,e.desc,e.cat,e.vat?_acN(e.amount-e.vat):'',e.vat?_acN(e.vat):'',_acN(e.amount),e.pct,_acN(e.ra),e.vat?e.vpct:'',e.vat?_acN(e.rv):'',e.pay,e.by,names.join(' ; ')||(e.src==='w'||e.src==='m'?'אין קבלה':'')]);}
+      expRows.push([i+1,e.date,e.desc,e.cat,e.vat?_acN(e.amount-e.vat):'',e.vat?_acN(e.vat):'',_acN(e.amount),e.pct,_acN(e.ra),e.vat?e.vpct:'',e.vat?_acN(e.rv):'',e.pay,e.by,names.join(' ; ')||'אין קבלה']);}
     expRows.push([],['סה"כ','','','','',_acN(exp.reduce((s,x)=>s+x.vat,0)),_acN(exp.reduce((s,x)=>s+x.amount,0)),'',_acN(exp.reduce((s,x)=>s+x.ra,0)),'',_acN(_acVatBal(inc,exp).e),'','','']);
     files.unshift({name:'הכנסות_'+P+'.csv',data:_acCsv(incRows)},{name:'הוצאות_'+P+'.csv',data:_acCsv(expRows)});
     try{if(btn)btn.textContent='⏳ PDF…';files.unshift({name:'דוח_'+P+'.pdf',data:new Uint8Array(await (await _dnPdfBlob(_acReportHtml())).arrayBuffer())});}
