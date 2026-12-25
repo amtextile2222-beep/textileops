@@ -51,10 +51,10 @@ async function acLoad(){
   if(!db||!S.fbConnected){box.innerHTML='<div style="color:var(--red-txt)">⚠ אין חיבור</div>';return;}
   box.innerHTML='<div style="color:var(--txt3);padding:12px">⏳ טוען…</div>';
   const[y,mo]=to.split('-').map(Number),d0=from+'-01',d1=to+'-'+pad2(new Date(y,mo,0).getDate());
-  let man=[],trans=[];
+  let man=[],trans=[];const tx={};
   try{
     const[cfg,tp,mds]=await Promise.all([fbGet('adminSettings','acct'),fbGet('adminSettings','transport'),Promise.all(months.map(k=>fbGet('adminSettings','acct_'+k))),_pfLoad()]);
-    _acCfg={xcats:cfg?.xcats||[],novar:!!cfg?.novar,cars:cfg?.cars||[],xitems:cfg?.xitems||[]};_acVatM={...(cfg?.vat||{})};_acSup={...(cfg?.sup||{})};_acPctM={...(cfg?.pct||{})};_acSupP={...(cfg?.supP||{})};
+    _acCfg={xcats:cfg?.xcats||[],novar:!!cfg?.novar,cars:cfg?.cars||[],xitems:cfg?.xitems||[]};_acVatM={...(cfg?.vat||{})};_acSup={...(cfg?.sup||{})};_acPctM={...(cfg?.pct||{})};_acSupP={...(cfg?.supP||{})};_acTx={pts:2.25,ded:0,...(cfg?.tx||{})};mds.forEach((md,i)=>{if(md?.tax)tx[months[i]]=md.tax;});
     mds.forEach((md,i)=>(Array.isArray(md?.man)?md.man:[]).forEach(x=>man.push({...x,mo:months[i]})));
     _trPrices=tp?.p||{};_trTrips=Array.isArray(tp?.trip)?tp.trip:[];_trNoTrip=Array.isArray(tp?.noTrip)?tp.noTrip:[];
     await _trLoadIntake(d0,d1,true);
@@ -67,7 +67,7 @@ async function acLoad(){
   const wexp=(S.workerExpenses||[]).filter(e=>inR(e.date)).map(e=>({src:'w',key:'w:'+e.id,id:e.id,ck:e.cat||'_none',date:e.date,desc:e.desc||'',cat:e.cat?expCatName(e.cat):'',amount:+e.amount||0,by:e.workerName||'',pay:_acPay(e),photo:e.photo||''}));
   const vexp=(S.costs?.variableExpenses||[]).filter(e=>months.includes(vexpMonth(e))).map(e=>({src:'v',key:'v:'+(e.date||'')+'|'+(+e.amount||0)+'|'+(e.desc||''),date:e.date||'',desc:e.desc||'',
     cat:'הוצאה משתנה (עלויות)'+(e.month&&e.month!==String(e.date||'').slice(0,7)?' · נזקף ל-'+e.month:''),amount:+e.amount||0,by:'',pay:'',photo:''}));
-  _acD={from,to,months,d0,d1,inc,wexp,vexp,trans,man};_acDraw();
+  _acD={from,to,months,d0,d1,inc,wexp,vexp,trans,man,tx};_acDraw();
 }
 // כל ההוצאות לפי הבחירה ב-⚙ (כולל שורות שהוסרו ידנית — x=true)
 function _acExpAll(){
@@ -98,6 +98,7 @@ function _acDraw(){
     <div class="card" style="flex:1;min-width:140px;margin:0"><div style="font-size:11px;color:var(--txt3)">💸 הוצאות (${exp.length})</div><div style="font-size:18px;font-weight:700">${dnMoney(sum(exp,'amount'))}</div>${sum(exp,'ra')<sum(exp,'amount')-0.004?`<div id="ac-rec" style="font-size:12px;font-weight:600">מוכר ${dnMoney(sum(exp,'ra'))}</div>`:''}<div style="font-size:11px;color:var(--txt3)">מע"מ מוכר ${dnMoney(vb.e)}</div><div style="font-size:11px;color:${noImg?'var(--amber-txt)':'var(--txt3)'}">${noImg?'⚠ '+noImg+' בלי צילום קבלה':'לכולן יש צילום'}</div></div>
     <div class="card" style="flex:1;min-width:140px;margin:0"><div style="font-size:11px;color:var(--txt3)">🧮 מע"מ ${vb.d<0?'להחזר':'לתשלום'} (הערכה)</div><div id="ac-vat-d" style="font-size:18px;font-weight:700">${dnMoney(Math.abs(vb.d))}</div><div style="font-size:11px;color:${noVat?'var(--amber-txt)':'var(--txt3)'}">${noVat?'⚠ '+noVat+' הוצאות בלי מע"מ רשום':'הכנסות פחות הוצאות'}</div></div>
   </div>
+  ${_txHtml()}
   <details class="card" style="margin-bottom:12px"><summary class="sec" style="cursor:pointer;margin:0">⚙ מה נכנס לדוח ההוצאות</summary>
     <div style="font-size:12px;font-weight:600;margin:10px 0 6px">סוגי הוצאות (מלשונית ההוצאות)</div>
     <div>${cats.map(x=>chip(!c.xcats.includes(x.k),esc(x.n),`acCfgSet('cat','${escj(x.k)}',this.checked)`)).join('')}${chip(!c.xcats.includes('_none'),'בלי סוג',"acCfgSet('cat','_none',this.checked)")}</div>
