@@ -24,7 +24,7 @@ function pfPayCell(d){
 function openInvChecks(no){
   if(!_canPricing())return;
   const d=_pfList.find(x=>x._id===String(no));if(!d)return;
-  _chkNo=String(no);_chkImgs=[];_chkEdit=null;_taxImgs=[];
+  _chkNo=String(no);_chkImgs=[];_chkEdit=null;_taxImgs=[];_taxEd='';
   document.getElementById('chk-wrap')?.remove();
   const wrap=document.createElement('div');wrap.id='chk-wrap';
   wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:10002;padding:16px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
@@ -138,15 +138,17 @@ function renderTaxInvs(){
           ${_hypActs(d,t)}
           ${+t.imgs&&!(t.uuid&&+t.imgs===1&&t.file)?`<button class="btn" style="font-size:11px;padding:4px 8px" onclick="chkShowImgs('${escj(t.id)}')">📷 ${+t.imgs}</button>`:''}
           ${!d.void&&(+t.imgs||0)<CHK_IMG_MAX?`<button class="btn" style="font-size:11px;padding:4px 8px" title="צרף צילום של חשבונית המס" onclick="_taxAttId='${escj(t.id)}';document.getElementById('tx-att').click()">📎</button>`:''}
+          ${isMgr&&!d.void&&!t.uuid&&!t.hyp?`<button class="btn" style="font-size:11px;padding:4px 8px" title="עריכת הרישום" onclick="_taxEd='${escj(t.id)}';renderInvChecks();document.getElementById('te-box')?.scrollIntoView({block:'center'})">✏️</button>`:''}
           ${isMgr?`<button class="btn" style="font-size:11px;padding:4px 8px;color:var(--red-txt)" onclick="delTaxInv('${escj(t.id)}')">🗑</button>`:''}
         </td>
       </tr>`).join('')}</tbody></table></div>`:''}
+    ${_taxEdHtml(d,inp,hd)}
     ${hypBox(d)}
     ${d.void||left<=0.009||_hypPendOf(d)?'':`<details style="margin-top:8px;border:1px dashed var(--brd);border-radius:8px;padding:6px 9px"${list.length||_hypOn()?'':' open'}>
       <summary style="font-size:13px;font-weight:600;cursor:pointer">➕ רישום חשבונית מס מהפנקס</summary>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
         <div class="field" style="margin:0"><label>מספר</label><input id="tx-no" inputmode="numeric" style="${inp}"/></div>
-        <div class="field" style="margin:0"><label>תאריך</label><input id="tx-date" type="date" value="${todayStr()}" style="${inp}"/></div>
+        <div class="field" style="margin:0"><label>תאריך</label><input id="tx-date" type="date" value="${todayStr()}" oninput="document.getElementById('tx-dl').textContent=_dLong(this.value)" style="${inp}"/><div id="tx-dl" style="font-size:12px;font-weight:700;margin-top:3px">${_dLong(todayStr())}</div></div>
         <div class="field" style="margin:0"><label>סה"כ כולל מע"מ</label><input id="tx-total" type="number" step="0.01" inputmode="decimal" value="${left.toFixed(2)}" style="${inp}"/></div>
       </div>
       ${open.length?`<div style="font-size:12px;font-weight:600;margin-top:8px">על אילו שיקים? <span style="font-weight:400;color:var(--txt3)">(סימון ממלא את הסכום)</span></div>
@@ -164,7 +166,7 @@ function renderTaxInvs(){
   renderTaxThumbs();
 }
 // 📷 צילום חשבונית המס — בטופס הרישום (_taxImgs), או 📎 לרשומה קיימת (_taxAttId)
-let _taxImgs=[],_taxAttId='';
+let _taxImgs=[],_taxAttId='',_taxEd=''; // _taxEd = מזהה חשבונית המס שבעריכה
 // 📄 (06/12/2026) גם PDF (חשבונית שנסרקה/הורדה) — כל עמוד הופך לתמונה (pdf.js), עד max
 async function _fileToImgs(file,max){
   if(max<=0)return[];
@@ -247,6 +249,48 @@ async function saveTaxInv(){
   catch(e){showToast('⚠ השמירה נכשלה: '+(e.message||''),'var(--red-txt)',6000);return;}
   _taxImgs=[];
   showToast('🧾 חשבונית מס '+no+' נרשמה — '+dnMoney(total));
+  renderInvChecks();renderProformaList();renderChecksReport();
+}
+// 📅 התאריך במילים — השדה מוצג לפי שפת הדפדפן (חודש/יום), וכך נרשמו חשבוניות בחודש הלא נכון (25/12/2026)
+const _dLong=v=>{const[y,m,d]=String(v||'').split('-').map(Number);return y&&m&&d?d+' ב'+['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'][m-1]+' '+y:'';};
+// ✏️ עריכת רישום של חשבונית מס מהפנקס (25/12/2026, בקשת המשתמש) — מנהל. אותו מזהה ⇒ הצילומים נשארים. מסמך שהופק ב-Hyp לא נערך.
+function _taxEdHtml(d,inp,hd){
+  const t=_taxEd&&(d.taxInvs||[]).find(x=>x.id===_taxEd);if(!t||d.void||t.uuid||t.hyp||S.user?.role!=='manager')return '';
+  const ch=(d.checks||[]).filter(c=>!(d.taxInvs||[]).some(x=>x.id!==t.id&&(x.chkIds||[]).includes(c.id)));
+  return `<div id="te-box" style="margin-top:8px;border:2px solid var(--amber-txt);border-radius:8px;padding:9px">
+    <div style="font-size:13px;font-weight:700">✏️ עריכת חשבונית מס ${esc(String(t.no))}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px">
+      <div class="field" style="margin:0"><label>מספר</label><input id="te-no" inputmode="numeric" value="${esc(String(t.no))}" style="${inp}"/></div>
+      <div class="field" style="margin:0"><label>תאריך (כמו בפנקס)</label><input id="te-date" type="date" value="${esc(t.date||'')}" oninput="document.getElementById('te-dl').textContent=_dLong(this.value)" style="${inp}"/><div id="te-dl" style="font-size:12px;font-weight:700;margin-top:3px">${_dLong(t.date)}</div></div>
+      <div class="field" style="margin:0"><label>סה"כ כולל מע"מ</label><input id="te-total" type="number" step="0.01" inputmode="decimal" value="${(+t.total||0).toFixed(2)}" style="${inp}"/></div>
+    </div>
+    ${ch.length?'<div style="font-size:12px;font-weight:600;margin-top:8px">על אילו שיקים?</div>'+ch.map(c=>`<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:4px;cursor:pointer"><input type="checkbox" class="te-chk" value="${esc(c.id)}" ${(t.chkIds||[]).includes(c.id)?'checked':''} style="width:auto"/> שיק ${esc(c.chk)} · פירעון ${hd(c.due)} · ${dnMoney(c.amount)}</label>`).join(''):''}
+    <div style="font-size:11px;color:var(--txt3);margin-top:6px">הצילום נשאר. משנה רק את הרישום כאן, לא את הפנקס.</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="te-go" style="flex:1" onclick="saveTaxEdit()">💾 שמור שינויים</button><button class="btn" onclick="_taxEd='';renderInvChecks()">ביטול</button></div>
+  </div>`;
+}
+async function saveTaxEdit(){
+  const d=_chkD(),id=_taxEd,t=(d?.taxInvs||[]).find(x=>x.id===id);if(!t||d.void||t.uuid||t.hyp||S.user?.role!=='manager')return;
+  if(!db||!S.fbConnected){showToast('⚠ אין חיבור — לא נשמר','var(--red-txt)');return;}
+  const $=i=>document.getElementById(i),no=$('te-no').value.trim(),date=$('te-date').value,total=Math.round((parseFloat($('te-total').value)||0)*100)/100;
+  if(!no){alert('יש להזין את מספר חשבונית המס');return;}
+  if(!date){alert('יש לבחור תאריך');return;}
+  if(!(total>0)){alert('יש להזין סכום');return;}
+  if(no!==String(t.no)&&_pfList.some(x=>(x.taxInvs||[]).some(y=>y!==t&&String(y.no)===no))&&!confirm('חשבונית מס '+no+' כבר רשומה. לשמור בכל זאת?'))return;
+  const left=Math.round((taxLeft(d)+(+t.total||0))*100)/100;
+  if(total>left+0.009&&total!==+t.total&&!confirm('הסכום ('+dnMoney(total)+') גבוה ממה שנשאר בלי חשבונית מס ('+dnMoney(Math.max(0,left))+'). לשמור בכל זאת?'))return;
+  const f={no,date,total,chkIds:[...document.querySelectorAll('.te-chk:checked')].map(x=>x.value),editedBy:S.user?.name||'',editedAt:Date.now()};
+  if(total!==+t.total){const p=+(t.vatPct??d.vatPct??S.settings?.vatPct??18)||0;f.net=Math.round(total/(1+p/100)*100)/100;f.vat=Math.round((total-f.net)*100)/100;}
+  const b=$('te-go');b.disabled=true;b.textContent='⏳ שומר…';
+  try{d.taxInvs=await _chkTx(arr=>{if(!arr.some(x=>x.id===id))throw new Error('הרישום כבר לא קיים');return arr.map(x=>x.id===id?{...x,...f}:x);},'taxInvs');}
+  catch(e){showToast('⚠ השמירה נכשלה: '+(e.message||''),'var(--red-txt)',6000);b.disabled=false;b.textContent='💾 שמור שינויים';return;}
+  _taxEd='';
+  // ☑ הוסרה מדוח רואה החשבון ועברה לחודש אחר ⇒ חוזרת לדוח (ההסרה הייתה לתקופה הישנה)
+  if(date.slice(0,7)!==String(t.date).slice(0,7))try{
+    const k='i:'+d._id+'_'+id,c=await fbGet('adminSettings','acct');
+    if((c?.xitems||[]).includes(k)){const l=c.xitems.filter(x=>x!==k);await fbSet('adminSettings','acct',{xitems:l});_acCfg.xitems=l;}
+  }catch(e){showToast('⚠ נשמר, אבל בדוק בלשונית רואה חשבון שהחשבונית מסומנת ☑','var(--amber-txt)',7000);}
+  showToast('✅ חשבונית מס '+no+' — '+_dLong(date));
   renderInvChecks();renderProformaList();renderChecksReport();
 }
 async function delTaxInv(id){
