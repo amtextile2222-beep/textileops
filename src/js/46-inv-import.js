@@ -139,7 +139,7 @@ function _abOpen(){
   document.getElementById('ab-wrap')?.remove();
   const w=document.createElement('div');w.id='ab-wrap';
   w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10001;padding:10px';
-  w.innerHTML=`<div class="card" style="width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column;margin:0"><div class="sec">📥 הוספת חשבוניות</div>
+  w.innerHTML=`<div class="card" style="width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column;margin:0"><div class="sec">📨 אישור חשבוניות מהבוט</div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:8px">בדוק כל שורה מול החשבונית לפני השמירה. הקריאה נעשית במכשיר הזה — הקבצים לא נשלחים לשום אתר אחר.</div>
     <div id="ab-list" style="overflow:auto;flex:1">${_abR.map(r=>`<div id="ab-${r.i}" style="border:1px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:8px"></div>`).join('')}</div>
     <div id="ab-sum" style="font-size:13px;font-weight:600;margin:8px 0"></div>
