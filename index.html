@@ -27629,7 +27629,8 @@ function _abDates(t){
   return out;
 }
 const _AB_SUP=[[/anthropic/i,'Anthropic'],[/cellcom|סלקום/i,'סלקום'],[/bezeq|בזק החברה/i,'בזק'],[/פז קמעונאות|(^|\s)פז(\s|$)/,'פז — דלק'],[/סונול/,'סונול — דלק'],[/דור אלון/,'דור אלון — דלק'],[/דלק חברת|חברת הדלק/,'דלק'],
-  [/חברת החשמל/,'חברת החשמל'],[/partner|פרטנר/i,'פרטנר'],[/pelephone|פלאפון/i,'פלאפון'],[/hyp\b|היפ/i,'Hyp'],[/google/i,'Google'],[/בוקש/,'בוקש — הובלות']];
+  [/חברת החשמל/,'חברת החשמל'],[/partner|פרטנר/i,'פרטנר'],[/pelephone|פלאפון/i,'פלאפון'],[/hyp\b|היפ/i,'Hyp'],[/google/i,'Google'],[/בוקש/,'בוקש — הובלות'],
+  [/כביש\s*6(?!\d)|דרך ארץ היי/,'דרך ארץ — כביש 6','557972627']]; // השלישי = ח.פ כשהוא לא מופיע כטקסט בקובץ (לזיכרון השם והאחוז)
 // rows = מערך שורות, כל שורה מערך מילים/קטעים
 function _abParse(rows,o){
   o=o||{};const L=rows.map(r=>r.join(' ')),all=L.join('\n'),own=String(S.settings?.taxId||'').replace(/\D/g,''),r={sup:'',no:'',date:'',amt:0,vat:0,sid:'',notes:[],pay:''};
@@ -27650,14 +27651,15 @@ function _abParse(rows,o){
   // מספר חשבונית + ח.פ הספק
   const mq=/\b(\d{9})\d{15}\b/.exec(all)||(/מקאסה|للمقاصة|התחשבנות/.test(all)&&/\b(\d{9})\d{13,17}\b/.exec(all));
   if(mq){r.no=mq[0].slice(-5).replace(/^0+/,'')||mq[0];r.sid=mq[1];r.full=mq[0];r.notes.push('🇵🇸 חשבונית מקאסה — מע"מ 16%.');}
-  else{const m=/חשבונית מספר\s*[:.]?\s*(\d{4,})/.exec(all)||/(?:invoice|receipt) number\s*[:#]?\s*([A-Za-z0-9][\w -]{3,24}?)(?=\s*$)/im.exec(all)||/חשבון (?:מספר|מס.?)\s*[:.]*\s*(\d{4,})/.exec(all)||/חשבונית מס[^\n]*\n?[^\n\d]*(\d{6,})/.exec(all);
+  else{const nt=all.replace(/מספר\s*ה?לקוח[^\d\n]{0,6}[\d\/-]+/g,' '); // מספר לקוח אינו מספר חשבונית (כביש 6)
+    const m=/חשבונית מס\s*(?:\/\s*קבלה\s*)?(?:מספר|מס['׳`])\s*[:.]*\s*(\d[\d-]{3,}\d)/.exec(nt)||/חשבונית מספר\s*[:.]?\s*(\d{4,})/.exec(nt)||/(?:invoice|receipt) number\s*[:#]?\s*([A-Za-z0-9][\w -]{3,24}?)(?=\s*$)/im.exec(nt)||/חשבון (?:מספר|מס.?)\s*[:.]*\s*(\d{4,})/.exec(nt)||/חשבונית מס[^\n]*\n?[^\n\d]*(\d{6,})/.exec(nt);
     r.no=m?m[1].replace(/\s*-\s*/g,'-').trim():'';
     const re=/(?:ח\s*\.?\s*[פצ]|ע\s*\.?\s*מ|עוסק\S*)[^\d\n]{0,14}(\d{9})(?!\d)/g;let h;while((h=re.exec(all)))if(h[1]!==own){r.sid=h[1];break;}}
   // ספק
   r.sup=(r.sid&&_acSup[r.sid])||'';
   if(!r.sup&&mq){const i=L.findIndex(x=>/שם המוכר/.test(x));r.sup=i>=0&&rows[i+1]?rows[i+1][0]:'';}
-  if(!r.sup){const s=_AB_SUP.find(x=>x[0].test(all));r.sup=s?s[1]:'';}
-  if(!r.sup)for(const row of rows){const c=row.find(x=>/בע["״]?מ|\b(Inc|LLC|Ltd|PBC|GmbH|Limited)\b/i.test(x)&&x.length<60);if(c){r.sup=c.trim();break;}}
+  if(!r.sup){const s=_AB_SUP.find(x=>x[0].test(all));if(s){if(!r.sid&&s[2])r.sid=s[2];r.sup=(r.sid&&_acSup[r.sid])||s[1];}}
+  if(!r.sup)for(const row of rows){const c=row.find(x=>/בע["״]?מ|\b(Inc|LLC|Ltd|PBC|GmbH|Limited)\b/i.test(x)&&x.length<60);if(!c)continue;const t=c.replace(/בע["״]?מ|[^\p{L}]/gu,'').length>1?c:row.join(' ');if(t.length<60&&t.replace(/בע["״]?מ|[^\p{L}]/gu,'').length>1){r.sup=t.trim();break;}}
   if(/דלק|אוקטן|סולר|בנזין/.test(r.sup+' '+all))r.notes.push('⛽ דלק — רואה החשבון קובע כמה מהמע"מ מותר לקזז.');
   const pg=/עמוד\s*1\s*מתוך\s*(\d+)/.exec(all);if(pg&&+pg[1]>1&&o.pages===1)r.notes.push('📄 בקובץ רק עמוד 1 מתוך '+pg[1]+'.');
   if(o.ocr)r.notes.unshift(t?'🔍 נקרא מתמונה — בדוק את המספרים.':'✍ לא הצלחתי לקרוא את הסכומים — הקלד מהצילום.');
@@ -27694,14 +27696,17 @@ async function _abReadFile(f){
   }finally{URL.revokeObjectURL(url);}
 }
 // כפילות (26/12/2026, בקשת המשתמש) — רק מול חשבוניות שכבר נרשמו מהבוט ומול שאר הקבצים בחלון, לא מול לשונית ההוצאות/העלויות.
-// hard = אותו מספר חשבונית אצל אותו ספק (או באותו סכום) ⇒ ☑ יורד אוטומטית · אחרת אותו סכום בהפרש של עד 31 יום ⇒ הערה אפורה בלבד
+// hard = אותו מספר חשבונית + אותו סכום (או אותו ספק ותאריך) ⇒ ☑ יורד אוטומטית · אותו ספק ומספר אבל סכום ותאריך אחרים ⇒ כנראה המספר נקרא לא נכון (כביש 6: מספר לקוח)
+// · אותו סכום בהפרש של עד 31 יום ⇒ הערה אפורה בלבד
 const _abNo=s=>String(s||'').replace(/[^\p{L}\p{N}]/gu,'').replace(/^0+/,'').toLowerCase();
 function _abDup(r){
   if(r.wait)return null;
-  const a=_acR2(r.amt),no=_abNo(r.no),same=(n,sup,am)=>no&&_abNo(n)===no&&((r.sup&&sup===r.sup)||(a>0&&_acR2(am)===a)),dd=d=>String(d||'').split('-').reverse().join('/');
-  const man=_abMan.concat(_acD.man),m=man.find(x=>same(x.no,String(x.desc||'').split(' · ')[0],x.amount));
+  const a=_acR2(r.amt),no=_abNo(r.no),sn=(n,sup)=>no&&_abNo(n)===no&&r.sup&&sup===r.sup,same=(n,sup,am,d)=>no&&_abNo(n)===no&&((a>0&&_acR2(am)===a)||(sn(n,sup)&&(!(a>0)||d===r.date))),ms=x=>String(x.desc||'').split(' · ')[0],dd=d=>String(d||'').split('-').reverse().join('/');
+  const man=_abMan.concat(_acD.man),m=man.find(x=>same(x.no,ms(x),x.amount,x.d));
   if(m)return{hard:true,t:'⛔ החשבונית הזו כבר רשומה: '+(m.desc||'')+' · '+dd(m.d)+' · '+dnMoney(m.amount)+(r.f._tg?'. אפשר למחוק אותה כאן ב-🗑 — הרשומה תישאר בדוח.':'')};
-  if(_abR.some(x=>x!==r&&x.on&&!x.wait&&x.i<r.i&&same(x.no,x.sup,x.amt)))return{hard:true,t:'⛔ אותה חשבונית כבר מופיעה למעלה ברשימה'+(r.f._tg?'. אפשר למחוק את העותק הזה ב-🗑.':'')};
+  const oth=_abR.filter(x=>x!==r&&x.on&&!x.wait);
+  if(oth.some(x=>x.i<r.i&&same(x.no,x.sup,x.amt,x.date)))return{hard:true,t:'⛔ אותה חשבונית כבר מופיעה למעלה ברשימה'+(r.f._tg?'. אפשר למחוק את העותק הזה ב-🗑.':'')};
+  if(man.some(x=>sn(x.no,ms(x)))||oth.some(x=>sn(x.no,x.sup)))return{num:true,t:'⚠ מספר החשבונית זהה לחשבונית אחרת של אותו ספק, אבל הסכום או התאריך שונים. זו כנראה חשבונית אחרת — בדוק את המספר ב-👁.'};
   if(!(a>0)||!r.date)return null;
   const s=man.find(x=>_acR2(x.amount)===a&&Math.abs(Date.parse(x.d)-Date.parse(r.date))<=31*864e5);
   return s?{t:'ℹ יש חשבונית אחרת באותו סכום: '+(s.desc||'')+' · '+dd(s.d)+'. אם זו קנייה אחרת, אפשר לשמור.'}:null;
@@ -27755,7 +27760,7 @@ function _abRow(r){
 function _abNote(r){
   const n=document.getElementById('ab-n-'+r.i);if(!n)return;
   const e=_abErr(r),d=_abDup(r),out=r.date&&!_acD.months.includes(r.date.slice(0,7));
-  n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(r.on&&_acPcLow(r.pe,r.pv)?`<div style="color:var(--red-txt)">⚠ אחוז מוכר נמוך מאוד: ${esc(_acPcLowTxt(r.pe,r.pv))}. הכול מוכר = 100 או ריק.</div>`:'')+(d?`<div style="color:var(--${d.hard?'red-txt':'txt3'})${d.hard?';font-weight:600':''}">${esc(d.t)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
+  n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(r.on&&_acPcLow(r.pe,r.pv)?`<div style="color:var(--red-txt)">⚠ אחוז מוכר נמוך מאוד: ${esc(_acPcLowTxt(r.pe,r.pv))}. הכול מוכר = 100 או ריק.</div>`:'')+(d?`<div style="color:var(--${d.hard?'red-txt':d.num?'amber-txt':'txt3'})${d.hard?';font-weight:600':''}">${esc(d.t)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
     +(r.pay&&r.date!==r.pay?`<button class="btn" style="font-size:12px;padding:3px 10px;margin-top:4px" onclick="_abSet(${r.i},'date','${r.pay}');_abRow(_abR[${r.i}])">📅 רשום לפי יום התשלום</button>`:'')+(out?`<div style="color:var(--txt3)">📅 התאריך מחוץ לתקופה הפתוחה — יירשם בחודש ${esc(r.date.slice(0,7))}.</div>`:'');
 }
 function _abPc(i){const r=_abR[i],p=_acPcRead('ab-pc-'+i);if(!r)return;r.pe=p.e;r.pv=p.v;r.pBad=p.bad;_abR.forEach(_abNote);_abSum();}
