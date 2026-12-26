@@ -13,9 +13,9 @@ function openPatScan(pid){
   document.getElementById('ps-wrap')?.remove();
   const w=document.createElement('div');w.id='ps-wrap';
   w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:10001;padding:12px;overflow-y:auto';
-  document.body.appendChild(w);renderPatScan();
+  document.body.appendChild(w);renderPatScan();_bdLoad();
 }
-function psClose(){document.getElementById('ps-wrap')?.remove();_ps=null;}
+function psClose(){bdCamStop();document.getElementById('ps-wrap')?.remove();_ps=null;}
 function _psSave(){if(!_ps)return;const r=v=>Math.round(v*10)/10,rp=l=>l.map(v=>[r(v[0]),r(v[1])]);
   try{localStorage.setItem(_psKey(_ps.pid),JSON.stringify({style:_ps.style,size:_ps.size,paper:_ps.paper,tol:_ps.tol,lightBg:_ps.lightBg,
     pcs:_ps.pcs.map(q=>({id:q.id,n:q.n,q:q.q,pts:rp(q.pts),nt:rp(q.nt),gr:q.gr?rp(q.gr):null,...(q.iv?{iv:1}:{})}))}));}catch(e){}}
@@ -30,6 +30,8 @@ function renderPatScan(){
     +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'
     +'<div style="font-size:16px;font-weight:800;flex:1;min-width:180px">📐 סריקת גזרה · مسح الباترون'+(p?' · '+esc(p.cust)+'/'+esc(p.prod):'')+'</div><button class="btn" aria-label="סגור · إغلاق" title="סגור · إغلاق" style="font-size:18px;padding:4px 14px" onclick="psClose()">✕</button><span style="flex-basis:100%"></span>'
     +'<label class="btn" style="font-size:12px;cursor:pointer">📷 '+(_ps.ph.length?'תמונה נוספת · صورة أخرى':'צלם / בחר תמונה · صوّر / اختر صورة')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="psPick(this)"></label>'
+    +'<button class="btn" style="font-size:12px" onclick="bdCam(\'ps\')">🎥 מצלמה מחוברת · كاميرا</button>'
+    +(S.user?.role==='manager'?'<button class="btn" style="font-size:12px" onclick="openBoard()">🎯 לוח סריקה</button>':'')
     +'<label class="btn" style="font-size:12px;cursor:pointer">📂 מקובץ פלוטר (+MRK) · من ملف البلوتر<input type="file" accept=".hpg,.plt,.hpgl,.mrk,.HPG,.PLT,.MRK" multiple style="display:none" onchange="psPlt(this)"></label>'
     +(p?.mrkMap?.plt?'<button class="btn" style="font-size:12px" onclick="psFromMrk()">🧵 ממפת הפריסה · من خريطة الفرش</button>':'')
     +(_ps.pcs.length?'<button class="btn primary" style="font-size:12px" onclick="psExport()">💾 DXF לאופטקס · لأوبتكس</button>':'')
@@ -38,7 +40,7 @@ function renderPatScan(){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
     +'<label style="'+lbl+'">שם הדגם · اسم الموديل<input value="'+esc(_ps.style)+'" oninput="_ps.style=this.value;_psSave()" style="'+inp+';width:150px" dir="ltr"></label>'
     +'<label style="'+lbl+'">מידה · المقاس<input value="'+esc(_ps.size)+'" oninput="_ps.size=this.value;_psSave()" style="'+inp+';width:70px" dir="ltr"></label>'
-    +'<label style="'+lbl+'">דף ייחוס · ورقة المرجع<select onchange="_ps.paper=this.value;_psSave()" style="'+inp+'">'+Object.keys(PS_PAPER).map(k=>'<option'+(k===_ps.paper?' selected':'')+'>'+k+'</option>').join('')+'</select></label>'
+    +'<label style="'+lbl+'">דף ייחוס · ورقة المرجع<select onchange="_ps.paper=this.value;_psSave();renderPatScan()" style="'+inp+'">'+Object.keys(PS_PAPER).map(k=>'<option'+(k===_ps.paper?' selected':'')+'>'+k+'</option>').join('')+'<option value="BOARD"'+(_ps.paper==='BOARD'?' selected':'')+'>🎯 לוח סריקה · لوح المسح</option>'+'</select></label>'
     +'<label style="'+lbl+'">החלקה · التنعيم<select onchange="psTol(+this.value)" style="'+inp+'">'+[0.3,0.5,1,2].map(v=>'<option value="'+v+'"'+(v===_ps.tol?' selected':'')+'>'+v+' מ"מ</option>').join('')+'</select></label></div>'
     +(_plOld(_ps.pcs)?'<div style="font-size:14px;font-weight:700;padding:8px;margin-bottom:8px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+PL_OLD+'</div>':'')
     +(_ps.src?'<div style="font-size:14px;font-weight:700;margin-bottom:6px">👆 לחץ על 4 הפינות של דף ה-'+_ps.paper+' ('+_ps.cor.length+'/4) · اضغط على زوايا الورقة الأربع'
@@ -51,8 +53,13 @@ function renderPatScan(){
         +'<button class="btn" style="font-size:12px" onclick="_ps.thrAdj=0;psRedetect()">🔄 זהה מחדש · إعادة التعرف</button></div>'
         +(_psWarn(ph)?'<div style="font-size:12px;padding:6px 8px;margin-bottom:6px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)">⚠ '+_psWarn(ph)+'</div>':'')
         +'<div style="font-size:12px;color:var(--txt3);margin-bottom:4px">'+({sel:'לחץ על חלק כדי לבחור אותו. · اضغط على قطعة لاختيارها.',nt:'בחר חלק, ולחץ על הקו שלו במקום חיתוך הסימון. לחיצה על סימון קיים מוחקת אותו. · اختر قطعة واضغط على حافتها مكان النوتش. الضغط على نوتش موجود يحذفه.',gr:'בחר חלק, ולחץ על שתי נקודות לאורך כיוון החוט. · اختر قطعة واضغط على نقطتين على طول اتجاه الخيط.'}[_ps.mode])
-        +' · '+ph.ppm.toFixed(1)+' פיקסלים למ"מ · بكسل/مم</div>'
+        +' · '+ph.ppm.toFixed(1)+' פיקסלים למ"מ · بكسل/مم'+(ph.info?' · '+ph.info:'')+'</div>'
         +'<canvas id="ps-cv" onclick="_psClick(event)" style="width:100%;height:auto;display:block;cursor:crosshair;border-radius:8px;touch-action:manipulation"></canvas>'
+      :_ps.paper==='BOARD'?'<div style="padding:16px;font-size:14px;line-height:1.8;color:var(--txt2)">'+(_bdGet()?'<b>סריקה מול הלוח · المسح على اللوح</b><br>'
+        +'1. מניחים את הגזרה שטוחה בתוך המסגרת של הסימונים, <b>בלי לכסות סימון</b>. · ضع الباترون مسطحاً داخل إطار العلامات دون تغطية أي علامة.<br>'
+        +'2. על לוח עומד: מגנטים <b>לבנים בתוך</b> הגזרה, לא על הקצה ולא על חריץ. · مغناطيس أبيض داخل القطعة، ليس على الحافة.<br>'
+        +'3. מצלמים את כל הלוח — החלקים מזוהים לבד, בלי לסמן פינות. · صوّر اللوح كله — يتم التعرف على القطع تلقائياً.'
+        :'⚠ <b>הלוח עוד לא מכויל · اللوح غير معاير بعد</b><br>'+(S.user?.role==='manager'?'לחץ "🎯 לוח סריקה" למעלה: הדפסת הסימונים, הדבקה וכיול.':'המנהל צריך לכייל את הלוח. · يجب على المدير معايرة اللوح.'))+'</div>'
       :'<div style="padding:16px;font-size:14px;line-height:1.8;color:var(--txt2)"><b>איך מצלמים · كيف نصوّر</b><br>'
         +'1. מניחים את הגזרה שטוחה על משטח <b>כהה</b> (שולחן או בד כהה). · ضع الباترون على سطح غامق.<br>'
         +'2. לידה דף '+_ps.paper+' לבן — <b>לא נוגע</b> בגזרה, והצד הארוך שלו בכיוון החוט. · ورقة A4 بجانبه دون أن تلمسه.<br>'
@@ -66,7 +73,10 @@ function renderPatScan(){
     +'</div>';
   _psDraw();_psList();
 }
+// צילום מוכן (קובץ / מצלמה): לוח ⇒ ישר לזיהוי; דף ⇒ סימון 4 פינות
+function _psGot(c){if(_ps.paper==='BOARD'){_bdWarp(c);return;}const k=Math.min(1,2400/Math.max(c.width,c.height));if(k<1){const d=document.createElement('canvas');d.width=Math.round(c.width*k);d.height=Math.round(c.height*k);d.getContext('2d').drawImage(c,0,0,d.width,d.height);c=d;}_ps.src=c;_ps.cor=[];renderPatScan();}
 function psPick(inp){const f=inp.files?.[0];inp.value='';if(!f||!_ps)return;
+  if(_ps.paper==='BOARD'){_bdFile(f,c=>{if(_ps)_psGot(c);});return;}
   const u=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{const M=2400,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);_ps.src=c;_ps.cor=[];renderPatScan();};
@@ -106,9 +116,9 @@ function _psWarp(){
   _psDetect();renderPatScan();
 }
 // אזהרת "נחתך בקצה" — רק כשנשאר חלק כזה (חלק שנמחק — האזהרה יורדת)
-const PS_CUTW='חלק נחתך בקצה התמונה · قطعة مقصوصة عند حافة الصورة';
+const PS_CUTW='חלק נחתך בקצה התמונה או נוגע בסימון · قطعة مقصوصة عند الحافة أو تلمس علامة';
 function _psWarn(ph){const w=(ph.warn||'').split(' · '+PS_CUTW).join('').split(PS_CUTW).join('').replace(/^ · | · $/g,'');
-  return [w,_ps.pcs.some(q=>q.ph===_ps.cur&&q.cut)?PS_CUTW:''].filter(Boolean).join(' · ');}
+  return [ph.bw,w,_ps.pcs.some(q=>q.ph===_ps.cur&&q.cut)?PS_CUTW:''].filter(Boolean).join(' · ');}
 function psRedetect(){const ph=_ps?.ph[_ps.cur];if(!ph)return;
   if(_ps.pcs.some(q=>q.ph===_ps.cur&&(q.nt.length||q.ed))&&!confirm('זיהוי מחדש ימחק את השינויים בחלקים של התמונה הזו. להמשיך? · إعادة التعرف ستحذف تعديلات قطع هذه الصورة. متابعة؟'))return;
   _psDetect();renderPatScan();}
@@ -117,6 +127,8 @@ function _psDetect(){
   if(!ph.thr){const hs=new Float64Array(256);let t=0;for(let i=0;i<n;i++)if(ins[i]){hs[g[i]]++;t++;} // Otsu
     let sum=0;for(let i=0;i<256;i++)sum+=i*hs[i];let sB=0,wB=0,best=-1,th=128;
     for(let i=0;i<256;i++){wB+=hs[i];if(!wB)continue;const wF=t-wB;if(!wF)break;sB+=i*hs[i];const bv=wB*wF*(sB/wB-(sum-sB)/wF)**2;if(bv>best){best=bv;th=i;}}
+    // לוח: בלי גזרה בהירה הסף היה נופל בתוך הרעש של המשטח ⇒ לפחות 25 מעל רמת הלוח
+    if(ph.bd&&!_ps.lightBg){let c=0,p=0;while(p<255&&(c+=hs[p])<t*.1)p++;th=Math.max(th,p+25);}
     ph.thr=th;}
   const th=Math.max(1,Math.min(254,ph.thr+(_ps.thrAdj||0))),lb=_ps.lightBg,m0=new Uint8Array(n);
   for(let i=0;i<n;i++)m0[i]=ins[i]&&(lb?g[i]<th:g[i]>th)?1:0;
@@ -128,7 +140,7 @@ function _psDetect(){
       if(x>0&&m[o-1]&&!lab[o-1]){lab[o-1]=nl;st[sp++]=o-1;}if(x<ow-1&&m[o+1]&&!lab[o+1]){lab[o+1]=nl;st[sp++]=o+1;}
       if(o>=ow&&m[o-ow]&&!lab[o-ow]){lab[o-ow]=nl;st[sp++]=o-ow;}if(o+ow<n&&m[o+ow]&&!lab[o+ow]){lab[o+ow]=nl;st[sp++]=o+ow;}}
     comps.push({id:nl,a,s:i,edge});}
-  const minA=1500*ppm*ppm,a4=ph.pw*ph.phh*ppm*ppm,ci=Math.floor((ph.pw/2-ph.x0)*ppm),cj=Math.floor((ph.phh/2-ph.y0)*ppm),la=ci>=0&&cj>=0&&ci<ow&&cj<oh?lab[cj*ow+ci]:0;
+  const minA=1500*ppm*ppm,a4=ph.pw*ph.phh*ppm*ppm,ci=Math.floor((ph.pw/2-ph.x0)*ppm),cj=Math.floor((ph.phh/2-ph.y0)*ppm),la=!ph.bd&&ci>=0&&cj>=0&&ci<ow&&cj<oh?lab[cj*ow+ci]:0;
   const warn=[];let k=_ps.pcs.filter(q=>q.ph!==_ps.cur).length;
   _ps.pcs=_ps.pcs.filter(q=>q.ph!==_ps.cur);if(_ps.sel&&!_ps.pcs.some(q=>q.id===_ps.sel))_ps.sel=null;
   comps.filter(c=>c.a>=minA).sort((a,b)=>b.a-a.a).forEach(c=>{
@@ -163,7 +175,20 @@ function _psDPo(P,tol){const n=P.length,keep=new Uint8Array(n);keep[0]=keep[n-1]
 function _psSimp(raw,hp){const n=raw.length,tol=Math.max(_ps?.tol||0.5,2.5*(hp||0));if(n<4)return raw.slice();
   const s=raw;
   let b=0,md=-1;s.forEach((q,i)=>{const d=(q[0]-s[0][0])**2+(q[1]-s[0][1])**2;if(d>md){md=d;b=i;}});
-  const r1=_psDPo(s.slice(0,b+1),tol),r2=_psDPo(s.slice(b).concat([s[0]]),tol);return _psOff(r1.slice(0,-1).concat(r2.slice(0,-1)),hp||0);}
+  const r1=_psDPo(s.slice(0,b+1),tol),r2=_psDPo(s.slice(b).concat([s[0]]),tol);return _psOff(_psCorn(s,r1.slice(0,-1).concat(r2.slice(0,-1))),hp||0);}
+// פינות (26/12/2026): הפישוט בוחר נקודה מעוגלת ליד הפינה (עד 1–2 מ"מ) ⇒ בין שני קטעים ישרים הפינה = מפגש הקווים המותאמים
+function _psCorn(raw,P){const n=P.length,N=raw.length;if(n<4)return P;const ix=new Map(raw.map((q,i)=>[q,i])),ln=P.map((a,k)=>{
+    const b=P[(k+1)%n],i=ix.get(a),j=ix.get(b),L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<15||i==null||j==null)return null;
+    const q=[];for(let t=i;t!==j;t=(t+1)%N){const v=raw[t];if(Math.hypot(v[0]-a[0],v[1]-a[1])>3&&Math.hypot(v[0]-b[0],v[1]-b[1])>3)q.push(v);}if(q.length<8)return null;
+    const mx=q.reduce((s,v)=>s+v[0],0)/q.length,my=q.reduce((s,v)=>s+v[1],0)/q.length;let xx=0,yy=0,xy=0;q.forEach(v=>{const u=v[0]-mx,w=v[1]-my;xx+=u*u;yy+=w*w;xy+=u*w;});
+    const an=.5*Math.atan2(2*xy,xx-yy),c=Math.cos(an),d=Math.sin(an),rms=Math.sqrt(q.reduce((s,v)=>s+((v[0]-mx)*d-(v[1]-my)*c)**2,0)/q.length);return rms>.3?null:[mx,my,c,d];});
+  // בין שני קטעים ישרים ארוכים: נקודה אחת, או כמה נקודות צפופות (עד 4 מ"מ) ⇒ נקודת המפגש. קטעים כמעט מקבילים (חריץ באמצע קו) — לא נוגעים
+  const st=ln.findIndex(Boolean);if(st<0)return P;const out=[];
+  for(let k=0;k<n;){const i=(st+k)%n,a=ln[i];let m=1,tot=0;while(m<n&&!ln[(i+m)%n]){const u=P[(i+m)%n],v=P[(i+m+1)%n];tot+=Math.hypot(v[0]-u[0],v[1]-u[1]);m++;}
+    const run=[];for(let t=1;t<=m;t++)run.push(P[(i+t)%n]);const b=ln[(i+m)%n];k+=m;let p=null;
+    if(b&&b!==a&&tot<=4){const de=a[2]*b[3]-a[3]*b[2];if(Math.abs(de)>=.12){const t=((b[0]-a[0])*b[3]-(b[1]-a[1])*b[2])/de,c=[a[0]+a[2]*t,a[1]+a[3]*t];if(run.every(v=>Math.hypot(c[0]-v[0],c[1]-v[1])<(run.length>1?4:2.5))&&run.some(v=>Math.hypot(c[0]-v[0],c[1]-v[1])<1.8))p=c;}}
+    if(p)out.push(p);else out.push(...run);}
+  return out.length>=3?out:P;}
 // הזזת פוליגון החוצה ב-d (לפי חוצה הזווית, חסום ל-3d בפינות חדות)
 function _psOff(P,d){const n=P.length;if(!d||n<3)return P;let A=0;P.forEach((v,i)=>{const u=P[(i+1)%n];A+=v[0]*u[1]-u[0]*v[1];});const sg=A>0?1:-1;
   const nr=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;return[sg*dy/L,-sg*dx/L];};
@@ -198,7 +223,7 @@ function _psDraw(){
     if(_ps.cor.length>1){x.beginPath();_ps.cor.forEach((v,i)=>i?x.lineTo(v[0],v[1]):x.moveTo(v[0],v[1]));x.stroke();}return;}
   const ph=_ps.ph[_ps.cur];if(!ph)return;c.width=ph.ow;c.height=ph.oh;x.drawImage(ph.bg,0,0);
   const k=ph.ppm,X=v=>(v-ph.x0)*k,Y=v=>(v-ph.y0)*k,lw=Math.max(1.5,ph.ow/(c.clientWidth||ph.ow)*1.6);
-  x.setLineDash([lw*4,lw*3]);x.strokeStyle='#ffd60a';x.lineWidth=lw;x.strokeRect(X(0),Y(0),ph.pw*k,ph.phh*k);x.setLineDash([]);
+  x.setLineDash([lw*4,lw*3]);x.strokeStyle='#ffd60a';x.lineWidth=lw;if(ph.bd)ph.st.forEach(P=>{x.beginPath();P.forEach((v,i)=>i?x.lineTo(X(v[0]),Y(v[1])):x.moveTo(X(v[0]),Y(v[1])));x.closePath();x.stroke();});else x.strokeRect(X(0),Y(0),ph.pw*k,ph.phh*k);x.setLineDash([]);
   _ps.pcs.filter(q=>q.ph===_ps.cur).forEach(q=>{const sel=q.id===_ps.sel;
     x.beginPath();q.pts.forEach((v,i)=>i?x.lineTo(X(v[0]),Y(v[1])):x.moveTo(X(v[0]),Y(v[1])));x.closePath();
     x.fillStyle=sel?'rgba(0,160,255,.28)':'rgba(48,164,108,.18)';x.fill();x.strokeStyle=sel?'#00a0ff':'#30d158';x.lineWidth=sel?lw*1.8:lw;x.stroke();
