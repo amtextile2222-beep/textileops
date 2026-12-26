@@ -667,6 +667,11 @@ exports.resumeSession = functions.https.onCall(async (data, context) => {
   return { token, worker: sanitizeWorker(w) };
 });
 
+// 🔐 (26/12/2026) ניתוק חיבור קיים: עד היום שינוי סיסמה/איפוס מכשיר לא ביטל את הטוקן של מי
+// שכבר נכנס — פורץ שהתחבר נשאר בפנים. מבטל את ה-refresh token (כמו sessionGuard). try/catch כי
+// משתמש custom-token שעדיין לא נכנס אולי לא קיים ב-Auth. (טוקן ה-ID הישן עדיין תקף עד שעה — מגבלת Firebase.)
+async function revokeSessions(uid) { try { await admin.auth().revokeRefreshTokens(uid); } catch (e) {} }
+
 // ─── ניהול סודות כניסה — סיסמה/מכשיר/פנים (credentials חסומה לגמרי ללקוח) ───
 exports.updateCredentials = functions.https.onCall(async (data, context) => {
   const role = callerRole(context);
@@ -679,12 +684,14 @@ exports.updateCredentials = functions.https.onCall(async (data, context) => {
     const p = String(d.newPass || '').trim();
     if (!p) throw new functions.https.HttpsError('invalid-argument', 'סיסמה ריקה');
     await db.collection('credentials').doc(targetId).set({ pass: hashPassS(p) }, { merge: true });
+    await revokeSessions(targetId); // 🔐 (26/12) מי שכבר מחובר ב-uid הזה — הטוקן מבוטל (כמו sessionGuard)
     return { ok: true };
   }
   if (d.action === 'resetDevice') {
     if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
     await db.collection('credentials').doc(targetId).set({ deviceId: FieldValue.delete() }, { merge: true });
     await db.collection('workers').doc(targetId).set({ deviceRegistered: false }, { merge: true });
+    await revokeSessions(targetId); // 🔐 איפוס מכשיר = גם ניתוק החיבור הפעיל ממנו
     return { ok: true };
   }
   if (d.action === 'listMgrDevices') {
@@ -702,12 +709,14 @@ exports.updateCredentials = functions.https.onCall(async (data, context) => {
     const k = String(d.devKey || '');
     if (!/^[0-9a-f]{32}$/.test(k)) throw new functions.https.HttpsError('invalid-argument', 'מכשיר לא תקין');
     await db.collection('credentials').doc(targetId).set({ mgrDevices: { [k]: FieldValue.delete() } }, { merge: true });
+    await revokeSessions(targetId); // 🔐 ביטול מכשיר = גם ניתוק החיבור הפעיל (יכניס שוב עם קוד טלגרם)
     return { ok: true };
   }
   if (d.action === 'resetMgrDevices') {
     // 🔐 ניתוק כל המכשירים המוכרים של המנהל — בכניסה הבאה מכל מכשיר יידרש קוד בטלגרם
     if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
     await db.collection('credentials').doc(targetId).set({ mgrDevices: FieldValue.delete(), mgrOtp: FieldValue.delete() }, { merge: true });
+    await revokeSessions(targetId); // 🔐 ניתוק אמיתי של החיבורים הפעילים, לא רק דרישת קוד בכניסה הבאה
     return { ok: true };
   }
   // ── 🔐 Passkey (16/12/2026): מנהל מדליק/מכבה לעובד (pkSet) או מאפס את הטלפונים הרשומים (pkReset).
