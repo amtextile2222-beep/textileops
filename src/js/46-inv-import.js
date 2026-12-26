@@ -46,7 +46,7 @@ const _AB_SUP=[[/anthropic/i,'Anthropic'],[/cellcom|סלקום/i,'סלקום'],[
   [/כביש\s*6(?!\d)|דרך ארץ היי/,'דרך ארץ — כביש 6','557972627']]; // השלישי = ח.פ כשהוא לא מופיע כטקסט בקובץ (לזיכרון השם והאחוז)
 // rows = מערך שורות, כל שורה מערך מילים/קטעים
 function _abParse(rows,o){
-  o=o||{};const L=rows.map(r=>r.join(' ')),all=L.join('\n'),own=String(S.settings?.taxId||'').replace(/\D/g,''),r={sup:'',no:'',date:'',amt:0,vat:0,sid:'',notes:[],pay:''};
+  o=o||{};const L=rows.map(r=>r.join(' ')),all=L.join('\n'),own=String(S.settings?.company?.taxId||'').replace(/\D/g,''),r={sup:'',no:'',date:'',amt:0,vat:0,sid:'',notes:[],pay:''};
   // סכומים
   const t=_abTriple(L.flatMap(x=>_abNums(x,false)),0.04)||(o.ocr?_abTriple(L.flatMap(x=>_abNums(x,true)),0.9):null);
   if(t){r.amt=t.total;r.vat=t.vat;r.rate=t.rate;}
