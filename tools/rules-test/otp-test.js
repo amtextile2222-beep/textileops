@@ -67,6 +67,18 @@ const lastCode = () => { const m = /<code>(\d{6})<\/code>/.exec(sent[sent.length
   // עובד רגיל — בלי שינוי
   r = await login({ user: 'wk', pass: 'pw', deviceId: 'Z' });
   t('עובד: כניסה רגילה בלי קוד', !!r.token && !r.needOtp);
+  // 🔐 (26/12/2026) שינוי סיסמה מנתק חיבור קיים — גם דרך resumeSession; מנהל שמשנה לעצמו מקבל טוקן חדש
+  {
+    const T0 = Date.now() - 1000, R = (uid, role, sat) => ({ auth: { uid, token: { role, sat } }, ...ctx }), mint = admin.auth().createCustomToken, rv = admin.auth().revokeRefreshTokens;
+    let sat = 0; admin.auth().createCustomToken = async (u, c) => { sat = c.sat; return 'tok'; }; admin.auth().revokeRefreshTokens = async () => {};
+    t('שחזור לפני שינוי סיסמה ⇒ טוקן', !!(await fns.resumeSession.run({}, R('w1', 'worker', T0))).token);
+    const o = await fns.updateCredentials.run({ action: 'setPassword', targetId: 'w1', newPass: 'pw' }, R('m1', 'manager', T0));
+    t('שינוי סיסמה לעובד — בלי טוקן בתשובה', o.ok && !o.token);
+    t('חיבור ישן אחרי שינוי סיסמה ⇒ no-session', (await err(fns.resumeSession.run({}, R('w1', 'worker', T0)))) === 'no-session');
+    const me = await fns.updateCredentials.run({ action: 'setPassword', targetId: 'm1', newPass: 'pw' }, R('m1', 'manager', T0));
+    t('מנהל שמשנה לעצמו ⇒ טוקן חדש שעובד', !!me.token && !!(await fns.resumeSession.run({}, R('m1', 'manager', sat))).token);
+    admin.auth().createCustomToken = mint; admin.auth().revokeRefreshTokens = rv;
+  }
   // ניתוק מכשירים
   t('עובד לא יכול לנתק מכשירי מנהל', (await err(fns.updateCredentials.run({ action: 'resetMgrDevices', targetId: 'm1' }, { auth: { uid: 'w1', token: { role: 'worker' } } }))) !== '');
   await fns.updateCredentials.run({ action: 'resetMgrDevices', targetId: 'm1' }, { auth: { uid: 'm1', token: { role: 'manager' } } });

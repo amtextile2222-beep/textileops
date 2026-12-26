@@ -141,22 +141,30 @@ const _liveReg={};
 // עשרות שדות ב-innerHTML — לא כולם עוברים esc. אין בהם HTML אמיתי (תמונות = data URL), ולכן כל < > במחרוזת
 // מגיעה מהקלדה או מהזרקה ⇒ מוחלפים בתווים דומים (‹ › ＂) ברגע שהמסמך מגיע מהשרת, לפני שמישהו מציג אותו.
 // אוסף חדש שעובד כותב אליו ומוצג — להוסיף כאן. לא לאוספים ששומרים HTML (cutPrints, dnSign).
-// 🔒 (26/12/2026) גם " מנוטרל: שדה שמוצג בתוך אטריביוט — למשל <img src="${photo}"> — נשבר ב-" בלי צורך ב-<>,
-// והצילום של הוצאה/קופה (payload "x\" onerror=…) רץ אצל המנהל. ＂ (U+FF02) דומה ויזואלית ואינו סוגר אטריביוט.
+// 🔒 (26/12/2026) גם " מנוטרל (⇒ ״), אבל רק במחרוזת שיש בה = אחרי הגרשיים — כך נראית פריצה מתוך אטריביוט
+// (x" onerror=…). גרשיים רגילים (ס"מ, יח"ד, 15") לא נוגעים: המסמך נשמר חזרה, והחלפה גורפת שינתה את הטקסט במסד.
+// ＂ (U+FF02) = שארית מכמה שעות ב-26/12 שבהן ההחלפה הייתה גורפת ⇒ חוזר ל-" בקריאה.
+// זו שכבה שנייה בלבד — שדה בתוך אטריביוט חייב esc/escj. מסמך עם מזהה שבור (_badId) לא מוצג בכלל.
 const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
 function _neutr(v){
-  if(typeof v==='string')return /[<>"]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'＂'):v;
+  if(typeof v==='string'){
+    if(!/[<>"＂]/.test(v))return v;
+    v=v.replace(/</g,'‹').replace(/>/g,'›').replace(/＂/g,'"');
+    return /"[^]*=/.test(v)?v.replace(/"/g,'״'):v;
+  }
   if(Array.isArray(v))return v.map(_neutr);
   if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){const o={};for(const k in v)o[k]=_neutr(v[k]);return o;}
   return v; // Timestamp וכו' — כמו שהם
 }
 function _safeSnap(snap){
   const fn=(t,k)=>{const v=t[k];return typeof v==='function'?v.bind(t):v;};
-  const wd=d=>new Proxy(d,{get:(t,k)=>k==='data'?(...a)=>_neutr(t.data(...a)):fn(t,k)});
+  const dt=(t,a)=>{const o=_neutr(t.data(...a));if(o&&o.id!=null&&_badId(o.id))o.id=t.id;return o;}; // data.id דורס את d.id
+  const wd=d=>new Proxy(d,{get:(t,k)=>k==='data'?(...a)=>dt(t,a):fn(t,k)});
+  const ok=d=>{if(!_badId(d.id))return true;console.warn('🔒 מסמך עם מזהה לא תקין — לא מוצג');return false;};
   return new Proxy(snap,{get:(t,k)=>{
-    if(k==='docs')return t.docs.map(wd);
-    if(k==='forEach')return (cb,th)=>t.docs.map(wd).forEach(cb,th);
-    if(k==='docChanges')return (...a)=>t.docChanges(...a).map(c=>({type:c.type,oldIndex:c.oldIndex,newIndex:c.newIndex,doc:wd(c.doc)}));
+    if(k==='docs')return t.docs.filter(ok).map(wd);
+    if(k==='forEach')return (cb,th)=>t.docs.filter(ok).map(wd).forEach(cb,th);
+    if(k==='docChanges')return (...a)=>t.docChanges(...a).filter(c=>ok(c.doc)).map(c=>({type:c.type,oldIndex:c.oldIndex,newIndex:c.newIndex,doc:wd(c.doc)}));
     if(k==='data')return (...a)=>_neutr(t.data(...a));
     return fn(t,k);
   }});

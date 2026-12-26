@@ -248,8 +248,8 @@ function fmtCountdown(remainSec){
 // כפתורי פעולה למשימה (מנהל/אחראי)
 function _taskActions(t){
   const r=S.user?.role;
-  if(r==='manager')return`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${t.id}')" title="${_tk('e_edit')}">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="${_tk('e_move')}">🔄</button><button class="btn danger" style="font-size:11px;padding:3px 8px;opacity:0.7" onclick="deleteActiveTask('${t.id}')" title="${_tk('e_del')}">🗑</button>`;
-  if(r==='supervisor')return`<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="${_tk('e_move')}">🔄</button>`;
+  if(r==='manager')return`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${escj(t.id)}')" title="${_tk('e_edit')}">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${escj(t.id)}')" title="${_tk('e_move')}">🔄</button><button class="btn danger" style="font-size:11px;padding:3px 8px;opacity:0.7" onclick="deleteActiveTask('${escj(t.id)}')" title="${_tk('e_del')}">🗑</button>`;
+  if(r==='supervisor')return`<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${escj(t.id)}')" title="${_tk('e_move')}">🔄</button>`;
   return'';
 }
 function _prevTotalHtml(t){

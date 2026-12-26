@@ -607,6 +607,10 @@ exports.resumeSession = functions.https.onCall(async (data, context) => {
     }
   }
 
+  // ── שער 1.5: הסיסמה/המכשיר אופסו אחרי הכניסה הזאת (26/12/2026) ──
+  const cs0 = await db.collection('credentials').doc(uid).get();
+  if (sat < ((cs0.exists && cs0.data().sessAfter) || 0)) throw new functions.https.HttpsError('permission-denied', 'no-session');
+
   // ── שער 2: השעיה ──
   if (w.disabled) throw new functions.https.HttpsError('permission-denied', 'disabled');
 
@@ -667,10 +671,17 @@ exports.resumeSession = functions.https.onCall(async (data, context) => {
   return { token, worker: sanitizeWorker(w) };
 });
 
-// 🔐 (26/12/2026) ניתוק חיבור קיים: עד היום שינוי סיסמה/איפוס מכשיר לא ביטל את הטוקן של מי
-// שכבר נכנס — פורץ שהתחבר נשאר בפנים. מבטל את ה-refresh token (כמו sessionGuard). try/catch כי
-// משתמש custom-token שעדיין לא נכנס אולי לא קיים ב-Auth. (טוקן ה-ID הישן עדיין תקף עד שעה — מגבלת Firebase.)
-async function revokeSessions(uid) { try { await admin.auth().revokeRefreshTokens(uid); } catch (e) {} }
+// 🔐 (26/12/2026) ניתוק חיבור קיים אחרי שינוי סיסמה / איפוס מכשיר. שני חלקים, ושניהם נחוצים:
+// revokeRefreshTokens עוצר את הרענון (הטוקן הנוכחי תקף עד שעה), ו-credentials.sessAfter חוסם את resumeSession —
+// בלעדיו פורץ מחובר קרא ל-resumeSession בתוך השעה וקיבל טוקן חדש. מי שביצע את הפעולה על עצמו (מנהל) מקבל
+// טוקן חדש בתשובה (הלקוח נכנס איתו), אחרת ביטול של טלפון ישן היה מנתק גם את המחשב שהוא יושב מולו.
+async function revokeSessions(uid, context, keep) {
+  const now = Date.now();
+  await db.collection('credentials').doc(uid).set({ sessAfter: now }, { merge: true });
+  try { await admin.auth().revokeRefreshTokens(uid); } catch (e) { if (e.code !== 'auth/user-not-found') console.error('revokeSessions:', uid, e.code || e.message); }
+  if (!keep || !context.auth || context.auth.uid !== uid) return {};
+  return { token: await admin.auth().createCustomToken(uid, { role: callerRole(context), sat: now }) };
+}
 
 // ─── ניהול סודות כניסה — סיסמה/מכשיר/פנים (credentials חסומה לגמרי ללקוח) ───
 exports.updateCredentials = functions.https.onCall(async (data, context) => {
@@ -684,15 +695,13 @@ exports.updateCredentials = functions.https.onCall(async (data, context) => {
     const p = String(d.newPass || '').trim();
     if (!p) throw new functions.https.HttpsError('invalid-argument', 'סיסמה ריקה');
     await db.collection('credentials').doc(targetId).set({ pass: hashPassS(p) }, { merge: true });
-    await revokeSessions(targetId); // 🔐 (26/12) מי שכבר מחובר ב-uid הזה — הטוקן מבוטל (כמו sessionGuard)
-    return { ok: true };
+    return { ok: true, ...(await revokeSessions(targetId, context, true)) };
   }
   if (d.action === 'resetDevice') {
     if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
     await db.collection('credentials').doc(targetId).set({ deviceId: FieldValue.delete() }, { merge: true });
     await db.collection('workers').doc(targetId).set({ deviceRegistered: false }, { merge: true });
-    await revokeSessions(targetId); // 🔐 איפוס מכשיר = גם ניתוק החיבור הפעיל ממנו
-    return { ok: true };
+    return { ok: true, ...(await revokeSessions(targetId, context, true)) };
   }
   if (d.action === 'listMgrDevices') {
     // 📱 רשימת המכשירים המאושרים של מנהל (credentials חסום ללקוח — רק דרך כאן, בלי ה-UUID עצמו)
@@ -709,15 +718,13 @@ exports.updateCredentials = functions.https.onCall(async (data, context) => {
     const k = String(d.devKey || '');
     if (!/^[0-9a-f]{32}$/.test(k)) throw new functions.https.HttpsError('invalid-argument', 'מכשיר לא תקין');
     await db.collection('credentials').doc(targetId).set({ mgrDevices: { [k]: FieldValue.delete() } }, { merge: true });
-    await revokeSessions(targetId); // 🔐 ביטול מכשיר = גם ניתוק החיבור הפעיל (יכניס שוב עם קוד טלגרם)
-    return { ok: true };
+    return { ok: true, ...(await revokeSessions(targetId, context, true)) };
   }
   if (d.action === 'resetMgrDevices') {
     // 🔐 ניתוק כל המכשירים המוכרים של המנהל — בכניסה הבאה מכל מכשיר יידרש קוד בטלגרם
     if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
     await db.collection('credentials').doc(targetId).set({ mgrDevices: FieldValue.delete(), mgrOtp: FieldValue.delete() }, { merge: true });
-    await revokeSessions(targetId); // 🔐 ניתוק אמיתי של החיבורים הפעילים, לא רק דרישת קוד בכניסה הבאה
-    return { ok: true };
+    return { ok: true, ...(await revokeSessions(targetId, context, true)) };
   }
   // ── 🔐 Passkey (16/12/2026): מנהל מדליק/מכבה לעובד (pkSet) או מאפס את הטלפונים הרשומים (pkReset).
   // ההיתר נשמר ב-credentials.pkOk (חסום ללקוח) — workers.pkOk/pkN רק מראה לתצוגה.

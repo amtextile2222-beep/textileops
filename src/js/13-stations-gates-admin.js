@@ -23,10 +23,10 @@ function renderMgrTasks(){
           <div style="font-size:11px;color:var(--txt3)">${esc(w.dept)} · ▶${ciStr} ◀${coStr} · <span style="color:var(--blue-txt)">${netMs?fmtNetH(netMs):''}</span>${isIn&&curStation(w)?.name?` · <span style="color:var(--green-txt)">📍 ${esc(curStation(w).name)}</span>`:''}</div>
         </div>
         ${!bulk?`<span class="badge ${isIn?'green':'red'}" style="align-self:center">${isIn?'<span class="pulse"></span> בעבודה':absIds.has(w.id)?(currentLang==='ar'?'لم يحضر':'לא הגיע/ה'):w.role==='manager'&&!(w.sessions||[]).length?'—':'יצא/ה'}</span>`:''}
-        ${!bulk&&!isIn?`<button class="btn success" style="font-size:11px;padding:5px 12px" onclick="mgrPunchIn('${w.id}')">✅ כניסה</button>`:''}
-        ${!bulk&&isIn?`<button class="btn danger" style="font-size:11px;padding:5px 12px" onclick="mgrPunchOut('${w.id}')">🚪 יציאה</button>`:''}
-        ${!bulk&&isIn?`<button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrSendMsg('${w.id}','${escj(w.name)}')" title="שלח הודעה לעובד">📢</button>`:''}
-        <button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrEditAtt('${w.id}')" title="עריכת שעות">✏️</button>
+        ${!bulk&&!isIn?`<button class="btn success" style="font-size:11px;padding:5px 12px" onclick="mgrPunchIn('${escj(w.id)}')">✅ כניסה</button>`:''}
+        ${!bulk&&isIn?`<button class="btn danger" style="font-size:11px;padding:5px 12px" onclick="mgrPunchOut('${escj(w.id)}')">🚪 יציאה</button>`:''}
+        ${!bulk&&isIn?`<button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrSendMsg('${escj(w.id)}','${escj(w.name)}')" title="שלח הודעה לעובד">📢</button>`:''}
+        <button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrEditAtt('${escj(w.id)}')" title="עריכת שעות">✏️</button>
       </div>`;
     }).join('');
   }
@@ -50,10 +50,10 @@ function renderMgrTasks(){
           <div style="font-size:11px;color:var(--txt3)">▶ ${(()=>{const d=new Date(t.startTime);return pad2(d.getHours())+':'+pad2(d.getMinutes());})()}</div>
         </div>
         <div style="display:flex;gap:4px">
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openEditTask('${t.id}')">✏️ ערוך</button>
-          <button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="transferTask('${t.id}')">🔄 ${T.tr_btn}</button>
-          <button class="btn danger" style="font-size:11px;padding:4px 10px" onclick="mgrEndTask('${t.id}')">${T.btn_end_task}</button>
-          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:0.7" onclick="deleteActiveTask('${t.id}')" title="מחק משימה שנפתחה בטעות">🗑</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openEditTask('${escj(t.id)}')">✏️ ערוך</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="transferTask('${escj(t.id)}')">🔄 ${T.tr_btn}</button>
+          <button class="btn danger" style="font-size:11px;padding:4px 10px" onclick="mgrEndTask('${escj(t.id)}')">${T.btn_end_task}</button>
+          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:0.7" onclick="deleteActiveTask('${escj(t.id)}')" title="מחק משימה שנפתחה בטעות">🗑</button>
         </div>
       </div>`).join('');}
   }
@@ -73,10 +73,10 @@ function renderMgrTasks(){
       <div class="row" style="flex-wrap:wrap;gap:6px">
         <div style="min-width:120px"><div style="font-size:13px;font-weight:500">${esc(w.name)}</div><div style="font-size:11px;color:var(--txt3)">${esc(w.dept)}</div></div>
         <label style="font-size:11px;color:var(--txt2)">מ-</label>
-        <input type="time" value="${w.breakStart||defBreakStart()}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${w.id}','breakStart',this.value)"/>
+        <input type="time" value="${esc(w.breakStart||defBreakStart())}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${escj(w.id)}','breakStart',this.value)"/>
         <label style="font-size:11px;color:var(--txt2)">עד-</label>
-        <input type="time" value="${w.breakEnd||defBreakEnd()}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${w.id}','breakEnd',this.value)"/>
-        <button class="btn ${w.breakActive?'warn':''}  " style="font-size:11px;padding:4px 10px" onclick="mgrToggleBreak('${w.id}')">${w.breakActive?'☕ פעיל':'○ כבוי'}</button>
+        <input type="time" value="${esc(w.breakEnd||defBreakEnd())}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${escj(w.id)}','breakEnd',this.value)"/>
+        <button class="btn ${w.breakActive?'warn':''}  " style="font-size:11px;padding:4px 10px" onclick="mgrToggleBreak('${escj(w.id)}')">${w.breakActive?'☕ פעיל':'○ כבוי'}</button>
       </div>`).join('');
   }
 }
@@ -1254,7 +1254,7 @@ function renderTsScan(){
   const selW=LANGS[currentLang].sel_worker||'בחר עובד...';
   let opts=S.workers.filter(w=>w.status==='in');
   if(isSelf&&!opts.some(w=>w.id===S.user.id))opts=[{id:S.user.id,name:S.user.name},...opts];
-  sel.innerHTML=`<option value="">${selW}</option>`+opts.map(w=>`<option value="${w.id}" ${w.id===cur?'selected':''}>${esc(w.name)}</option>`).join('');
+  sel.innerHTML=`<option value="">${selW}</option>`+opts.map(w=>`<option value="${esc(w.id)}" ${w.id===cur?'selected':''}>${esc(w.name)}</option>`).join('');
   if(isSelf){sel.value=S.user.id;sel.disabled=true;renderStepRecs('ts');}else{sel.disabled=false;}
   fillDeptSelects();
 }

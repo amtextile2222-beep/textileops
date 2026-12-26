@@ -443,7 +443,7 @@ async function loadPushSettings(){
             const date=tok?.registeredAt?new Date(tok.registeredAt).toLocaleDateString('he-IL'):'';
             return `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;margin-bottom:4px;background:var(--card-bg);border-radius:8px;border:0.5px solid var(--b)">
               <span style="font-size:12px;color:var(--txt2)">${type||'📱'} ${name}${date?' ('+date+')':''}</span>
-              <button class="btn" style="font-size:11px;padding:3px 8px;background:var(--red-bg,#ffebee);color:var(--red-txt,#c62828)" onclick="removeDevice('${key}','${name}')">🗑 הסר</button>
+              <button class="btn" style="font-size:11px;padding:3px 8px;background:var(--red-bg,#ffebee);color:var(--red-txt,#c62828)" onclick="removeDevice('${escj(key)}','${escj(name)}')">🗑 הסר</button>
             </div>`;
           }).join('');
       }

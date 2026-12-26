@@ -182,8 +182,8 @@ function bcGenerateOpenQty(){
   if(!out)return;
   out.innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button class="btn" onclick="bcPrintOpenQty('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
-      <button class="btn" onclick="bcPrintOpenQty('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
+      <button class="btn" onclick="bcPrintOpenQty('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
+      <button class="btn" onclick="bcPrintOpenQty('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
     </div>
     <div id="bc-openqty-card" style="background:#fff;border:3px solid var(--amber-txt);border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px;max-width:400px">
       <div id="bc-openqty-qr" style="flex-shrink:0;width:150px;height:150px"></div>
@@ -241,8 +241,8 @@ function bcGenerateShip(){
   if(!out)return;
   out.innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button class="btn" onclick="bcPrintShip('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
-      <button class="btn" onclick="bcPrintShip('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
+      <button class="btn" onclick="bcPrintShip('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
+      <button class="btn" onclick="bcPrintShip('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
     </div>
     <div id="bc-ship-card" style="background:#fff;border:3px solid var(--green-txt,#16a34a);border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px;max-width:400px">
       <div id="bc-ship-qr" style="flex-shrink:0;width:150px;height:150px"></div>
@@ -531,8 +531,8 @@ function bcGenerateRepair(){
   const out=document.getElementById('bc-gen-output');if(!out)return;
   out.innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button class="btn" onclick="bcPrintRepair('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
-      <button class="btn" onclick="bcPrintRepair('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
+      <button class="btn" onclick="bcPrintRepair('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
+      <button class="btn" onclick="bcPrintRepair('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
     </div>
     <div style="background:#fff;border:3px solid #b45309;border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px;max-width:400px">
       <div id="bc-repair-qr" style="flex-shrink:0;width:150px;height:150px"></div>

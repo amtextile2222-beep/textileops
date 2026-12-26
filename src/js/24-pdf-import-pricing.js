@@ -128,7 +128,7 @@ function renderProducts(){
     // תג בלבד — התמונות נמשכות בלחיצה. ראה fetchProdImgs.
     const _ic=prodImgCount(p);
     const imgHtml=_ic
-      ?`<div style="margin-top:8px"><button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="loadProdImgs('${p.id}')">📷 ${_ic} ${_ic===1?'תמונה':'תמונות'}</button><div id="pimg-${p.id}"></div></div>`:'';
+      ?`<div style="margin-top:8px"><button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="loadProdImgs('${escj(p.id)}')">📷 ${_ic} ${_ic===1?'תמונה':'תמונות'}</button><div id="pimg-${p.id}"></div></div>`:'';
     const qtyRows=p.quantities&&p.quantities.length
       ?`<div style="margin-top:8px;font-size:11px;color:var(--txt3)">${p.quantities.map(q=>`מידה ${esc(szLbl(q.size,p))} | ${esc(COLORS[q.color]||q.color)}: <b style="color:var(--txt)">${esc(q.qty)}</b>`).join(' &nbsp;·&nbsp; ')}</div>`:'';
     const docHtml=p.docs&&p.docs.length
@@ -163,15 +163,15 @@ function renderProducts(){
           ${stageHtml}${pendHtml}${pricingHtml}${qtyRows}${imgHtml}${docHtml}
         </div>
         <div class="pcard-btns" style="display:flex;gap:6px;flex-shrink:0">
-          ${(p.workSteps||[]).some(s=>stepLevel(s)&&stepStation(s))?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="showProductPlan('${p.id}')">🎯 שיבוץ</button>`:''}
+          ${(p.workSteps||[]).some(s=>stepLevel(s)&&stepStation(s))?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="showProductPlan('${escj(p.id)}')">🎯 שיבוץ</button>`:''}
           ${isDone?(prodShipments(p).length>1
-            ?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="showShipments('${p.id}')">📄 ${prodShipments(p).length} תעודות</button>`
-            :`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="printDeliveryNote('${p.id}')">📄 תעודת משלוח</button>`):''}
-          <button class="btn" style="font-size:11px;padding:4px 10px" title="פותח את חלון יצא ללקוח של ההזמנה הזו — כמו סריקת ברקוד יצא ללקוח" onclick="shipFromProduct('${p.id}')">🚚 יצא ללקוח</button>
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="bcFromProduct('${p.id}')">🏷️ ברקודים</button>
-          ${canShort()?`<button class="btn" style="font-size:11px;padding:4px 10px" onclick="openCutReport('${p.id}')">✂️ גזירה${p.cutReport?.rolls?.length?' ('+p.cutReport.rolls.length+')':''}</button>`:''}
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openProductModal('${p.id}')">✏️ עריכה</button>
-          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:.7" onclick="deleteProduct('${p.id}')">🗑</button>
+            ?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="showShipments('${escj(p.id)}')">📄 ${prodShipments(p).length} תעודות</button>`
+            :`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="printDeliveryNote('${escj(p.id)}')">📄 תעודת משלוח</button>`):''}
+          <button class="btn" style="font-size:11px;padding:4px 10px" title="פותח את חלון יצא ללקוח של ההזמנה הזו — כמו סריקת ברקוד יצא ללקוח" onclick="shipFromProduct('${escj(p.id)}')">🚚 יצא ללקוח</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="bcFromProduct('${escj(p.id)}')">🏷️ ברקודים</button>
+          ${canShort()?`<button class="btn" style="font-size:11px;padding:4px 10px" onclick="openCutReport('${escj(p.id)}')">✂️ גזירה${p.cutReport?.rolls?.length?' ('+p.cutReport.rolls.length+')':''}</button>`:''}
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openProductModal('${escj(p.id)}')">✏️ עריכה</button>
+          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:.7" onclick="deleteProduct('${escj(p.id)}')">🗑</button>
         </div>
       </div>
     </div>`;
@@ -187,11 +187,11 @@ function openProductModal(id){
     ?p.quantities.map((q,i)=>`<tr>
       <td><input type="text" value="${esc(szLbl(q.size,p))}" maxlength="4" style="width:50px;font-size:12px" data-qi="${i}" data-qf="size"></td>
       <td><select data-qi="${i}" data-qf="color" style="font-size:12px"><option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}</select></td>
-      <td><input type="number" value="${q.qty}" min="0" style="width:70px;font-size:12px" data-qi="${i}" data-qf="qty"></td>
+      <td><input type="number" value="${esc(q.qty)}" min="0" style="width:70px;font-size:12px" data-qi="${i}" data-qf="qty"></td>
       <td><button type="button" onclick="this.closest('tr').remove();renderProductPricing()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px">✕</button></td>
     </tr>`).join(''):'';
   const imgPrev=p&&p.images&&p.images.length
-    ?`<div id="prod-img-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${p.images.map((img,i)=>`<div style="position:relative"><img src="${img}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button></div>`).join('')}</div>`
+    ?`<div id="prod-img-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${p.images.map((img,i)=>`<div style="position:relative"><img src="${_imgSrc(img)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button></div>`).join('')}</div>`
     :`<div id="prod-img-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>`;
   const docPrev=p&&p.docs&&p.docs.length
     ?`<div id="prod-doc-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${p.docs.map((d,i)=>`<div style="display:flex;align-items:center;gap:4px;background:var(--bg2);border-radius:5px;padding:3px 8px;font-size:11px">📄 ${esc(d.name)}<button type="button" onclick="removeProdDoc(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:12px">✕</button></div>`).join('')}</div>`

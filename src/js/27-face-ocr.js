@@ -409,11 +409,11 @@ function raumaParseText(text){
   const container=document.getElementById('rauma-qty-rows');
   container.innerHTML=qtyRows.map(q=>`
     <div style="display:flex;gap:6px;margin-bottom:4px;align-items:center">
-      <input type="text" value="${q.size}" maxlength="2" placeholder="מידה" style="width:45px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
+      <input type="text" value="${esc(q.size)}" maxlength="2" placeholder="מידה" style="width:45px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
       <select style="flex:1;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
         <option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}
       </select>
-      <input type="number" value="${q.qty}" min="0" style="width:65px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
+      <input type="number" value="${esc(q.qty)}" min="0" style="width:65px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
       <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--red);font-size:16px;cursor:pointer;padding:0 4px">✕</button>
     </div>`).join('');
   document.getElementById('rauma-results').classList.remove('hidden');

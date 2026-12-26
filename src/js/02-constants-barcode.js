@@ -51,10 +51,12 @@ const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMont
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 // לְברוח מחרוזת שנכנסת כארגומנט JS בתוך onclick='...' — קודם גרש+בקסלאש ל-JS, אח"כ esc ל-HTML. שם עם גרש (ג'מאל) לא ישבור את הקוד.
 const escj=s=>esc(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
-// 🔒 (26/12/2026) מקור תמונה בטוח ל-<img src="${...}">: רק data:image תקין (ללא svg — svg מריץ קוד).
-// אוספים שעובד כותב אליהם (productImages, workerExpenses/cashbox.photo) מכילים תמונה בלבד; ערך אחר ("x" onerror=…)
-// שבר את האטריביוט ורץ אצל המנהל. ריק ⇒ מחרוזת ריקה (בלי תמונה). canvas.toDataURL מפיק png;base64 ⇒ עובר.
-const _imgSrc=v=>/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(String(v==null?'':v))?String(v):'';
+// 🔒 (26/12/2026) מקור תמונה ל-<img src="${...}"> מאוסף שעובד כותב אליו (productImages, צילום הוצאה/קופה):
+// מסיר תווים ששוברים אטריביוט ("x\" onerror=…). בתמונה אמיתית (data URL) אין כאלה ⇒ היא לא משתנה.
+// ⚠️ לא לסנן/לזרוק תמונות מהרשימה — שמירה של המוצר אחרי סינון מוחקת אותן מהשרת.
+const _imgSrc=v=>typeof v==='string'?v.replace(/["'<>`]/g,''):'';
+// 🔒 מזהה מסמך נכנס ל-onclick="f('${id}')" בעשרות מקומות. המזהים שהאפליקציה יוצרת — אותיות/ספרות/_-:$ בלבד.
+const _badId=id=>/["'<>`&\\]/.test(String(id));
 // 🔗 עבר ל-functions/shared/calc.js (משותף לשרת): taskBc — ברקוד מלא של משימה (תאימות למשימות ישנות בלי שדה bc)
 // ─── אורך הברקוד: 13 (ישן) או 16 (עם מספר הזמנה) ─────────────
 // מבנה: לקוח(2) מוצר(5) מידה(1) כמות(3) צבע(2) [ מספר-הזמנה(3) ]

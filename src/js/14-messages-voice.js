@@ -107,8 +107,8 @@ function showMgrInboxPopup(msg,fromName,docId){
     <div style="font-size:13px;color:var(--txt3);margin-bottom:8px">הודעה מ${esc(fromName)}</div>
     <div style="font-size:17px;font-weight:600;color:var(--txt);margin-bottom:20px;line-height:1.5">${esc(msg)}</div>
     <div style="display:flex;gap:8px">
-      <button class="btn success" style="flex:1;padding:10px;font-size:14px" onclick="markMgrInboxRead('${docId}');document.getElementById('mgr-inbox-popup').remove()">✅ הבנתי</button>
-      <button class="btn primary" style="flex:1;padding:10px;font-size:14px" onclick="replyToWorker('${escj(fromName)}');document.getElementById('mgr-inbox-popup').remove();markMgrInboxRead('${docId}')">↩ השב</button>
+      <button class="btn success" style="flex:1;padding:10px;font-size:14px" onclick="markMgrInboxRead('${escj(docId)}');document.getElementById('mgr-inbox-popup').remove()">✅ הבנתי</button>
+      <button class="btn primary" style="flex:1;padding:10px;font-size:14px" onclick="replyToWorker('${escj(fromName)}');document.getElementById('mgr-inbox-popup').remove();markMgrInboxRead('${escj(docId)}')">↩ השב</button>
     </div>
   </div>`;
   document.body.appendChild(div);

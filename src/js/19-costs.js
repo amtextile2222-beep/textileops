@@ -364,8 +364,8 @@ function renderExpenses(){
         ${_expPaid(e)&&isManager?`<button class="btn" onclick="expUndoPay('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(_ecT().undo)}</button>`:''}
         ${!e.pay&&isManager?`<button class="btn" onclick="expMarkPre('${escj(e.id)}')" style="font-size:11px;padding:3px 8px;color:var(--green-txt)">${esc(T.exp_mark_pre||'')}</button>`:''}
         ${!e.pay&&isManager?`<button class="btn" onclick="expMarkOpen('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_mark_open||'')}</button>`:''}
-        ${e.photo?`<button class="btn" onclick="viewExpensePhoto('${e.id}')" style="font-size:11px;padding:3px 8px">${T.exp_view_receipt}</button>`:''}
-        ${isManager?`<button class="btn danger" onclick="deleteExpense('${e.id}')" style="font-size:11px;padding:3px 8px">🗑</button>`:''}
+        ${e.photo?`<button class="btn" onclick="viewExpensePhoto('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${T.exp_view_receipt}</button>`:''}
+        ${isManager?`<button class="btn danger" onclick="deleteExpense('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">🗑</button>`:''}
       </div>
     </div>`).join('');
 }

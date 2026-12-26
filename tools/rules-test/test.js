@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where, orderBy, runTransaction } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, deleteField, collection, getDocs, query, where, orderBy, runTransaction } = require('firebase/firestore');
 
 // emulators:exec מריץ מהשורש (firebase.json של הפרויקט) ומעביר את כתובת האמולטור במשתנה הסביבה
 const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
@@ -25,6 +25,7 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
       const d = c.firestore(), s = (p, v) => setDoc(doc(d, p), v);
       await s('workers/m1', { name: 'mgr', role: 'manager', user: 'm' });
       await s('workers/s1', { name: 'sup', role: 'supervisor', user: 's' });
+      await s('workers/w0', { name: 'w0', role: 'worker', user: 'w0', status: 'out', permissions: [] });
       await s('workers/w1', { name: 'wrk', role: 'worker', user: 'w', status: 'out', sessions: [] });
       await s('workers/w2', { name: 'wdn', role: 'worker', user: 'w2', permissions: ['scan', 'dnotes'] });
       await s('workers/h1', { name: 'hlp', role: 'helper', user: 'h' });
@@ -272,6 +273,11 @@ const EMU = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
 
   // ═══ 🧾 קופה לפי הרשאה (13/11/2026) ═══
   const wcb = ctx('w3', 'worker'), sup2 = ctx('s2', 'supervisor');
+  // 🔒 (26/12/2026) permissions:[] — מחיקת השדה הייתה מחזירה את ברירת המחדל של התפקיד (קופה/תמחור)
+  { const w0 = ctx('w0', 'worker');
+    await no('עובד עם permissions ריק: קריאת קופה', getDocs(collection(w0, 'cashbox')));
+    await no('עובד עם permissions ריק: מחיקת השדה', updateDoc(doc(w0, 'workers/w0'), { permissions: deleteField() }));
+    await ok('עובד עם permissions ריק: החתמה על עצמו', updateDoc(doc(w0, 'workers/w0'), { status: 'in' })); }
   await ok('עובד בלי permissions (ברירת מחדל): קריאת קופה', getDocs(collection(wrk, 'cashbox')));
   await ok('עובד עם הרשאת קופה: קריאת קופה', getDocs(collection(wcb, 'cashbox')));
   await ok('עובד עם הרשאת קופה: לקיחה', setDoc(D(wcb, 'cashbox/c_w3'), { id: 'c', type: 'out', workerId: 'w3', amount: 5 }));

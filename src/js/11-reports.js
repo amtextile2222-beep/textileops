@@ -297,7 +297,7 @@ function _rfOrderSel(pf,cf){
   const cur=sel.value;
   sel.style.display=recs.length>1?'':'none';
   sel.innerHTML=`<option value="">${_rl('all_orders')}</option>`+recs.map(p=>{const v=p.cust+'|'+prodStampOf(p);
-    return`<option value="${v}" ${v===cur?'selected':''}>${p.orderNo?_rl('order')+' #'+esc(String(p.orderNo).padStart(3,'0'))+' · ':''}${esc(p.name||'')}${!cf&&new Set(recs.map(r=>r.cust)).size>1?' · '+_rl('cust')+' '+p.cust:''}</option>`;}).join('');
+    return`<option value="${esc(v)}" ${v===cur?'selected':''}>${p.orderNo?_rl('order')+' #'+esc(String(p.orderNo).padStart(3,'0'))+' · ':''}${esc(p.name||'')}${!cf&&new Set(recs.map(r=>r.cust)).size>1?' · '+_rl('cust')+' '+p.cust:''}</option>`;}).join('');
   if(recs.length<2||!cur||!recs.some(p=>p.cust+'|'+prodStampOf(p)===cur)){sel.value='';return null;}
   const[c,s]=cur.split('|');return{cust:c,st:+s};
 }
@@ -351,8 +351,8 @@ async function buildRep(){
   const pOpts=[...new Set([...all.map(t=>t.prod),...S.products.filter(p=>p.prod&&(!cf||p.cust===cf)).map(p=>String(p.prod))])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const rfw=document.getElementById('rf-w');const rfc=document.getElementById('rf-c');const rfp=document.getElementById('rf-p');
   rfw.innerHTML='<option value="">כל העובדים</option>'+wOpts.map(w=>`<option value="${esc(w)}" ${w===wf?'selected':''}>${esc(w)}</option>`).join('');
-  rfc.innerHTML='<option value="">כל הלקוחות</option>'+cOpts.map(c=>`<option value="${c}" ${c===cf?'selected':''}>לקוח ${c}</option>`).join('');
-  rfp.innerHTML='<option value="">כל המוצרים</option>'+pOpts.map(p=>`<option value="${p}" ${p===pf?'selected':''}>מוצר ${p}</option>`).join('');
+  rfc.innerHTML='<option value="">כל הלקוחות</option>'+cOpts.map(c=>`<option value="${esc(c)}" ${c===cf?'selected':''}>לקוח ${esc(c)}</option>`).join('');
+  rfp.innerHTML='<option value="">כל המוצרים</option>'+pOpts.map(p=>`<option value="${esc(p)}" ${p===pf?'selected':''}>מוצר ${esc(p)}</option>`).join('');
   buildPipelineReport();
   buildSummaryReport(fl);
   buildExpectedByProduct(fl);

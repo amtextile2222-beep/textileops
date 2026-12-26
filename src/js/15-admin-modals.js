@@ -41,14 +41,14 @@ function renderAdmin(){
       ${w.disabled?`<span title="גישה מושעית" style="font-size:16px">🚫</span>`:''}
       ${(w.stationGateMode||w.stepOrderGateMode)?`<span title="אכיפה מוגדרת ידנית — ${w.stationGateMode==='enforce'?'🔒 חל':w.stationGateMode==='override'?'🔒 פטור':'🔒 לפי תפקיד'} · ${w.stepOrderGateMode==='enforce'?'🔗 חל':w.stepOrderGateMode==='override'?'🔗 פטור':'🔗 לפי תפקיד'}" style="font-size:16px">${(w.stationGateMode==='enforce'||w.stepOrderGateMode==='enforce')?'🔒':'🔓'}</span>`:''}
       ${w.deviceBinding?`<span title="${(w.deviceRegistered||w.deviceId)?'מכשיר רשום ונעול':'נעילת מכשיר — טרם נרשם'}" style="font-size:16px">${(w.deviceRegistered||w.deviceId)?'📱🔒':'📱⚪'}</span>`:''}
-      ${w.role==='manager'&&S.user&&S.user.role==='manager'?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="מכשירים מאושרים לכניסת המנהל — צפייה וביטול" onclick="openMgrDevices('${w.id}')">📱🔐</button>`:''}
-      ${w.deviceBinding&&(w.deviceRegistered||w.deviceId)?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="אפס מכשיר — יאפשר כניסה ממכשיר חדש" onclick="resetDeviceBinding('${w.id}')">🔄</button>`:''}
+      ${w.role==='manager'&&S.user&&S.user.role==='manager'?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="מכשירים מאושרים לכניסת המנהל — צפייה וביטול" onclick="openMgrDevices('${escj(w.id)}')">📱🔐</button>`:''}
+      ${w.deviceBinding&&(w.deviceRegistered||w.deviceId)?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="אפס מכשיר — יאפשר כניסה ממכשיר חדש" onclick="resetDeviceBinding('${escj(w.id)}')">🔄</button>`:''}
       ${w.faceAuth?`<span title="${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'זיהוי פנים פעיל':'זיהוי פנים — פנים לא רשומים'}" style="font-size:16px">${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'🟢':'🟡'}</span>`:''}
-      ${w.faceAuth?`<button class="btn ${w.faceUpdateAllowed?'success':''}\" style="font-size:11px;padding:4px 8px" title="${w.faceUpdateAllowed?'עדכון פנים מאושר — לחץ לביטול':'אפשר לעובד לעדכן פנים מהטלפון'}" onclick="toggleFaceUpdate('${w.id}')">${w.faceUpdateAllowed?'📸✅':'📸'}</button>`:''}
+      ${w.faceAuth?`<button class="btn ${w.faceUpdateAllowed?'success':''}\" style="font-size:11px;padding:4px 8px" title="${w.faceUpdateAllowed?'עדכון פנים מאושר — לחץ לביטול':'אפשר לעובד לעדכן פנים מהטלפון'}" onclick="toggleFaceUpdate('${escj(w.id)}')">${w.faceUpdateAllowed?'📸✅':'📸'}</button>`:''}
       ${pkAdminBtn(w)}
-      <button class="btn" style="font-size:11px;padding:4px 8px" onclick="openModal('edit-worker','${w.id}')">✏</button>
-      <button class="btn warn" style="font-size:11px;padding:4px 8px" onclick="resetPass('${w.id}')">🔑</button>
-      <button class="btn danger" style="font-size:11px;padding:4px 8px" onclick="delWorker('${w.id}')">🗑</button>
+      <button class="btn" style="font-size:11px;padding:4px 8px" onclick="openModal('edit-worker','${escj(w.id)}')">✏</button>
+      <button class="btn warn" style="font-size:11px;padding:4px 8px" onclick="resetPass('${escj(w.id)}')">🔑</button>
+      <button class="btn danger" style="font-size:11px;padding:4px 8px" onclick="delWorker('${escj(w.id)}')">🗑</button>
     </div>`).join('');
   document.getElementById('adm-depts').innerHTML=S.depts.map(d=>{
     const sts=S.deptStations?.[d]||[];
@@ -243,10 +243,10 @@ function openEditTask(taskId, isHist){
   const etLocal=et?et.getFullYear()+'-'+pad2(et.getMonth()+1)+'-'+pad2(et.getDate())+'T'+pad2(et.getHours())+':'+pad2(et.getMinutes()):'';
   const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${t.col===k?'selected':''}>${v}</option>`).join('');
   document.getElementById('modal-body').innerHTML=`
-    <div class="field"><label>לקוח (2 ספרות)</label><input id="mf-t-cust" value="${t.cust}" maxlength="2" style="font-size:13px"/></div>
-    <div class="field"><label>מוצר (5 ספרות)</label><input id="mf-t-prod" value="${t.prod}" maxlength="5" style="font-size:13px"/></div>
+    <div class="field"><label>לקוח (2 ספרות)</label><input id="mf-t-cust" value="${esc(t.cust)}" maxlength="2" style="font-size:13px"/></div>
+    <div class="field"><label>מוצר (5 ספרות)</label><input id="mf-t-prod" value="${esc(t.prod)}" maxlength="5" style="font-size:13px"/></div>
     <div class="field"><label>מידה</label><input id="mf-t-size" value="${esc(t.size||'')}" maxlength="1" placeholder="מידה (ספרה אחת)" style="font-size:13px"/></div>
-    <div class="field"><label>כמות ${t.qty===0?'<span style="color:var(--amber-txt);font-size:11px">⏳ כמות פתוחה — עדכן לאחר ספירה/גזירה</span>':''}</label><input type="number" inputmode="numeric" id="mf-t-qty" value="${t.qty}" min="0" style="font-size:13px"/></div>
+    <div class="field"><label>כמות ${t.qty===0?'<span style="color:var(--amber-txt);font-size:11px">⏳ כמות פתוחה — עדכן לאחר ספירה/גזירה</span>':''}</label><input type="number" inputmode="numeric" id="mf-t-qty" value="${esc(t.qty)}" min="0" style="font-size:13px"/></div>
     <div class="field"><label>צבע</label><select id="mf-t-col" style="font-size:13px">${colorOpts}</select></div>
     <div class="field"><label>סוג משימה</label><input id="mf-t-type" value="${esc(t.taskType||'')}" style="font-size:13px"/></div>
     <div class="field"><label>🎯 צפי (דק') <span style="color:var(--txt3);font-size:11px">— ריק = בלי צפי</span></label>
@@ -329,8 +329,8 @@ function openModal(action,id){
             ${dn.map((d,i)=>`<label style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--txt2);cursor:pointer"><span>${d}</span><input type="checkbox" class="mf-aw-day" data-day="${i}" ${days.includes(i)?'checked':''} style="width:auto;cursor:pointer"/></label>`).join('')}
           </div>
           <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--txt2)">
-            <span>משעה</span><input type="time" id="mf-aw-from" value="${aw.from||'06:00'}" style="font-size:12px;width:auto"/>
-            <span>עד</span><input type="time" id="mf-aw-to" value="${aw.to||'16:00'}" style="font-size:12px;width:auto"/>
+            <span>משעה</span><input type="time" id="mf-aw-from" value="${esc(aw.from||'06:00')}" style="font-size:12px;width:auto"/>
+            <span>עד</span><input type="time" id="mf-aw-to" value="${esc(aw.to||'16:00')}" style="font-size:12px;width:auto"/>
           </div>
           <div style="font-size:11px;color:var(--txt3);margin-top:4px">מחוץ לימים/שעות שנבחרו — כניסה תיחסם (מנהל פטור). מי שכבר מחובר ממשיך.</div>
         </div>
@@ -386,7 +386,7 @@ function openModal(action,id){
         <div style="font-size:11px;color:var(--txt3);margin-top:2px;padding-right:22px">חוסם כניסה עם תמונה מודפסת או תמונה על מסך. אם לעובד/ת לא מסתדר — לבטל כאן.</div>
         ${w?`<div style="margin-top:8px;display:flex;align-items:center;gap:8px">
           <span style="font-size:12px;color:var(--txt3)">${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'✅ פנים רשומים':'⚠️ פנים לא רשומים'}</span>
-          <button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="closeModal();allowFaceUpdateByAdmin('${w.id}')">📸 ${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'אשר עדכון פנים לעובד':'אשר רישום פנים לעובד'}</button>
+          <button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="closeModal();allowFaceUpdateByAdmin('${escj(w.id)}')">📸 ${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'אשר עדכון פנים לעובד':'אשר רישום פנים לעובד'}</button>
         </div>`:'<div style="font-size:11px;color:var(--txt3);margin-top:6px">שמור עובד תחילה, אחר כך רשום פנים</div>'}
       </div>
       <div class="field" style="background:var(--bg2);border-radius:var(--r);padding:10px 12px;margin-top:8px" id="mf-push-box">
@@ -466,7 +466,7 @@ async function resetDeviceBinding(id){
   if(!confirm('לאפס מכשיר של '+w.name+'?\nבכניסה הבאה יירשם מכשיר חדש.'))return;
   try{
     const{httpsCallable}=window._fb;
-    await httpsCallable(window._fbFunctions,'updateCredentials')({action:'resetDevice',targetId:id});
+    await _credKeep((await httpsCallable(window._fbFunctions,'updateCredentials')({action:'resetDevice',targetId:id})).data);
     w.deviceRegistered=false;delete w.deviceId;
     saveLS();renderAdmin();
     showToast('✅ מכשיר '+w.name+' אופס — יכול להיכנס ממכשיר חדש');
@@ -474,7 +474,9 @@ async function resetDeviceBinding(id){
 }
 // 📱🔐 מכשירים מאושרים לכניסת מנהל (13/11/2026). הרשימה ב-credentials (חסום ללקוח) ⇒ דרך updateCredentials.
 // 🗑 = ביטול מכשיר אחד (טלפון שאבד); "נתק הכל" = חשד שהסיסמה דלפה. בכניסה הבאה מהמכשיר — קוד בטלגרם.
-const _mdCall=p=>window._fb.httpsCallable(window._fbFunctions,'updateCredentials')(p).then(r=>(r&&r.data)||{});
+const _mdCall=p=>window._fb.httpsCallable(window._fbFunctions,'updateCredentials')(p).then(r=>_credKeep((r&&r.data)||{}));
+// 🔐 (26/12/2026) שינוי סיסמה/מכשיר מנתק את כל החיבורים של אותו משתמש; כשזה המשתמש שלוחץ — השרת מחזיר טוקן חדש
+async function _credKeep(r){if(r&&r.token){try{await fbSignInWithToken(r.token);}catch(e){console.warn('credKeep:',e&&e.message);}}return r;}
 const _mdFmt=t=>t?new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 async function openMgrDevices(id){
   const w=S.workers.find(x=>x.id===id);if(!w)return;
@@ -598,7 +600,7 @@ async function _workerFaceRegDone(){
 // שלב 2 אבטחה: סיסמאות נשמרות רק ב-credentials דרך Cloud Function — לא בדפדפן ולא ב-workers
 async function _setWorkerPassword(id,pass){
   const{httpsCallable}=window._fb;
-  await httpsCallable(window._fbFunctions,'updateCredentials')({action:'setPassword',targetId:id,newPass:pass});
+  await _credKeep((await httpsCallable(window._fbFunctions,'updateCredentials')({action:'setPassword',targetId:id,newPass:pass})).data);
 }
 async function resetPass(id){
   const w=S.workers.find(x=>x.id===id);if(!w)return;

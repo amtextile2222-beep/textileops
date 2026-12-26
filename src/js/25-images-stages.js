@@ -33,9 +33,8 @@ async function fetchProdImgs(id,strict){
     const parts=+(d&&d.parts)||1;
     if(parts>1){const more=await Promise.all(Array.from({length:parts-1},(_,i)=>fbGet('productImages',String(id)+'__'+(i+1))));
       more.forEach(m=>{if(m&&Array.isArray(m.images))arr=arr.concat(m.images);else if(strict)throw new Error('חלק תמונות חסר');});}
-    // 🔒 (26/12/2026) productImages נכתב ע"י כל מחובר ולא עובר _neutr (fbGet, לא _live); מוצג ב-<img src="${img}">.
-    // מסננים לתמונות data: תקינות בלבד — ערך זר ("x" onerror=…) היה רץ בחלון המוצר אצל המנהל.
-    arr=arr.filter(s=>_imgSrc(s));
+    // 🔒 (26/12/2026) productImages נכתב ע"י כל מחובר ולא עובר _neutr (fbGet) ⇒ ניקוי תווים, בלי להוריד תמונות
+    arr=arr.map(_imgSrc);
     _prodImgCache[id]=arr;return arr;
   }catch(e){if(strict)throw e;return [];}
 }
@@ -109,12 +108,12 @@ async function loadProdImgs(id){
   let imgs=(p&&Array.isArray(p.images)&&p.images.length)?p.images:await fetchProdImgs(id);
   if(!imgs.length){box.innerHTML='<span style="font-size:11px;color:var(--txt3)">אין תמונות</span>';return;}
   box.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+imgs.map(img=>
-    '<img src="'+img+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="viewImg('+"'"+String(id)+"'"+',this.src)">').join('')+'</div>';
+    '<img src="'+_imgSrc(img)+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="viewImg('+"'"+String(id)+"'"+',this.src)">').join('')+'</div>';
 }
 function refreshImgPreview(){
   const el=document.getElementById('prod-img-preview');
   if(!el)return;
-  el.innerHTML=_prodImgs.map((img,i)=>`<div style="position:relative"><img src="${img}" title="לחיצה — חיתוך" onclick="recropProdImg(${i})" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button>${i?`<button type="button" title="תמונה ראשית — מוצגת ללקוח בדף המעקב" onclick="mainProdImg(${i})" style="position:absolute;top:-4px;left:-4px;background:#fff;color:#f59e0b;border:1px solid var(--brd);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1;padding:0">☆</button>`:`<span title="תמונה ראשית — מוצגת ללקוח בדף המעקב" style="position:absolute;top:-4px;left:-4px;background:#f59e0b;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;line-height:20px;text-align:center">⭐</span>`}<button type="button" title="חיתוך" onclick="recropProdImg(${i})" style="position:absolute;bottom:-4px;right:-4px;background:#333;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1">✂</button></div>`).join('');
+  el.innerHTML=_prodImgs.map((img,i)=>`<div style="position:relative"><img src="${_imgSrc(img)}" title="לחיצה — חיתוך" onclick="recropProdImg(${i})" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button>${i?`<button type="button" title="תמונה ראשית — מוצגת ללקוח בדף המעקב" onclick="mainProdImg(${i})" style="position:absolute;top:-4px;left:-4px;background:#fff;color:#f59e0b;border:1px solid var(--brd);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1;padding:0">☆</button>`:`<span title="תמונה ראשית — מוצגת ללקוח בדף המעקב" style="position:absolute;top:-4px;left:-4px;background:#f59e0b;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;line-height:20px;text-align:center">⭐</span>`}<button type="button" title="חיתוך" onclick="recropProdImg(${i})" style="position:absolute;bottom:-4px;right:-4px;background:#333;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1">✂</button></div>`).join('');
 }
 
 // ⭐ תמונה ראשית (08/11/2026) — הראשונה ברשימה היא תמונת הדגם בדף הלקוח (_prodThumb בשמירה)
@@ -191,9 +190,9 @@ function renderStagesHtml(p){
         <input type="text" value="${esc(noteVal)}" data-sid="${s.id}" data-sf="note" placeholder="הערה" style="font-size:11px;padding:2px 4px;border-radius:5px;border:1px solid var(--brd);background:var(--card);color:var(--txt);width:90px">
       </td>
       <td style="padding:4px;white-space:nowrap">
-        <button type="button" class="btn" style="font-size:11px;padding:3px 8px" onclick="stageSetNow('${s.id}')">⏱ עכשיו</button>
-        ${s.optional?`<button type="button" class="btn" style="font-size:11px;padding:3px 6px;margin-right:2px;opacity:${isSkipped?1:0.5}" onclick="stageToggleSkip('${s.id}')" title="לא רלוונטי">${isSkipped?'↩':'✕'}</button>`:''}
-        ${entry?`<button type="button" class="btn warn" style="font-size:11px;padding:3px 6px;margin-right:2px" onclick="stageClear('${s.id}')" title="נקה">🗑</button>`:''}
+        <button type="button" class="btn" style="font-size:11px;padding:3px 8px" onclick="stageSetNow('${escj(s.id)}')">⏱ עכשיו</button>
+        ${s.optional?`<button type="button" class="btn" style="font-size:11px;padding:3px 6px;margin-right:2px;opacity:${isSkipped?1:0.5}" onclick="stageToggleSkip('${escj(s.id)}')" title="לא רלוונטי">${isSkipped?'↩':'✕'}</button>`:''}
+        ${entry?`<button type="button" class="btn warn" style="font-size:11px;padding:3px 6px;margin-right:2px" onclick="stageClear('${escj(s.id)}')" title="נקה">🗑</button>`:''}
       </td>
     </tr>`;
   }).join('');
@@ -250,7 +249,7 @@ function readStagesFromModal(){
     const note=tbl.querySelector(`[data-sid="${s.id}"][data-sf="note"]`)?.value||'';
     if(date||time)stageLog.push({id:s.id,date,time,note});
     if(s.optional){
-      const btn=tbl.querySelector(`button[onclick="stageToggleSkip('${s.id}')"]`);
+      const btn=tbl.querySelector(`button[onclick="stageToggleSkip('${escj(s.id)}')"]`);
       if(btn&&btn.textContent.trim()==='↩')stageSkipped.push(s.id);
     }
   });

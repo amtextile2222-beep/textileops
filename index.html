@@ -3092,10 +3092,12 @@ const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMont
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 // לְברוח מחרוזת שנכנסת כארגומנט JS בתוך onclick='...' — קודם גרש+בקסלאש ל-JS, אח"כ esc ל-HTML. שם עם גרש (ג'מאל) לא ישבור את הקוד.
 const escj=s=>esc(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
-// 🔒 (26/12/2026) מקור תמונה בטוח ל-<img src="${...}">: רק data:image תקין (ללא svg — svg מריץ קוד).
-// אוספים שעובד כותב אליהם (productImages, workerExpenses/cashbox.photo) מכילים תמונה בלבד; ערך אחר ("x" onerror=…)
-// שבר את האטריביוט ורץ אצל המנהל. ריק ⇒ מחרוזת ריקה (בלי תמונה). canvas.toDataURL מפיק png;base64 ⇒ עובר.
-const _imgSrc=v=>/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(String(v==null?'':v))?String(v):'';
+// 🔒 (26/12/2026) מקור תמונה ל-<img src="${...}"> מאוסף שעובד כותב אליו (productImages, צילום הוצאה/קופה):
+// מסיר תווים ששוברים אטריביוט ("x\" onerror=…). בתמונה אמיתית (data URL) אין כאלה ⇒ היא לא משתנה.
+// ⚠️ לא לסנן/לזרוק תמונות מהרשימה — שמירה של המוצר אחרי סינון מוחקת אותן מהשרת.
+const _imgSrc=v=>typeof v==='string'?v.replace(/["'<>`]/g,''):'';
+// 🔒 מזהה מסמך נכנס ל-onclick="f('${id}')" בעשרות מקומות. המזהים שהאפליקציה יוצרת — אותיות/ספרות/_-:$ בלבד.
+const _badId=id=>/["'<>`&\\]/.test(String(id));
 // 🔗 עבר ל-functions/shared/calc.js (משותף לשרת): taskBc — ברקוד מלא של משימה (תאימות למשימות ישנות בלי שדה bc)
 // ─── אורך הברקוד: 13 (ישן) או 16 (עם מספר הזמנה) ─────────────
 // מבנה: לקוח(2) מוצר(5) מידה(1) כמות(3) צבע(2) [ מספר-הזמנה(3) ]
@@ -5568,22 +5570,30 @@ const _liveReg={};
 // עשרות שדות ב-innerHTML — לא כולם עוברים esc. אין בהם HTML אמיתי (תמונות = data URL), ולכן כל < > במחרוזת
 // מגיעה מהקלדה או מהזרקה ⇒ מוחלפים בתווים דומים (‹ › ＂) ברגע שהמסמך מגיע מהשרת, לפני שמישהו מציג אותו.
 // אוסף חדש שעובד כותב אליו ומוצג — להוסיף כאן. לא לאוספים ששומרים HTML (cutPrints, dnSign).
-// 🔒 (26/12/2026) גם " מנוטרל: שדה שמוצג בתוך אטריביוט — למשל <img src="${photo}"> — נשבר ב-" בלי צורך ב-<>,
-// והצילום של הוצאה/קופה (payload "x\" onerror=…) רץ אצל המנהל. ＂ (U+FF02) דומה ויזואלית ואינו סוגר אטריביוט.
+// 🔒 (26/12/2026) גם " מנוטרל (⇒ ״), אבל רק במחרוזת שיש בה = אחרי הגרשיים — כך נראית פריצה מתוך אטריביוט
+// (x" onerror=…). גרשיים רגילים (ס"מ, יח"ד, 15") לא נוגעים: המסמך נשמר חזרה, והחלפה גורפת שינתה את הטקסט במסד.
+// ＂ (U+FF02) = שארית מכמה שעות ב-26/12 שבהן ההחלפה הייתה גורפת ⇒ חוזר ל-" בקריאה.
+// זו שכבה שנייה בלבד — שדה בתוך אטריביוט חייב esc/escj. מסמך עם מזהה שבור (_badId) לא מוצג בכלל.
 const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
 function _neutr(v){
-  if(typeof v==='string')return /[<>"]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'＂'):v;
+  if(typeof v==='string'){
+    if(!/[<>"＂]/.test(v))return v;
+    v=v.replace(/</g,'‹').replace(/>/g,'›').replace(/＂/g,'"');
+    return /"[^]*=/.test(v)?v.replace(/"/g,'״'):v;
+  }
   if(Array.isArray(v))return v.map(_neutr);
   if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){const o={};for(const k in v)o[k]=_neutr(v[k]);return o;}
   return v; // Timestamp וכו' — כמו שהם
 }
 function _safeSnap(snap){
   const fn=(t,k)=>{const v=t[k];return typeof v==='function'?v.bind(t):v;};
-  const wd=d=>new Proxy(d,{get:(t,k)=>k==='data'?(...a)=>_neutr(t.data(...a)):fn(t,k)});
+  const dt=(t,a)=>{const o=_neutr(t.data(...a));if(o&&o.id!=null&&_badId(o.id))o.id=t.id;return o;}; // data.id דורס את d.id
+  const wd=d=>new Proxy(d,{get:(t,k)=>k==='data'?(...a)=>dt(t,a):fn(t,k)});
+  const ok=d=>{if(!_badId(d.id))return true;console.warn('🔒 מסמך עם מזהה לא תקין — לא מוצג');return false;};
   return new Proxy(snap,{get:(t,k)=>{
-    if(k==='docs')return t.docs.map(wd);
-    if(k==='forEach')return (cb,th)=>t.docs.map(wd).forEach(cb,th);
-    if(k==='docChanges')return (...a)=>t.docChanges(...a).map(c=>({type:c.type,oldIndex:c.oldIndex,newIndex:c.newIndex,doc:wd(c.doc)}));
+    if(k==='docs')return t.docs.filter(ok).map(wd);
+    if(k==='forEach')return (cb,th)=>t.docs.filter(ok).map(wd).forEach(cb,th);
+    if(k==='docChanges')return (...a)=>t.docChanges(...a).filter(c=>ok(c.doc)).map(c=>({type:c.type,oldIndex:c.oldIndex,newIndex:c.newIndex,doc:wd(c.doc)}));
     if(k==='data')return (...a)=>_neutr(t.data(...a));
     return fn(t,k);
   }});
@@ -9012,8 +9022,8 @@ function fmtCountdown(remainSec){
 // כפתורי פעולה למשימה (מנהל/אחראי)
 function _taskActions(t){
   const r=S.user?.role;
-  if(r==='manager')return`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${t.id}')" title="${_tk('e_edit')}">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="${_tk('e_move')}">🔄</button><button class="btn danger" style="font-size:11px;padding:3px 8px;opacity:0.7" onclick="deleteActiveTask('${t.id}')" title="${_tk('e_del')}">🗑</button>`;
-  if(r==='supervisor')return`<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${t.id}')" title="${_tk('e_move')}">🔄</button>`;
+  if(r==='manager')return`<button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditTask('${escj(t.id)}')" title="${_tk('e_edit')}">✏️</button><button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${escj(t.id)}')" title="${_tk('e_move')}">🔄</button><button class="btn danger" style="font-size:11px;padding:3px 8px;opacity:0.7" onclick="deleteActiveTask('${escj(t.id)}')" title="${_tk('e_del')}">🗑</button>`;
+  if(r==='supervisor')return`<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--blue-txt)" onclick="transferTask('${escj(t.id)}')" title="${_tk('e_move')}">🔄</button>`;
   return'';
 }
 function _prevTotalHtml(t){
@@ -10039,7 +10049,7 @@ function _rfOrderSel(pf,cf){
   const cur=sel.value;
   sel.style.display=recs.length>1?'':'none';
   sel.innerHTML=`<option value="">${_rl('all_orders')}</option>`+recs.map(p=>{const v=p.cust+'|'+prodStampOf(p);
-    return`<option value="${v}" ${v===cur?'selected':''}>${p.orderNo?_rl('order')+' #'+esc(String(p.orderNo).padStart(3,'0'))+' · ':''}${esc(p.name||'')}${!cf&&new Set(recs.map(r=>r.cust)).size>1?' · '+_rl('cust')+' '+p.cust:''}</option>`;}).join('');
+    return`<option value="${esc(v)}" ${v===cur?'selected':''}>${p.orderNo?_rl('order')+' #'+esc(String(p.orderNo).padStart(3,'0'))+' · ':''}${esc(p.name||'')}${!cf&&new Set(recs.map(r=>r.cust)).size>1?' · '+_rl('cust')+' '+p.cust:''}</option>`;}).join('');
   if(recs.length<2||!cur||!recs.some(p=>p.cust+'|'+prodStampOf(p)===cur)){sel.value='';return null;}
   const[c,s]=cur.split('|');return{cust:c,st:+s};
 }
@@ -10093,8 +10103,8 @@ async function buildRep(){
   const pOpts=[...new Set([...all.map(t=>t.prod),...S.products.filter(p=>p.prod&&(!cf||p.cust===cf)).map(p=>String(p.prod))])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const rfw=document.getElementById('rf-w');const rfc=document.getElementById('rf-c');const rfp=document.getElementById('rf-p');
   rfw.innerHTML='<option value="">כל העובדים</option>'+wOpts.map(w=>`<option value="${esc(w)}" ${w===wf?'selected':''}>${esc(w)}</option>`).join('');
-  rfc.innerHTML='<option value="">כל הלקוחות</option>'+cOpts.map(c=>`<option value="${c}" ${c===cf?'selected':''}>לקוח ${c}</option>`).join('');
-  rfp.innerHTML='<option value="">כל המוצרים</option>'+pOpts.map(p=>`<option value="${p}" ${p===pf?'selected':''}>מוצר ${p}</option>`).join('');
+  rfc.innerHTML='<option value="">כל הלקוחות</option>'+cOpts.map(c=>`<option value="${esc(c)}" ${c===cf?'selected':''}>לקוח ${esc(c)}</option>`).join('');
+  rfp.innerHTML='<option value="">כל המוצרים</option>'+pOpts.map(p=>`<option value="${esc(p)}" ${p===pf?'selected':''}>מוצר ${esc(p)}</option>`).join('');
   buildPipelineReport();
   buildSummaryReport(fl);
   buildExpectedByProduct(fl);
@@ -11799,7 +11809,7 @@ async function loadPushSettings(){
             const date=tok?.registeredAt?new Date(tok.registeredAt).toLocaleDateString('he-IL'):'';
             return `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;margin-bottom:4px;background:var(--card-bg);border-radius:8px;border:0.5px solid var(--b)">
               <span style="font-size:12px;color:var(--txt2)">${type||'📱'} ${name}${date?' ('+date+')':''}</span>
-              <button class="btn" style="font-size:11px;padding:3px 8px;background:var(--red-bg,#ffebee);color:var(--red-txt,#c62828)" onclick="removeDevice('${key}','${name}')">🗑 הסר</button>
+              <button class="btn" style="font-size:11px;padding:3px 8px;background:var(--red-bg,#ffebee);color:var(--red-txt,#c62828)" onclick="removeDevice('${escj(key)}','${escj(name)}')">🗑 הסר</button>
             </div>`;
           }).join('');
       }
@@ -12023,10 +12033,10 @@ function renderMgrTasks(){
           <div style="font-size:11px;color:var(--txt3)">${esc(w.dept)} · ▶${ciStr} ◀${coStr} · <span style="color:var(--blue-txt)">${netMs?fmtNetH(netMs):''}</span>${isIn&&curStation(w)?.name?` · <span style="color:var(--green-txt)">📍 ${esc(curStation(w).name)}</span>`:''}</div>
         </div>
         ${!bulk?`<span class="badge ${isIn?'green':'red'}" style="align-self:center">${isIn?'<span class="pulse"></span> בעבודה':absIds.has(w.id)?(currentLang==='ar'?'لم يحضر':'לא הגיע/ה'):w.role==='manager'&&!(w.sessions||[]).length?'—':'יצא/ה'}</span>`:''}
-        ${!bulk&&!isIn?`<button class="btn success" style="font-size:11px;padding:5px 12px" onclick="mgrPunchIn('${w.id}')">✅ כניסה</button>`:''}
-        ${!bulk&&isIn?`<button class="btn danger" style="font-size:11px;padding:5px 12px" onclick="mgrPunchOut('${w.id}')">🚪 יציאה</button>`:''}
-        ${!bulk&&isIn?`<button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrSendMsg('${w.id}','${escj(w.name)}')" title="שלח הודעה לעובד">📢</button>`:''}
-        <button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrEditAtt('${w.id}')" title="עריכת שעות">✏️</button>
+        ${!bulk&&!isIn?`<button class="btn success" style="font-size:11px;padding:5px 12px" onclick="mgrPunchIn('${escj(w.id)}')">✅ כניסה</button>`:''}
+        ${!bulk&&isIn?`<button class="btn danger" style="font-size:11px;padding:5px 12px" onclick="mgrPunchOut('${escj(w.id)}')">🚪 יציאה</button>`:''}
+        ${!bulk&&isIn?`<button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrSendMsg('${escj(w.id)}','${escj(w.name)}')" title="שלח הודעה לעובד">📢</button>`:''}
+        <button class="btn" style="font-size:11px;padding:5px 10px" onclick="mgrEditAtt('${escj(w.id)}')" title="עריכת שעות">✏️</button>
       </div>`;
     }).join('');
   }
@@ -12050,10 +12060,10 @@ function renderMgrTasks(){
           <div style="font-size:11px;color:var(--txt3)">▶ ${(()=>{const d=new Date(t.startTime);return pad2(d.getHours())+':'+pad2(d.getMinutes());})()}</div>
         </div>
         <div style="display:flex;gap:4px">
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openEditTask('${t.id}')">✏️ ערוך</button>
-          <button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="transferTask('${t.id}')">🔄 ${T.tr_btn}</button>
-          <button class="btn danger" style="font-size:11px;padding:4px 10px" onclick="mgrEndTask('${t.id}')">${T.btn_end_task}</button>
-          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:0.7" onclick="deleteActiveTask('${t.id}')" title="מחק משימה שנפתחה בטעות">🗑</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openEditTask('${escj(t.id)}')">✏️ ערוך</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="transferTask('${escj(t.id)}')">🔄 ${T.tr_btn}</button>
+          <button class="btn danger" style="font-size:11px;padding:4px 10px" onclick="mgrEndTask('${escj(t.id)}')">${T.btn_end_task}</button>
+          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:0.7" onclick="deleteActiveTask('${escj(t.id)}')" title="מחק משימה שנפתחה בטעות">🗑</button>
         </div>
       </div>`).join('');}
   }
@@ -12073,10 +12083,10 @@ function renderMgrTasks(){
       <div class="row" style="flex-wrap:wrap;gap:6px">
         <div style="min-width:120px"><div style="font-size:13px;font-weight:500">${esc(w.name)}</div><div style="font-size:11px;color:var(--txt3)">${esc(w.dept)}</div></div>
         <label style="font-size:11px;color:var(--txt2)">מ-</label>
-        <input type="time" value="${w.breakStart||defBreakStart()}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${w.id}','breakStart',this.value)"/>
+        <input type="time" value="${esc(w.breakStart||defBreakStart())}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${escj(w.id)}','breakStart',this.value)"/>
         <label style="font-size:11px;color:var(--txt2)">עד-</label>
-        <input type="time" value="${w.breakEnd||defBreakEnd()}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${w.id}','breakEnd',this.value)"/>
-        <button class="btn ${w.breakActive?'warn':''}  " style="font-size:11px;padding:4px 10px" onclick="mgrToggleBreak('${w.id}')">${w.breakActive?'☕ פעיל':'○ כבוי'}</button>
+        <input type="time" value="${esc(w.breakEnd||defBreakEnd())}" style="width:95px;font-size:12px" onchange="mgrUpdateBreak('${escj(w.id)}','breakEnd',this.value)"/>
+        <button class="btn ${w.breakActive?'warn':''}  " style="font-size:11px;padding:4px 10px" onclick="mgrToggleBreak('${escj(w.id)}')">${w.breakActive?'☕ פעיל':'○ כבוי'}</button>
       </div>`).join('');
   }
 }
@@ -13254,7 +13264,7 @@ function renderTsScan(){
   const selW=LANGS[currentLang].sel_worker||'בחר עובד...';
   let opts=S.workers.filter(w=>w.status==='in');
   if(isSelf&&!opts.some(w=>w.id===S.user.id))opts=[{id:S.user.id,name:S.user.name},...opts];
-  sel.innerHTML=`<option value="">${selW}</option>`+opts.map(w=>`<option value="${w.id}" ${w.id===cur?'selected':''}>${esc(w.name)}</option>`).join('');
+  sel.innerHTML=`<option value="">${selW}</option>`+opts.map(w=>`<option value="${esc(w.id)}" ${w.id===cur?'selected':''}>${esc(w.name)}</option>`).join('');
   if(isSelf){sel.value=S.user.id;sel.disabled=true;renderStepRecs('ts');}else{sel.disabled=false;}
   fillDeptSelects();
 }
@@ -13375,8 +13385,8 @@ function showMgrInboxPopup(msg,fromName,docId){
     <div style="font-size:13px;color:var(--txt3);margin-bottom:8px">הודעה מ${esc(fromName)}</div>
     <div style="font-size:17px;font-weight:600;color:var(--txt);margin-bottom:20px;line-height:1.5">${esc(msg)}</div>
     <div style="display:flex;gap:8px">
-      <button class="btn success" style="flex:1;padding:10px;font-size:14px" onclick="markMgrInboxRead('${docId}');document.getElementById('mgr-inbox-popup').remove()">✅ הבנתי</button>
-      <button class="btn primary" style="flex:1;padding:10px;font-size:14px" onclick="replyToWorker('${escj(fromName)}');document.getElementById('mgr-inbox-popup').remove();markMgrInboxRead('${docId}')">↩ השב</button>
+      <button class="btn success" style="flex:1;padding:10px;font-size:14px" onclick="markMgrInboxRead('${escj(docId)}');document.getElementById('mgr-inbox-popup').remove()">✅ הבנתי</button>
+      <button class="btn primary" style="flex:1;padding:10px;font-size:14px" onclick="replyToWorker('${escj(fromName)}');document.getElementById('mgr-inbox-popup').remove();markMgrInboxRead('${escj(docId)}')">↩ השב</button>
     </div>
   </div>`;
   document.body.appendChild(div);
@@ -13963,14 +13973,14 @@ function renderAdmin(){
       ${w.disabled?`<span title="גישה מושעית" style="font-size:16px">🚫</span>`:''}
       ${(w.stationGateMode||w.stepOrderGateMode)?`<span title="אכיפה מוגדרת ידנית — ${w.stationGateMode==='enforce'?'🔒 חל':w.stationGateMode==='override'?'🔒 פטור':'🔒 לפי תפקיד'} · ${w.stepOrderGateMode==='enforce'?'🔗 חל':w.stepOrderGateMode==='override'?'🔗 פטור':'🔗 לפי תפקיד'}" style="font-size:16px">${(w.stationGateMode==='enforce'||w.stepOrderGateMode==='enforce')?'🔒':'🔓'}</span>`:''}
       ${w.deviceBinding?`<span title="${(w.deviceRegistered||w.deviceId)?'מכשיר רשום ונעול':'נעילת מכשיר — טרם נרשם'}" style="font-size:16px">${(w.deviceRegistered||w.deviceId)?'📱🔒':'📱⚪'}</span>`:''}
-      ${w.role==='manager'&&S.user&&S.user.role==='manager'?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="מכשירים מאושרים לכניסת המנהל — צפייה וביטול" onclick="openMgrDevices('${w.id}')">📱🔐</button>`:''}
-      ${w.deviceBinding&&(w.deviceRegistered||w.deviceId)?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="אפס מכשיר — יאפשר כניסה ממכשיר חדש" onclick="resetDeviceBinding('${w.id}')">🔄</button>`:''}
+      ${w.role==='manager'&&S.user&&S.user.role==='manager'?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="מכשירים מאושרים לכניסת המנהל — צפייה וביטול" onclick="openMgrDevices('${escj(w.id)}')">📱🔐</button>`:''}
+      ${w.deviceBinding&&(w.deviceRegistered||w.deviceId)?`<button class="btn warn" style="font-size:11px;padding:4px 8px" title="אפס מכשיר — יאפשר כניסה ממכשיר חדש" onclick="resetDeviceBinding('${escj(w.id)}')">🔄</button>`:''}
       ${w.faceAuth?`<span title="${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'זיהוי פנים פעיל':'זיהוי פנים — פנים לא רשומים'}" style="font-size:16px">${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'🟢':'🟡'}</span>`:''}
-      ${w.faceAuth?`<button class="btn ${w.faceUpdateAllowed?'success':''}\" style="font-size:11px;padding:4px 8px" title="${w.faceUpdateAllowed?'עדכון פנים מאושר — לחץ לביטול':'אפשר לעובד לעדכן פנים מהטלפון'}" onclick="toggleFaceUpdate('${w.id}')">${w.faceUpdateAllowed?'📸✅':'📸'}</button>`:''}
+      ${w.faceAuth?`<button class="btn ${w.faceUpdateAllowed?'success':''}\" style="font-size:11px;padding:4px 8px" title="${w.faceUpdateAllowed?'עדכון פנים מאושר — לחץ לביטול':'אפשר לעובד לעדכן פנים מהטלפון'}" onclick="toggleFaceUpdate('${escj(w.id)}')">${w.faceUpdateAllowed?'📸✅':'📸'}</button>`:''}
       ${pkAdminBtn(w)}
-      <button class="btn" style="font-size:11px;padding:4px 8px" onclick="openModal('edit-worker','${w.id}')">✏</button>
-      <button class="btn warn" style="font-size:11px;padding:4px 8px" onclick="resetPass('${w.id}')">🔑</button>
-      <button class="btn danger" style="font-size:11px;padding:4px 8px" onclick="delWorker('${w.id}')">🗑</button>
+      <button class="btn" style="font-size:11px;padding:4px 8px" onclick="openModal('edit-worker','${escj(w.id)}')">✏</button>
+      <button class="btn warn" style="font-size:11px;padding:4px 8px" onclick="resetPass('${escj(w.id)}')">🔑</button>
+      <button class="btn danger" style="font-size:11px;padding:4px 8px" onclick="delWorker('${escj(w.id)}')">🗑</button>
     </div>`).join('');
   document.getElementById('adm-depts').innerHTML=S.depts.map(d=>{
     const sts=S.deptStations?.[d]||[];
@@ -14165,10 +14175,10 @@ function openEditTask(taskId, isHist){
   const etLocal=et?et.getFullYear()+'-'+pad2(et.getMonth()+1)+'-'+pad2(et.getDate())+'T'+pad2(et.getHours())+':'+pad2(et.getMinutes()):'';
   const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${t.col===k?'selected':''}>${v}</option>`).join('');
   document.getElementById('modal-body').innerHTML=`
-    <div class="field"><label>לקוח (2 ספרות)</label><input id="mf-t-cust" value="${t.cust}" maxlength="2" style="font-size:13px"/></div>
-    <div class="field"><label>מוצר (5 ספרות)</label><input id="mf-t-prod" value="${t.prod}" maxlength="5" style="font-size:13px"/></div>
+    <div class="field"><label>לקוח (2 ספרות)</label><input id="mf-t-cust" value="${esc(t.cust)}" maxlength="2" style="font-size:13px"/></div>
+    <div class="field"><label>מוצר (5 ספרות)</label><input id="mf-t-prod" value="${esc(t.prod)}" maxlength="5" style="font-size:13px"/></div>
     <div class="field"><label>מידה</label><input id="mf-t-size" value="${esc(t.size||'')}" maxlength="1" placeholder="מידה (ספרה אחת)" style="font-size:13px"/></div>
-    <div class="field"><label>כמות ${t.qty===0?'<span style="color:var(--amber-txt);font-size:11px">⏳ כמות פתוחה — עדכן לאחר ספירה/גזירה</span>':''}</label><input type="number" inputmode="numeric" id="mf-t-qty" value="${t.qty}" min="0" style="font-size:13px"/></div>
+    <div class="field"><label>כמות ${t.qty===0?'<span style="color:var(--amber-txt);font-size:11px">⏳ כמות פתוחה — עדכן לאחר ספירה/גזירה</span>':''}</label><input type="number" inputmode="numeric" id="mf-t-qty" value="${esc(t.qty)}" min="0" style="font-size:13px"/></div>
     <div class="field"><label>צבע</label><select id="mf-t-col" style="font-size:13px">${colorOpts}</select></div>
     <div class="field"><label>סוג משימה</label><input id="mf-t-type" value="${esc(t.taskType||'')}" style="font-size:13px"/></div>
     <div class="field"><label>🎯 צפי (דק') <span style="color:var(--txt3);font-size:11px">— ריק = בלי צפי</span></label>
@@ -14251,8 +14261,8 @@ function openModal(action,id){
             ${dn.map((d,i)=>`<label style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--txt2);cursor:pointer"><span>${d}</span><input type="checkbox" class="mf-aw-day" data-day="${i}" ${days.includes(i)?'checked':''} style="width:auto;cursor:pointer"/></label>`).join('')}
           </div>
           <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--txt2)">
-            <span>משעה</span><input type="time" id="mf-aw-from" value="${aw.from||'06:00'}" style="font-size:12px;width:auto"/>
-            <span>עד</span><input type="time" id="mf-aw-to" value="${aw.to||'16:00'}" style="font-size:12px;width:auto"/>
+            <span>משעה</span><input type="time" id="mf-aw-from" value="${esc(aw.from||'06:00')}" style="font-size:12px;width:auto"/>
+            <span>עד</span><input type="time" id="mf-aw-to" value="${esc(aw.to||'16:00')}" style="font-size:12px;width:auto"/>
           </div>
           <div style="font-size:11px;color:var(--txt3);margin-top:4px">מחוץ לימים/שעות שנבחרו — כניסה תיחסם (מנהל פטור). מי שכבר מחובר ממשיך.</div>
         </div>
@@ -14308,7 +14318,7 @@ function openModal(action,id){
         <div style="font-size:11px;color:var(--txt3);margin-top:2px;padding-right:22px">חוסם כניסה עם תמונה מודפסת או תמונה על מסך. אם לעובד/ת לא מסתדר — לבטל כאן.</div>
         ${w?`<div style="margin-top:8px;display:flex;align-items:center;gap:8px">
           <span style="font-size:12px;color:var(--txt3)">${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'✅ פנים רשומים':'⚠️ פנים לא רשומים'}</span>
-          <button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="closeModal();allowFaceUpdateByAdmin('${w.id}')">📸 ${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'אשר עדכון פנים לעובד':'אשר רישום פנים לעובד'}</button>
+          <button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="closeModal();allowFaceUpdateByAdmin('${escj(w.id)}')">📸 ${(w.faceRegistered||w.faceDescriptor||w.faceDescriptors&&Object.keys(w.faceDescriptors).length)?'אשר עדכון פנים לעובד':'אשר רישום פנים לעובד'}</button>
         </div>`:'<div style="font-size:11px;color:var(--txt3);margin-top:6px">שמור עובד תחילה, אחר כך רשום פנים</div>'}
       </div>
       <div class="field" style="background:var(--bg2);border-radius:var(--r);padding:10px 12px;margin-top:8px" id="mf-push-box">
@@ -14388,7 +14398,7 @@ async function resetDeviceBinding(id){
   if(!confirm('לאפס מכשיר של '+w.name+'?\nבכניסה הבאה יירשם מכשיר חדש.'))return;
   try{
     const{httpsCallable}=window._fb;
-    await httpsCallable(window._fbFunctions,'updateCredentials')({action:'resetDevice',targetId:id});
+    await _credKeep((await httpsCallable(window._fbFunctions,'updateCredentials')({action:'resetDevice',targetId:id})).data);
     w.deviceRegistered=false;delete w.deviceId;
     saveLS();renderAdmin();
     showToast('✅ מכשיר '+w.name+' אופס — יכול להיכנס ממכשיר חדש');
@@ -14396,7 +14406,9 @@ async function resetDeviceBinding(id){
 }
 // 📱🔐 מכשירים מאושרים לכניסת מנהל (13/11/2026). הרשימה ב-credentials (חסום ללקוח) ⇒ דרך updateCredentials.
 // 🗑 = ביטול מכשיר אחד (טלפון שאבד); "נתק הכל" = חשד שהסיסמה דלפה. בכניסה הבאה מהמכשיר — קוד בטלגרם.
-const _mdCall=p=>window._fb.httpsCallable(window._fbFunctions,'updateCredentials')(p).then(r=>(r&&r.data)||{});
+const _mdCall=p=>window._fb.httpsCallable(window._fbFunctions,'updateCredentials')(p).then(r=>_credKeep((r&&r.data)||{}));
+// 🔐 (26/12/2026) שינוי סיסמה/מכשיר מנתק את כל החיבורים של אותו משתמש; כשזה המשתמש שלוחץ — השרת מחזיר טוקן חדש
+async function _credKeep(r){if(r&&r.token){try{await fbSignInWithToken(r.token);}catch(e){console.warn('credKeep:',e&&e.message);}}return r;}
 const _mdFmt=t=>t?new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 async function openMgrDevices(id){
   const w=S.workers.find(x=>x.id===id);if(!w)return;
@@ -14520,7 +14532,7 @@ async function _workerFaceRegDone(){
 // שלב 2 אבטחה: סיסמאות נשמרות רק ב-credentials דרך Cloud Function — לא בדפדפן ולא ב-workers
 async function _setWorkerPassword(id,pass){
   const{httpsCallable}=window._fb;
-  await httpsCallable(window._fbFunctions,'updateCredentials')({action:'setPassword',targetId:id,newPass:pass});
+  await _credKeep((await httpsCallable(window._fbFunctions,'updateCredentials')({action:'setPassword',targetId:id,newPass:pass})).data);
 }
 async function resetPass(id){
   const w=S.workers.find(x=>x.id===id);if(!w)return;
@@ -17434,8 +17446,8 @@ function renderExpenses(){
         ${_expPaid(e)&&isManager?`<button class="btn" onclick="expUndoPay('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(_ecT().undo)}</button>`:''}
         ${!e.pay&&isManager?`<button class="btn" onclick="expMarkPre('${escj(e.id)}')" style="font-size:11px;padding:3px 8px;color:var(--green-txt)">${esc(T.exp_mark_pre||'')}</button>`:''}
         ${!e.pay&&isManager?`<button class="btn" onclick="expMarkOpen('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${esc(T.exp_mark_open||'')}</button>`:''}
-        ${e.photo?`<button class="btn" onclick="viewExpensePhoto('${e.id}')" style="font-size:11px;padding:3px 8px">${T.exp_view_receipt}</button>`:''}
-        ${isManager?`<button class="btn danger" onclick="deleteExpense('${e.id}')" style="font-size:11px;padding:3px 8px">🗑</button>`:''}
+        ${e.photo?`<button class="btn" onclick="viewExpensePhoto('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">${T.exp_view_receipt}</button>`:''}
+        ${isManager?`<button class="btn danger" onclick="deleteExpense('${escj(e.id)}')" style="font-size:11px;padding:3px 8px">🗑</button>`:''}
       </div>
     </div>`).join('');
 }
@@ -19377,8 +19389,8 @@ function bcGenerateOpenQty(){
   if(!out)return;
   out.innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button class="btn" onclick="bcPrintOpenQty('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
-      <button class="btn" onclick="bcPrintOpenQty('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
+      <button class="btn" onclick="bcPrintOpenQty('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
+      <button class="btn" onclick="bcPrintOpenQty('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
     </div>
     <div id="bc-openqty-card" style="background:#fff;border:3px solid var(--amber-txt);border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px;max-width:400px">
       <div id="bc-openqty-qr" style="flex-shrink:0;width:150px;height:150px"></div>
@@ -19436,8 +19448,8 @@ function bcGenerateShip(){
   if(!out)return;
   out.innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button class="btn" onclick="bcPrintShip('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
-      <button class="btn" onclick="bcPrintShip('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
+      <button class="btn" onclick="bcPrintShip('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
+      <button class="btn" onclick="bcPrintShip('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
     </div>
     <div id="bc-ship-card" style="background:#fff;border:3px solid var(--green-txt,#16a34a);border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px;max-width:400px">
       <div id="bc-ship-qr" style="flex-shrink:0;width:150px;height:150px"></div>
@@ -19726,8 +19738,8 @@ function bcGenerateRepair(){
   const out=document.getElementById('bc-gen-output');if(!out)return;
   out.innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button class="btn" onclick="bcPrintRepair('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
-      <button class="btn" onclick="bcPrintRepair('${cust}','${prod}','${code}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
+      <button class="btn" onclick="bcPrintRepair('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}')" style="font-size:13px">🖨️ הדפס</button>
+      <button class="btn" onclick="bcPrintRepair('${escj(cust)}','${escj(prod)}','${escj(code)}','${escj(pname)}','${escj(pdate)}',true)" style="font-size:13px">💬 שלח בוואטסאפ</button>
     </div>
     <div style="background:#fff;border:3px solid #b45309;border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px;max-width:400px">
       <div id="bc-repair-qr" style="flex-shrink:0;width:150px;height:150px"></div>
@@ -22057,7 +22069,7 @@ function renderProducts(){
     // תג בלבד — התמונות נמשכות בלחיצה. ראה fetchProdImgs.
     const _ic=prodImgCount(p);
     const imgHtml=_ic
-      ?`<div style="margin-top:8px"><button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="loadProdImgs('${p.id}')">📷 ${_ic} ${_ic===1?'תמונה':'תמונות'}</button><div id="pimg-${p.id}"></div></div>`:'';
+      ?`<div style="margin-top:8px"><button type="button" class="btn" style="font-size:11px;padding:4px 10px" onclick="loadProdImgs('${escj(p.id)}')">📷 ${_ic} ${_ic===1?'תמונה':'תמונות'}</button><div id="pimg-${p.id}"></div></div>`:'';
     const qtyRows=p.quantities&&p.quantities.length
       ?`<div style="margin-top:8px;font-size:11px;color:var(--txt3)">${p.quantities.map(q=>`מידה ${esc(szLbl(q.size,p))} | ${esc(COLORS[q.color]||q.color)}: <b style="color:var(--txt)">${esc(q.qty)}</b>`).join(' &nbsp;·&nbsp; ')}</div>`:'';
     const docHtml=p.docs&&p.docs.length
@@ -22092,15 +22104,15 @@ function renderProducts(){
           ${stageHtml}${pendHtml}${pricingHtml}${qtyRows}${imgHtml}${docHtml}
         </div>
         <div class="pcard-btns" style="display:flex;gap:6px;flex-shrink:0">
-          ${(p.workSteps||[]).some(s=>stepLevel(s)&&stepStation(s))?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="showProductPlan('${p.id}')">🎯 שיבוץ</button>`:''}
+          ${(p.workSteps||[]).some(s=>stepLevel(s)&&stepStation(s))?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--blue-txt)" onclick="showProductPlan('${escj(p.id)}')">🎯 שיבוץ</button>`:''}
           ${isDone?(prodShipments(p).length>1
-            ?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="showShipments('${p.id}')">📄 ${prodShipments(p).length} תעודות</button>`
-            :`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="printDeliveryNote('${p.id}')">📄 תעודת משלוח</button>`):''}
-          <button class="btn" style="font-size:11px;padding:4px 10px" title="פותח את חלון יצא ללקוח של ההזמנה הזו — כמו סריקת ברקוד יצא ללקוח" onclick="shipFromProduct('${p.id}')">🚚 יצא ללקוח</button>
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="bcFromProduct('${p.id}')">🏷️ ברקודים</button>
-          ${canShort()?`<button class="btn" style="font-size:11px;padding:4px 10px" onclick="openCutReport('${p.id}')">✂️ גזירה${p.cutReport?.rolls?.length?' ('+p.cutReport.rolls.length+')':''}</button>`:''}
-          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openProductModal('${p.id}')">✏️ עריכה</button>
-          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:.7" onclick="deleteProduct('${p.id}')">🗑</button>
+            ?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="showShipments('${escj(p.id)}')">📄 ${prodShipments(p).length} תעודות</button>`
+            :`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="printDeliveryNote('${escj(p.id)}')">📄 תעודת משלוח</button>`):''}
+          <button class="btn" style="font-size:11px;padding:4px 10px" title="פותח את חלון יצא ללקוח של ההזמנה הזו — כמו סריקת ברקוד יצא ללקוח" onclick="shipFromProduct('${escj(p.id)}')">🚚 יצא ללקוח</button>
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="bcFromProduct('${escj(p.id)}')">🏷️ ברקודים</button>
+          ${canShort()?`<button class="btn" style="font-size:11px;padding:4px 10px" onclick="openCutReport('${escj(p.id)}')">✂️ גזירה${p.cutReport?.rolls?.length?' ('+p.cutReport.rolls.length+')':''}</button>`:''}
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openProductModal('${escj(p.id)}')">✏️ עריכה</button>
+          <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:.7" onclick="deleteProduct('${escj(p.id)}')">🗑</button>
         </div>
       </div>
     </div>`;
@@ -22116,11 +22128,11 @@ function openProductModal(id){
     ?p.quantities.map((q,i)=>`<tr>
       <td><input type="text" value="${esc(szLbl(q.size,p))}" maxlength="4" style="width:50px;font-size:12px" data-qi="${i}" data-qf="size"></td>
       <td><select data-qi="${i}" data-qf="color" style="font-size:12px"><option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}</select></td>
-      <td><input type="number" value="${q.qty}" min="0" style="width:70px;font-size:12px" data-qi="${i}" data-qf="qty"></td>
+      <td><input type="number" value="${esc(q.qty)}" min="0" style="width:70px;font-size:12px" data-qi="${i}" data-qf="qty"></td>
       <td><button type="button" onclick="this.closest('tr').remove();renderProductPricing()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px">✕</button></td>
     </tr>`).join(''):'';
   const imgPrev=p&&p.images&&p.images.length
-    ?`<div id="prod-img-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${p.images.map((img,i)=>`<div style="position:relative"><img src="${img}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button></div>`).join('')}</div>`
+    ?`<div id="prod-img-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${p.images.map((img,i)=>`<div style="position:relative"><img src="${_imgSrc(img)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button></div>`).join('')}</div>`
     :`<div id="prod-img-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>`;
   const docPrev=p&&p.docs&&p.docs.length
     ?`<div id="prod-doc-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${p.docs.map((d,i)=>`<div style="display:flex;align-items:center;gap:4px;background:var(--bg2);border-radius:5px;padding:3px 8px;font-size:11px">📄 ${esc(d.name)}<button type="button" onclick="removeProdDoc(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:12px">✕</button></div>`).join('')}</div>`
@@ -22988,9 +23000,8 @@ async function fetchProdImgs(id,strict){
     const parts=+(d&&d.parts)||1;
     if(parts>1){const more=await Promise.all(Array.from({length:parts-1},(_,i)=>fbGet('productImages',String(id)+'__'+(i+1))));
       more.forEach(m=>{if(m&&Array.isArray(m.images))arr=arr.concat(m.images);else if(strict)throw new Error('חלק תמונות חסר');});}
-    // 🔒 (26/12/2026) productImages נכתב ע"י כל מחובר ולא עובר _neutr (fbGet, לא _live); מוצג ב-<img src="${img}">.
-    // מסננים לתמונות data: תקינות בלבד — ערך זר ("x" onerror=…) היה רץ בחלון המוצר אצל המנהל.
-    arr=arr.filter(s=>_imgSrc(s));
+    // 🔒 (26/12/2026) productImages נכתב ע"י כל מחובר ולא עובר _neutr (fbGet) ⇒ ניקוי תווים, בלי להוריד תמונות
+    arr=arr.map(_imgSrc);
     _prodImgCache[id]=arr;return arr;
   }catch(e){if(strict)throw e;return [];}
 }
@@ -23064,12 +23075,12 @@ async function loadProdImgs(id){
   let imgs=(p&&Array.isArray(p.images)&&p.images.length)?p.images:await fetchProdImgs(id);
   if(!imgs.length){box.innerHTML='<span style="font-size:11px;color:var(--txt3)">אין תמונות</span>';return;}
   box.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+imgs.map(img=>
-    '<img src="'+img+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="viewImg('+"'"+String(id)+"'"+',this.src)">').join('')+'</div>';
+    '<img src="'+_imgSrc(img)+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="viewImg('+"'"+String(id)+"'"+',this.src)">').join('')+'</div>';
 }
 function refreshImgPreview(){
   const el=document.getElementById('prod-img-preview');
   if(!el)return;
-  el.innerHTML=_prodImgs.map((img,i)=>`<div style="position:relative"><img src="${img}" title="לחיצה — חיתוך" onclick="recropProdImg(${i})" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button>${i?`<button type="button" title="תמונה ראשית — מוצגת ללקוח בדף המעקב" onclick="mainProdImg(${i})" style="position:absolute;top:-4px;left:-4px;background:#fff;color:#f59e0b;border:1px solid var(--brd);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1;padding:0">☆</button>`:`<span title="תמונה ראשית — מוצגת ללקוח בדף המעקב" style="position:absolute;top:-4px;left:-4px;background:#f59e0b;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;line-height:20px;text-align:center">⭐</span>`}<button type="button" title="חיתוך" onclick="recropProdImg(${i})" style="position:absolute;bottom:-4px;right:-4px;background:#333;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1">✂</button></div>`).join('');
+  el.innerHTML=_prodImgs.map((img,i)=>`<div style="position:relative"><img src="${_imgSrc(img)}" title="לחיצה — חיתוך" onclick="recropProdImg(${i})" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer"><button type="button" onclick="removeProdImg(${i})" style="position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1">✕</button>${i?`<button type="button" title="תמונה ראשית — מוצגת ללקוח בדף המעקב" onclick="mainProdImg(${i})" style="position:absolute;top:-4px;left:-4px;background:#fff;color:#f59e0b;border:1px solid var(--brd);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1;padding:0">☆</button>`:`<span title="תמונה ראשית — מוצגת ללקוח בדף המעקב" style="position:absolute;top:-4px;left:-4px;background:#f59e0b;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;line-height:20px;text-align:center">⭐</span>`}<button type="button" title="חיתוך" onclick="recropProdImg(${i})" style="position:absolute;bottom:-4px;right:-4px;background:#333;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1">✂</button></div>`).join('');
 }
 
 // ⭐ תמונה ראשית (08/11/2026) — הראשונה ברשימה היא תמונת הדגם בדף הלקוח (_prodThumb בשמירה)
@@ -23146,9 +23157,9 @@ function renderStagesHtml(p){
         <input type="text" value="${esc(noteVal)}" data-sid="${s.id}" data-sf="note" placeholder="הערה" style="font-size:11px;padding:2px 4px;border-radius:5px;border:1px solid var(--brd);background:var(--card);color:var(--txt);width:90px">
       </td>
       <td style="padding:4px;white-space:nowrap">
-        <button type="button" class="btn" style="font-size:11px;padding:3px 8px" onclick="stageSetNow('${s.id}')">⏱ עכשיו</button>
-        ${s.optional?`<button type="button" class="btn" style="font-size:11px;padding:3px 6px;margin-right:2px;opacity:${isSkipped?1:0.5}" onclick="stageToggleSkip('${s.id}')" title="לא רלוונטי">${isSkipped?'↩':'✕'}</button>`:''}
-        ${entry?`<button type="button" class="btn warn" style="font-size:11px;padding:3px 6px;margin-right:2px" onclick="stageClear('${s.id}')" title="נקה">🗑</button>`:''}
+        <button type="button" class="btn" style="font-size:11px;padding:3px 8px" onclick="stageSetNow('${escj(s.id)}')">⏱ עכשיו</button>
+        ${s.optional?`<button type="button" class="btn" style="font-size:11px;padding:3px 6px;margin-right:2px;opacity:${isSkipped?1:0.5}" onclick="stageToggleSkip('${escj(s.id)}')" title="לא רלוונטי">${isSkipped?'↩':'✕'}</button>`:''}
+        ${entry?`<button type="button" class="btn warn" style="font-size:11px;padding:3px 6px;margin-right:2px" onclick="stageClear('${escj(s.id)}')" title="נקה">🗑</button>`:''}
       </td>
     </tr>`;
   }).join('');
@@ -23205,7 +23216,7 @@ function readStagesFromModal(){
     const note=tbl.querySelector(`[data-sid="${s.id}"][data-sf="note"]`)?.value||'';
     if(date||time)stageLog.push({id:s.id,date,time,note});
     if(s.optional){
-      const btn=tbl.querySelector(`button[onclick="stageToggleSkip('${s.id}')"]`);
+      const btn=tbl.querySelector(`button[onclick="stageToggleSkip('${escj(s.id)}')"]`);
       if(btn&&btn.textContent.trim()==='↩')stageSkipped.push(s.id);
     }
   });
@@ -23915,11 +23926,11 @@ function raumaParseText(text){
   const container=document.getElementById('rauma-qty-rows');
   container.innerHTML=qtyRows.map(q=>`
     <div style="display:flex;gap:6px;margin-bottom:4px;align-items:center">
-      <input type="text" value="${q.size}" maxlength="2" placeholder="מידה" style="width:45px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
+      <input type="text" value="${esc(q.size)}" maxlength="2" placeholder="מידה" style="width:45px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
       <select style="flex:1;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
         <option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}
       </select>
-      <input type="number" value="${q.qty}" min="0" style="width:65px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
+      <input type="number" value="${esc(q.qty)}" min="0" style="width:65px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
       <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--red);font-size:16px;cursor:pointer;padding:0 4px">✕</button>
     </div>`).join('');
   document.getElementById('rauma-results').classList.remove('hidden');
