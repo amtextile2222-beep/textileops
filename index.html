@@ -25831,7 +25831,8 @@ const EXPC_TX={
     cnt:'הוצאות פתוחות',none0:'אין הוצאות פתוחות בבחירה הזו',chk:'שיק',xfer:'תשלום',done:'✅ סומנו',bulkDesc:'תשלום מרוכז',
     undo:'↩ בטל תשלום',undoT:'↩ ביטול תשלום',undoOne:'↩ רק ההוצאה הזו',undoAll:'↩ כל ההוצאות בתשלום',undoGo:'↩ בטל',
     undoCash:'התשלום נרשם בקופה כלקיחה אחת. הביטול מוחק את הלקיחה מהקופה, וההוצאות חוזרות ל"לתשלום".',
-    undoGrp:'ההוצאה שולמה בתשלום מרוכז יחד עם הוצאות נוספות.',undoPre:'ההוצאה תחזור ל"לפני השינוי".',undoOk:'↩ התשלום בוטל'},
+    undoGrp:'ההוצאה שולמה בתשלום מרוכז יחד עם הוצאות נוספות.',undoPre:'ההוצאה תחזור ל"לפני השינוי".',undoOk:'↩ התשלום בוטל',
+    chks:'שיקים',chkAdd:'➕ שיק נוסף',chkSum:'סה"כ השיקים',chkOk:'✔ תואם להוצאות',chkOff:'הפרש מההוצאות',chkBad:'חסר סכום באחד השיקים',chkDup:'אותו מספר שיק מופיע פעמיים',chkDiff:'סכום השיקים שונה מסכום ההוצאות. לשמור בכל זאת?'},
   ar:{lbl:'نوع المصروف',pick:'— اختر النوع —',none:'بدون نوع',all:'كل الأنواع',err:'اختر نوع المصروف',edit:'⚙ أنواع المصروفات',
     add:'➕ نوع جديد',save:'💾 حفظ',close:'إغلاق',ph:'اسم النوع (مثلاً: كهرباء، خيوط، تنظيف)',print:'🖨 طباعة',
     title:'تقرير المصروفات',date:'التاريخ',worker:'سجّل',desc:'التفاصيل',amt:'المبلغ',st:'الحالة',total:'الإجمالي',bycat:'حسب النوع',
@@ -25841,7 +25842,8 @@ const EXPC_TX={
     cnt:'مصروفات مفتوحة',none0:'لا توجد مصروفات مفتوحة في هذا الاختيار',chk:'شيك',xfer:'دفع',done:'✅ تم التعليم',bulkDesc:'دفع جماعي',
     undo:'↩ إلغاء الدفع',undoT:'↩ إلغاء الدفع',undoOne:'↩ هذا المصروف فقط',undoAll:'↩ كل المصروفات في الدفعة',undoGo:'↩ إلغاء',
     undoCash:'سُجّل الدفع في الصندوق كسحب واحد. الإلغاء يحذف السحب من الصندوق، وتعود المصروفات إلى "للدفع".',
-    undoGrp:'دُفع هذا المصروف ضمن دفعة جماعية مع مصروفات أخرى.',undoPre:'سيعود المصروف إلى "قبل التغيير".',undoOk:'↩ تم إلغاء الدفع'}
+    undoGrp:'دُفع هذا المصروف ضمن دفعة جماعية مع مصروفات أخرى.',undoPre:'سيعود المصروف إلى "قبل التغيير".',undoOk:'↩ تم إلغاء الدفع',
+    chks:'شيكات',chkAdd:'➕ شيك إضافي',chkSum:'مجموع الشيكات',chkOk:'✔ مطابق للمصروفات',chkOff:'الفرق عن المصروفات',chkBad:'ينقص مبلغ في أحد الشيكات',chkDup:'رقم الشيك نفسه مكرر',chkDiff:'مجموع الشيكات يختلف عن مجموع المصروفات. الحفظ رغم ذلك؟'}
 };
 const _ecT=()=>EXPC_TX[currentLang==='ar'?'ar':'he'];
 function expCatsAll(){return Array.isArray(S.expCats)?S.expCats:[];}
@@ -25936,7 +25938,7 @@ function expPrint(){
   if(!exps.length){showToast(T.empty,'var(--red-txt)');return;}
   const from=document.getElementById('exp-from')?.value||'',to=document.getElementById('exp-to')?.value||'';
   const cf=document.getElementById('exp-cat-f')?.value||'';
-  const st=e=>_expPaid(e)?T.paid+(e.pay==='check'?' · '+_expChkTxt(e):''):e.pay==='open'?T.open:T.old;
+  const st=e=>_expPaid(e)?T.paid+(e.pay==='check'?' · '+_expChkTxt(e,true):''):e.pay==='open'?T.open:T.old;
   const tot=exps.reduce((s,e)=>s+Number(e.amount||0),0);
   const m=_ecSums(exps),sp=exps.filter(_expPaid).reduce((s,e)=>s+Number(e.amount||0),0),so=exps.filter(e=>e.pay==='open').reduce((s,e)=>s+Number(e.amount||0),0);
   const sub=[cf?(cf==='-'?T.none:expCatName(cf)):'',(from||to)?T.range+': '+(from||'…')+' — '+(to||'…'):'',
@@ -25961,7 +25963,10 @@ function expPrint(){
 // 💵 מהקופה = לקיחה אחת בקופה על הסכום כולו (`cashbox.expIds`, כל הוצאה `cashId`) · 🧾 שיק/העברה = `pay:'check'` + `chk={no,d}`, בלי קופה.
 // הכל בטרנזקציה אחת (עד 450 הוצאות). מחיקת הלקיחה בקופה ⇒ כולן חוזרות לפתוחות.
 function _expPaid(e){return e.pay==='cash'||e.pay==='check';}
-function _expChkTxt(e){const T=_ecT(),k=e.chk||{};return '🧾 '+(k.no?T.chk+' '+k.no:T.xfer)+(k.d?' · '+k.d:'');}
+// 🧾 כמה שיקים לתשלום אחד (26/12/2026): chk.list=[{no,d,a}] (רק כשיש יותר מאחד); chk.no = כל המספרים ביחד. short = בלי סכומים (הדפסה)
+function _expChkTxt(e,short){const T=_ecT(),k=e.chk||{};
+  if(Array.isArray(k.list)&&k.list.length>1)return '🧾 '+k.list.length+' '+T.chks+': '+k.list.map(c=>short?(c.no||'—'):[c.no||'—','₪'+Number(c.a||0).toFixed(2),c.d].filter(Boolean).join(' · ')).join(short?', ':' | ');
+  return '🧾 '+(k.no?T.chk+' '+k.no:T.xfer)+(k.d?' · '+k.d:'');}
 function _ebSel(){
   const cat=document.getElementById('eb-cat')?.value||'',f=document.getElementById('eb-from')?.value||'',t=document.getElementById('eb-to')?.value||'';
   return (S.workerExpenses||[]).filter(e=>e.pay==='open'&&(!cat||(cat==='-'?!e.cat:e.cat===cat))&&(!f||(e.date||'')>=f)&&(!t||(e.date||'')<=t));
@@ -25972,6 +25977,30 @@ function _ebUpd(){
   const chk=document.querySelector('input[name="eb-m"]:checked')?.value==='check';
   const cw=document.getElementById('eb-chk');if(cw)cw.style.display=chk?'':'none';
   const g=document.getElementById('eb-go');if(g)g.disabled=!L.length;
+  _ebSplit();
+}
+const _ebSum=()=>Math.round(_ebSel().slice(0,450).reduce((a,e)=>a+Number(e.amount||0),0)*100);
+// שורות השיקים: שיק אחד = על כל הסכום (בלי שדה סכום); יותר ⇒ חלוקה שווה, עד שמקלידים סכום ביד
+function _ebChkRow(){
+  const T=_ecT(),i='width:100%;min-width:0;font-size:14px';
+  return `<div class="eb-ck" style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-bottom:6px">
+    <div class="field" style="flex:1 1 105px;min-width:0;margin:0"><label>${esc(T.chkNo)}</label><input type="text" class="eb-no" style="${i}"/></div>
+    <div class="field eb-aw" style="flex:1 1 80px;min-width:0;margin:0"><label>${esc(T.amt)} ₪</label><input type="number" class="eb-a" step="0.01" min="0" inputmode="decimal" oninput="document.getElementById('eb-rows').dataset.ed='1';_ebSplit()" style="${i}"/></div>
+    <div class="field" style="flex:1 1 135px;min-width:0;margin:0"><label>${esc(T.chkD)}</label><input type="date" class="eb-d" style="${i}"/></div>
+    <button class="btn sm eb-x" onclick="this.closest('.eb-ck').remove();_ebSplit()" aria-label="✕">✕</button></div>`;
+}
+function _ebAddChk(){const b=document.getElementById('eb-rows');if(!b||b.children.length>=24)return;b.insertAdjacentHTML('beforeend',_ebChkRow());_ebSplit();}
+function _ebSplit(){
+  const b=document.getElementById('eb-rows');if(!b)return;
+  const T=_ecT(),R=[...b.querySelectorAll('.eb-ck')],n=R.length,tot=_ebSum(),many=n>1;
+  if(!many)delete b.dataset.ed;
+  R.forEach((r,i)=>{r.querySelector('.eb-aw').style.display=r.querySelector('.eb-x').style.display=many?'':'none';
+    if(!b.dataset.ed){const q=Math.floor(tot/n);r.querySelector('.eb-a').value=((i===n-1?tot-q*(n-1):q)/100).toFixed(2);}});
+  const el=document.getElementById('eb-csum');if(!el)return;
+  el.style.display=many?'':'none';if(!many)return;
+  const s=R.reduce((a,r)=>a+Math.round((parseFloat(r.querySelector('.eb-a').value)||0)*100),0),df=s-tot;
+  el.style.color=df?'var(--red-txt)':'var(--green-txt)';
+  el.textContent=T.chkSum+': ₪'+(s/100).toFixed(2)+' · '+(df?T.chkOff+': ₪'+(Math.abs(df)/100).toFixed(2)+(df>0?' +':' −'):T.chkOk);
 }
 function expBulkPay(){
   if(S.user?.role!=='manager')return;
@@ -25987,10 +26016,11 @@ function expBulkPay(){
       <div class="field" style="flex:1"><label>${esc(T.to)}</label><input type="date" id="eb-to" value="${esc(tf)}" onchange="_ebUpd()"/></div></div>
     <div id="eb-sum" style="text-align:center;font-size:14px;padding:8px;background:var(--bg2,#f4f6f7);border-radius:8px;margin:4px 0 10px"></div>
     <div class="field"><label>${esc(T.how)}</label>
-      <label style="display:block;font-size:14px;margin:4px 0"><input type="radio" name="eb-m" value="check" checked onchange="_ebUpd()"/> ${esc(T.mChk)}</label>
-      <label style="display:block;font-size:14px;margin:4px 0"><input type="radio" name="eb-m" value="cash" onchange="_ebUpd()"/> ${esc(T.mCash)}</label></div>
-    <div id="eb-chk" style="display:flex;gap:8px"><div class="field" style="flex:1"><label>${esc(T.chkNo)}</label><input type="text" id="eb-no"/></div>
-      <div class="field" style="flex:1"><label>${esc(T.chkD)}</label><input type="date" id="eb-d"/></div></div>
+      <label style="display:block;font-size:14px;margin:4px 0"><input type="radio" name="eb-m" value="check" checked style="width:auto;vertical-align:middle" onchange="_ebUpd()"/> ${esc(T.mChk)}</label>
+      <label style="display:block;font-size:14px;margin:4px 0"><input type="radio" name="eb-m" value="cash" style="width:auto;vertical-align:middle" onchange="_ebUpd()"/> ${esc(T.mCash)}</label></div>
+    <div id="eb-chk"><div id="eb-rows">${_ebChkRow()}</div>
+      <button class="btn sm" onclick="_ebAddChk()">${esc(T.chkAdd)}</button>
+      <div id="eb-csum" style="font-size:13px;font-weight:600;margin-top:6px"></div></div>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="eb-go" style="flex:1" onclick="expBulkGo()">${esc(T.go)}</button>
       <button class="btn" style="flex:1" onclick="document.getElementById('eb-wrap').remove()">${esc(T.close)}</button></div></div>`;
   document.body.appendChild(w);
@@ -26002,11 +26032,18 @@ async function expBulkGo(){
   if(!L.length)return;
   if(!S.fbConnected||!db){showToast(LANGS[currentLang]?.exp_offline||'אין חיבור לשרת','var(--red-txt)');return;}
   const m=document.querySelector('input[name="eb-m"]:checked')?.value||'check';
-  const no=(document.getElementById('eb-no')?.value||'').trim(),d=document.getElementById('eb-d')?.value||'';
+  const cks=[...document.querySelectorAll('#eb-rows .eb-ck')].map(r=>({no:r.querySelector('.eb-no').value.trim(),d:r.querySelector('.eb-d').value||'',a:Math.round((parseFloat(r.querySelector('.eb-a').value)||0)*100)/100}));
+  const many=m==='check'&&cks.length>1,no=many?cks.map(c=>c.no).filter(Boolean).join(', '):cks[0]?.no||'',d=many?'':cks[0]?.d||'';
   const cat=document.getElementById('eb-cat')?.value||'',f=document.getElementById('eb-from')?.value||'',t=document.getElementById('eb-to')?.value||'';
   const sum=L.reduce((a,e)=>a+Number(e.amount||0),0);
   const catN=cat?(cat==='-'?T.none:expCatName(cat)):T.all;
-  if(!confirm(`${T.go}?\n${catN} · ${L.length} · ₪${sum.toFixed(2)}\n${m==='cash'?T.mCash:T.mChk+(no?' '+no:'')}`))return;
+  const ckL=many?cks.map((c,i)=>(i+1)+'. '+(c.no||'—')+' · ₪'+c.a.toFixed(2)+(c.d?' · '+c.d:'')).join('\n'):'';
+  if(many){
+    if(cks.some(c=>!(c.a>0))){showToast(T.chkBad,'var(--red-txt)');return;}
+    const ns=cks.map(c=>c.no).filter(Boolean);if(new Set(ns).size!==ns.length){showToast(T.chkDup,'var(--red-txt)');return;}
+    if(Math.round(cks.reduce((a,c)=>a+c.a,0)*100)!==Math.round(sum*100)&&!confirm('⚠ '+T.chkDiff+'\n'+(document.getElementById('eb-csum')?.textContent||'')))return;
+  }
+  if(!confirm(`${T.go}?\n${catN} · ${L.length} · ₪${sum.toFixed(2)}\n${m==='cash'?T.mCash:many?ckL:T.mChk+(no?' '+no:'')}`))return;
   const g=document.getElementById('eb-go');if(g)g.disabled=true;
   const now=new Date(),ts=Date.now(),payId='pay_'+ts;
   const base={paidAt:ts,paidBy:S.user.id,paidByName:S.user.name,payId};
@@ -26017,7 +26054,7 @@ async function expBulkGo(){
       desc:T.bulkDesc+': '+catN+' ('+L.length+')'+((f||t)?' '+(f||'…')+' — '+(t||'…'):''),photo:'',
       date:todayStr(),time:pad2(now.getHours())+':'+pad2(now.getMinutes()),ts,expIds:L.map(e=>e.id)};
     upd={...base,pay:'cash',cashId:cid};
-  }else upd={...base,pay:'check',chk:{no,d}};
+  }else upd={...base,pay:'check',chk:many?{no,d,list:cks}:{no,d}};
   const{runTransaction,doc}=window._fb;
   try{
     await _pw(runTransaction(db,async tx=>{
@@ -26034,7 +26071,7 @@ async function expBulkGo(){
   L.forEach(e=>Object.assign(e,upd));
   if(rec){if(Array.isArray(S.cashbox)&&!S.cashbox.some(x=>x.id===rec.id))S.cashbox.unshift(rec);_cashTg(rec);}
   else sendTelegram('🧾 תשלום מרוכז בשיק/העברה — ₪'+sum.toFixed(2)+'\n🏷 '+catN+' · '+L.length+' הוצאות'+((f||t)?'\n📅 '+(f||'…')+' — '+(t||'…'):'')
-    +(no?'\n🧾 '+no:'')+(d?'\n📆 פירעון '+d:'')+'\n👤 '+S.user.name).catch(()=>{});
+    +(many?'\n🧾 '+cks.length+' שיקים:\n'+ckL:no?'\n🧾 '+no:'')+(d?'\n📆 פירעון '+d:'')+'\n👤 '+S.user.name).catch(()=>{});
   document.getElementById('eb-wrap')?.remove();
   showToast(T.done+' '+L.length+' · ₪'+sum.toFixed(2));
   renderExpenses();try{renderCashbox();}catch(_){}
