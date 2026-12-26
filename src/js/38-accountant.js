@@ -54,7 +54,7 @@ async function acLoad(){
   const man=[],tx={};
   try{
     const[cfg,mds]=await Promise.all([fbGet('adminSettings','acct'),Promise.all(months.map(k=>fbGet('adminSettings','acct_'+k))),_pfLoad()]);
-    _acCfg={xitems:cfg?.xitems||[]};_acSup={...(cfg?.sup||{})};_acSupP={...(cfg?.supP||{})};_acYr={...(cfg?.yr||{})};_acTx={pts:2.25,ded:0,...(cfg?.tx||{})};mds.forEach((md,i)=>{if(md?.tax)tx[months[i]]=md.tax;});
+    _acCfg={xitems:cfg?.xitems||[]};_acSup={...(cfg?.sup||{})};_acSupP={...(cfg?.supP||{})};_acYr={...(cfg?.yr||{})};_acTx={pts:2.25,ded:0,...(cfg?.tx||{})};_acBase={...(cfg?.base||{})};mds.forEach((md,i)=>{if(md?.tax)tx[months[i]]=md.tax;});
     mds.forEach((md,i)=>(Array.isArray(md?.man)?md.man:[]).forEach(x=>man.push({...x,mo:months[i]})));
   }catch(e){box.innerHTML='<div style="color:var(--red-txt)">⚠ הטעינה נכשלה: '+esc(e.message||e.code||'')+'</div>';return;}
   const inc=[],inR=x=>{x=String(x||'').slice(0,10);return x>=d0&&x<=d1;};
