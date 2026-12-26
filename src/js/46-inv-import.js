@@ -168,11 +168,11 @@ function _abRow(r){
 function _abNote(r){
   const n=document.getElementById('ab-n-'+r.i);if(!n)return;
   const e=_abErr(r),d=_abDup(r),out=r.date&&!_acD.months.includes(r.date.slice(0,7));
-  n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(d?`<div style="color:var(--${d.hard?'red-txt':'txt3'})${d.hard?';font-weight:600':''}">${esc(d.t)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
+  n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(r.on&&_acPcLow(r.pe,r.pv)?`<div style="color:var(--red-txt)">⚠ אחוז מוכר נמוך מאוד: ${esc(_acPcLowTxt(r.pe,r.pv))}. הכול מוכר = 100 או ריק.</div>`:'')+(d?`<div style="color:var(--${d.hard?'red-txt':'txt3'})${d.hard?';font-weight:600':''}">${esc(d.t)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
     +(r.pay&&r.date!==r.pay?`<button class="btn" style="font-size:12px;padding:3px 10px;margin-top:4px" onclick="_abSet(${r.i},'date','${r.pay}');_abRow(_abR[${r.i}])">📅 רשום לפי יום התשלום</button>`:'')+(out?`<div style="color:var(--txt3)">📅 התאריך מחוץ לתקופה הפתוחה — יירשם בחודש ${esc(r.date.slice(0,7))}.</div>`:'');
 }
 function _abPc(i){const r=_abR[i],p=_acPcRead('ab-pc-'+i);if(!r)return;r.pe=p.e;r.pv=p.v;r.pBad=p.bad;_abR.forEach(_abNote);_abSum();}
-function _abErr(r){return !r.on?'':!r.sup?'חסר שם ספק':!r.date?'חסר תאריך':!(r.amt>0)?'חסר סכום':_acVatBad(r.amt,r.vat)||r.pBad||'';}
+function _abErr(r){return !r.on?'':!r.sup?'חסר שם ספק':_acDateBad(r.date)?_acDateBad(r.date):!(r.amt>0)?'חסר סכום':_acVatBad(r.amt,r.vat)||r.pBad||'';}
 function _abSet(i,k,v){
   const r=_abR[i];if(!r)return;r[k]=k==='on'||k==='yr'?!!v:k==='amt'||k==='vat'?_acR2(parseFloat(v)):String(v||'').trim();
   if(k==='date'){const l=document.getElementById('ab-dl-'+i);if(l)l.textContent=_dLong(r.date);_abMonth(r.date.slice(0,7)).then(()=>_abR.forEach(_abNote));}
@@ -198,7 +198,8 @@ async function acBulkSave(){
   if(S.user?.role!=='manager'||!_acD||_abBusy)return;
   const l=_abR.filter(r=>r.on&&!r.wait);if(!l.length||l.some(_abErr))return;
   const dup=l.filter(r=>_abDup(r)?.hard);if(dup.length&&!await showConfirm('החשבונית כבר רשומה',(dup.length===1?'חשבונית אחת שסימנת כבר רשומה':dup.length+' חשבוניות שסימנת כבר רשומות')+' בדוח, ותיספר פעמיים. לשמור בכל זאת?','שמור','חזור לבדיקה'))return;
-  const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='',out=0;const sup={},supP={},tg=[];
+  const low=l.find(r=>_acPcLow(r.pe,r.pv));if(low&&!await _acPcAsk(low.pe,low.pv))return;
+  const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='';const out=new Set();const sup={},supP={},tg=[];
   if(b)b.disabled=true;
   try{
     for(const r of l){
@@ -210,7 +211,7 @@ async function acBulkSave(){
         await fbSet('acctFiles',r.id,{files,by:S.user?.name||'',at:Date.now()});
         const rec={id:r.id,d:r.date,desc:r.sup+(r.no?' · חשבונית '+r.no:'')+(r.fx?' · '+r.fx:''),amount:_acR2(r.amt),vat:_acR2(r.vat),n:files.length,no:r.no||'',pct:r.pe??null,vpct:r.pv??null},mo=r.date.slice(0,7);
         await _acManWrite(mo,x=>[...x.filter(y=>y.id!==r.id),rec]);
-        if(_acD.months.includes(mo))_acD.man=[..._acD.man.filter(y=>y.id!==r.id),{...rec,mo}];else out++;
+        if(_acD.months.includes(mo))_acD.man=[..._acD.man.filter(y=>y.id!==r.id),{...rec,mo}];else out.add(mo);
         if(r.yr)await _acYrSave('m:'+r.id,{f:mo},rec);
         if(r.sid&&_acSup[r.sid]!==r.sup)sup[r.sid]=_acSup[r.sid]=r.sup;
         if(r.sid)supP[r.sid]=_acSupP[r.sid]={e:r.pe??null,v:r.pv??null};
@@ -222,6 +223,6 @@ async function acBulkSave(){
     await _tiDone(tg);
   }finally{_abBusy=false;}
   _acDraw();
-  if(!err){document.getElementById('ab-wrap')?.remove();_abR=[];showToast('✅ נוספו '+ok+' חשבוניות'+(out?' ('+out+' בחודש אחר)':''));return;}
+  if(!err){document.getElementById('ab-wrap')?.remove();_abR=[];showToast('✅ נוספו '+ok+' חשבוניות'+(out.size?' · נרשמו בחודש '+[...out].join(', ')+', מחוץ לתקופה הפתוחה':''),undefined,out.size?8000:undefined);return;}
   _abR=_abR.filter(r=>!r.done).map((r,i)=>({...r,i}));_abOpen();showToast('⚠ '+ok+' נשמרו, '+_abR.filter(r=>r.on).length+' לא. אפשר לנסות שוב.','var(--red-txt)',7000);
 }

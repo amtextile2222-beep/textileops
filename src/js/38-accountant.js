@@ -17,6 +17,12 @@ const _acVatPct=()=>+(S.settings?.vatPct??18)||18;
 const _acVatOf=(a,p)=>_acR2((+a||0)*p/(100+p)); // המע"מ שבתוך סכום כולל
 // בדיקת מע"מ שהוזן: לא יותר מהשיעור המלא (סובלנות ₪1) — תופס סכום שהוקלד לפני מע"מ או ספרה מיותרת
 function _acVatBad(a,v){const m=_acVatOf(a,Math.max(18,_acVatPct()));return v<0?'המע"מ לא יכול להיות שלילי':v>m+1?'המע"מ גבוה מדי: מתוך '+dnMoney(a)+' כולל מע"מ, המקסימום הוא '+dnMoney(m)+'.\nבדוק שהסכום שהוזן הוא הסכום הכולל.':'';}
+// תאריך לא הגיוני (26/12/2026, בקשת המשתמש: חשבונית נקראה כמרץ 2077 ונעלמה מהדוח). עד 31 יום קדימה מותר — "לפי יום התשלום" של בזק/סלקום
+function _acDateBad(d){const t=Date.parse(d),n=Date.parse(todayStr());return !t?'חסר תאריך':t>n+31*864e5?'התאריך עתידי ('+_dLong(d)+') — בדוק את החשבונית':t<n-730*864e5?'התאריך ישן מאוד ('+_dLong(d)+') — בדוק את השנה':'';}
+// אחוז מוכר נמוך מ-10 = כמעט תמיד טעות (הוקלד 1 במקום 100). 0 = לא מוכר בכוונה
+const _acPcLow=(e,v)=>[e,v].some(p=>p!=null&&p>0&&p<10);
+const _acPcLowTxt=(e,v)=>{const p=_acPcOf({e,v});return 'ההוצאה '+p.e+'% · המע"מ '+p.v+'%';};
+const _acPcAsk=(e,v)=>showConfirm('האחוז המוכר נמוך מאוד',_acPcLowTxt(e,v)+'. השדה הוא באחוזים: הכול מוכר = 100 (או ריק). לשמור כך?','שמור כך','חזור לתיקון');
 function _acVatBal(inc,exp){const i=_acR2(inc.reduce((t,x)=>t+(+x.vat||0),0)),e=_acR2(exp.reduce((t,x)=>t+(+(x.rv??x.vat)||0),0));return{i,e,d:_acR2(i-e)};}
 const _acMo=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1);
 function _acPrevMonth(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return _acMo(d);}
@@ -102,7 +108,7 @@ function _acDraw(){
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="ac-m-save" style="flex:1" onclick="acManSave()">💾 שמור שינויים</button><button class="btn" id="ac-m-cancel" style="display:none" onclick="acManEdit('')">ביטול</button></div>
     </div>
     ${expAll.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}></th><th ${th}>תאריך</th><th ${th}>פירוט</th><th ${th}>סכום</th><th ${th}>מזה מע"מ</th><th ${th}>מוכר</th><th ${th}>קובץ</th></tr></thead><tbody>
-    ${expAll.map(e=>`<tr><td ${td}>${ck(e.key,!e.x)}</td><td ${td}><span${fade(e.x)}>${esc(e.date)}</span></td><td ${td}><span${fade(e.x)}>${esc(e.desc)}</span>${e.yr?`<div style="font-size:11px;color:var(--txt2)">📅 שנתית, מ-${esc(e.yr.f)}</div>`:''}</td><td ${td}><span${fade(e.x)}><b>${dnMoney(e.amount)}</b></span></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px;white-space:nowrap${e.vat?'':';opacity:.6'}${e.vat&&_acVatBad(e.amount,e.vat)?';color:var(--red-txt)':''}" title="רישום המע״מ של ההוצאה" onclick="acVatEdit('${escj(e.key)}')">${e.vat?dnMoney(e.vat):'+ מע"מ'}</button></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px${e.pct===100&&e.vpct===100?';opacity:.6':''}" title="כמה מההוצאה ומהמע״מ מוכר" onclick="acVatEdit('${escj(e.key)}')">${esc(_acPcTxt(e))}</button>${e.pct<100?`<div style="font-size:11px;color:var(--txt2)">${dnMoney(e.ra)}</div>`:''}</td>
+    ${expAll.map(e=>`<tr><td ${td}>${ck(e.key,!e.x)}</td><td ${td}><span${fade(e.x)}>${esc(e.date)}</span></td><td ${td}><span${fade(e.x)}>${esc(e.desc)}</span>${e.yr?`<div style="font-size:11px;color:var(--txt2)">📅 שנתית, מ-${esc(e.yr.f)}</div>`:''}</td><td ${td}><span${fade(e.x)}><b>${dnMoney(e.amount)}</b></span></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px;white-space:nowrap${e.vat?'':';opacity:.6'}${e.vat&&_acVatBad(e.amount,e.vat)?';color:var(--red-txt)':''}" title="רישום המע״מ של ההוצאה" onclick="acVatEdit('${escj(e.key)}')">${e.vat?dnMoney(e.vat):'+ מע"מ'}</button></td><td ${td}><button class="btn" style="font-size:11px;padding:2px 8px${e.pct===100&&e.vpct===100?';opacity:.6':''}${_acPcLow(e.pct,e.vpct)?';color:var(--red-txt);font-weight:700':''}" title="${_acPcLow(e.pct,e.vpct)?'אחוז נמוך מאוד — בדוק':'כמה מההוצאה ומהמע״מ מוכר'}" onclick="acVatEdit('${escj(e.key)}')">${_acPcLow(e.pct,e.vpct)?'⚠ ':''}${esc(_acPcTxt(e))}</button>${e.pct<100?`<div style="font-size:11px;color:var(--txt2)">${dnMoney(e.ra)}</div>`:''}</td>
       <td ${td} style="white-space:nowrap">${e.n?`<button class="btn" style="font-size:11px;padding:2px 8px" onclick="acManView('${escj(e.id)}')">📎 ${e.n}</button>`:e.x?'':'<span style="color:var(--amber-txt);font-size:11px">⚠ חסרה</span>'} <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManEdit('${escj(e.id)}')">✏️</button> <button class="btn" style="font-size:11px;padding:2px 6px" onclick="acManDel('${escj(e.id)}')">🗑</button></td></tr>`).join('')}
     </tbody></table></div>${xe?`<div style="font-size:11px;color:var(--txt3);margin-top:6px">${xe} הוסרו מהדוח</div>`:''}`:'<div style="font-size:12px;color:var(--txt3)">אין חשבוניות הוצאה בתקופה הזו</div>'}
   </div>`;
@@ -142,6 +148,7 @@ function acVatEdit(key){
 async function _acVatSave(key){
   const e=_acExpAll().find(x=>x.key===key),v=_acR2(parseFloat(document.getElementById('av-v')?.value)),b=document.getElementById('av-go');if(!e)return;
   const p=_acPcRead('av-pc'),bad=_acVatBad(e.amount,v)||p.bad;if(bad){alert(bad);return;}
+  if(_acPcLow(p.e,p.v)&&!await _acPcAsk(p.e,p.v))return;
   if(b)b.disabled=true;
   try{
     const m=_acD.man.find(y=>y.id===e.id);await _acManWrite(m.mo,l=>l.map(y=>y.id===e.id?{...y,vat:v,pct:p.e,vpct:p.v}:y));Object.assign(m,{vat:v,pct:p.e,vpct:p.v});
@@ -180,10 +187,11 @@ async function acManSave(){
   const id0=document.getElementById('ac-m-id')?.value||'',old=id0&&_acD.man.find(y=>y.id===id0);
   if(!old){showToast('📨 חשבונית חדשה שולחים לבוט הטלגרם','var(--amber-txt)',5000);return;}
   const d=document.getElementById('ac-m-d')?.value||'',desc=(document.getElementById('ac-m-desc')?.value||'').trim(),amount=Math.round((parseFloat(document.getElementById('ac-m-amt')?.value)||0)*100)/100;
-  if(!d){alert('יש לבחור תאריך');return;}
+  const db0=_acDateBad(d);if(db0){alert(db0);return;}
   if(!desc){alert('יש להזין פירוט');return;}
   if(!(amount>0)){alert('יש להזין סכום');return;}
   const vat=_acR2(parseFloat(document.getElementById('ac-m-vat')?.value)),yr=_acYrRead('ac-m-yr',d),pc=_acPcRead('ac-m-pc'),bad=_acVatBad(amount,vat)||pc.bad;if(bad){alert(bad);return;}
+  if(_acPcLow(pc.e,pc.v)&&!await _acPcAsk(pc.e,pc.v))return;
   if((d<_acD.d0||d>_acD.d1)&&!confirm('התאריך מחוץ לתקופה שנבחרה — ההוצאה תירשם בחודש '+d.slice(0,7)+' ולא תופיע כאן. להמשיך?'))return;
   const btn=document.getElementById('ac-m-save');if(btn){btn.disabled=true;btn.textContent='⏳ שומר…';}
   try{
