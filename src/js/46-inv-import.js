@@ -106,22 +106,29 @@ async function _abReadFile(f){
     return _abParse(await _abOcr(c),{ocr:true});
   }finally{URL.revokeObjectURL(url);}
 }
-// כפילות: אותו מספר חשבונית / אותו סכום באותו חודש — מול כל ההוצאות שנרשמו ומול שאר הקבצים בחלון
+// כפילות (26/12/2026, בקשת המשתמש) — רק מול חשבוניות שכבר נרשמו מהבוט ומול שאר הקבצים בחלון, לא מול לשונית ההוצאות/העלויות.
+// hard = אותו מספר חשבונית אצל אותו ספק (או באותו סכום) ⇒ ☑ יורד אוטומטית · אחרת אותו סכום בהפרש של עד 31 יום ⇒ הערה אפורה בלבד
+const _abNo=s=>String(s||'').replace(/[^\p{L}\p{N}]/gu,'').replace(/^0+/,'').toLowerCase();
 function _abDup(r){
-  if(!r.on)return'';
-  const a=_acR2(r.amt),near=(d)=>d&&r.date&&Math.abs(Date.parse(d)-Date.parse(r.date))<=31*864e5,nm=(d,s)=>'⚠ כבר נרשם? '+(s||'הוצאה')+' · '+d.split('-').reverse().join('/')+' · '+dnMoney(a);
-  const o=_abR.find(x=>x!==r&&x.on&&_abR.indexOf(x)<_abR.indexOf(r)&&((r.no&&x.no===r.no&&x.sup===r.sup)||(a>0&&_acR2(x.amt)===a&&x.date===r.date)));if(o)return'⚠ אותה חשבונית מופיעה פעמיים ברשימה';
-  const man=(_abMan||[]).concat(_acD.man),m=man.find(x=>(r.no&&x.no===r.no&&String(x.desc||'').startsWith(r.sup))||(a>0&&_acR2(x.amount)===a&&near(x.d)));if(m)return nm(m.d,m.desc);
-  if(!(a>0))return'';
-  const w=(S.workerExpenses||[]).find(e=>_acR2(e.amount)===a&&near(e.date));if(w)return nm(w.date,'לשונית הוצאות: '+(w.desc||''));
-  const v=(S.costs?.variableExpenses||[]).find(e=>_acR2(e.amount)===a&&near(e.date));if(v)return nm(v.date,'דף העלויות: '+(v.desc||''));
-  return'';
+  if(r.wait)return null;
+  const a=_acR2(r.amt),no=_abNo(r.no),same=(n,sup,am)=>no&&_abNo(n)===no&&((r.sup&&sup===r.sup)||(a>0&&_acR2(am)===a)),dd=d=>String(d||'').split('-').reverse().join('/');
+  const man=_abMan.concat(_acD.man),m=man.find(x=>same(x.no,String(x.desc||'').split(' · ')[0],x.amount));
+  if(m)return{hard:true,t:'⛔ החשבונית הזו כבר רשומה: '+(m.desc||'')+' · '+dd(m.d)+' · '+dnMoney(m.amount)+(r.f._tg?'. אפשר למחוק אותה כאן ב-🗑 — הרשומה תישאר בדוח.':'')};
+  if(_abR.some(x=>x!==r&&x.on&&!x.wait&&x.i<r.i&&same(x.no,x.sup,x.amt)))return{hard:true,t:'⛔ אותה חשבונית כבר מופיעה למעלה ברשימה'+(r.f._tg?'. אפשר למחוק את העותק הזה ב-🗑.':'')};
+  if(!(a>0)||!r.date)return null;
+  const s=man.find(x=>_acR2(x.amount)===a&&Math.abs(Date.parse(x.d)-Date.parse(r.date))<=31*864e5);
+  return s?{t:'ℹ יש חשבונית אחרת באותו סכום: '+(s.desc||'')+' · '+dd(s.d)+'. אם זו קנייה אחרת, אפשר לשמור.'}:null;
 }
-let _abMan=[];
+let _abMan=[],_abMo=new Set();
+// חודש שמחוץ לתקופה הפתוחה — נטען פעם אחת, לבדיקת הכפילות
+async function _abMonth(k){
+  if(!/^\d{4}-\d{2}$/.test(k)||_acD.months.includes(k)||_abMo.has(k))return;_abMo.add(k);
+  try{const d=await fbGet('adminSettings','acct_'+k);(Array.isArray(d?.man)?d.man:[]).forEach(x=>_abMan.push(x));}catch(e){_abMo.delete(k);}
+}
 async function acBulk(input){
   if(S.user?.role!=='manager'||!_acD||_abBusy)return;
   const fl=[...(input.files||[])].slice(0,40);input.value='';if(!fl.length)return;
-  _abBusy=true;_abR=fl.map((f,i)=>({f,i,on:true,wait:true,sup:'',no:'',date:'',amt:0,vat:0,notes:[]}));_abMan=[];
+  _abBusy=true;_abR=fl.map((f,i)=>({f,i,on:true,wait:true,sup:'',no:'',date:'',amt:0,vat:0,notes:[]}));_abMan=[];_abMo=new Set();
   _abOpen();
   for(const r of _abR){
     if(!document.getElementById('ab-wrap'))break;
@@ -131,8 +138,8 @@ async function acBulk(input){
   }
   if(_abW){try{await _abW.terminate();}catch(e){}_abW=null;}
   // חודשים מחוץ לתקופה הפתוחה — לבדיקת כפילות
-  const mo=[...new Set(_abR.map(r=>r.date.slice(0,7)).filter(k=>k&&!_acD.months.includes(k)))];
-  for(const k of mo)try{const d=await fbGet('adminSettings','acct_'+k);(Array.isArray(d?.man)?d.man:[]).forEach(x=>_abMan.push(x));}catch(e){}
+  for(const r of _abR)await _abMonth(r.date.slice(0,7));
+  _abR.forEach(r=>{if(r.on&&_abDup(r)?.hard)r.on=false;});
   _abBusy=false;_abR.forEach(_abRow);_abSum();
 }
 function _abOpen(){
@@ -150,10 +157,10 @@ async function acBulkClose(){if(_abR.some(r=>!r.wait&&r.on)&&!await showConfirm(
 function _abRow(r){
   const el=document.getElementById('ab-'+r.i);if(!el)return;
   if(r.wait){el.innerHTML='<span style="font-size:13px;color:var(--txt3)">⏳ '+esc(r.f.name)+'</span>';return;}
-  const fld=(k,lbl,type,w,extra)=>`<div class="field" style="margin:0;flex:1;min-width:${w}px"><label>${lbl}</label><div style="display:flex;gap:4px"><input id="ab-${k}-${r.i}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(String(r[k]||''))}" onchange="_abSet(${r.i},'${k}',this.value)" style="font-size:13px;flex:1;min-width:60px"/>${extra||''}</div></div>`;
+  const fld=(k,lbl,type,w,extra)=>`<div class="field" style="margin:0;flex:1;min-width:${w}px"><label>${lbl}</label><div style="display:flex;gap:4px"><input id="ab-${k}-${r.i}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(String(r[k]||''))}" onchange="_abSet(${r.i},'${k}',this.value)" style="font-size:13px;flex:1;min-width:${type==='number'?92:60}px"/>${extra||''}</div>${k==='date'?`<div id="ab-dl-${r.i}" style="font-size:12px;font-weight:600;margin-top:3px">${_dLong(r.date)}</div>`:''}</div>`;
   el.style.opacity=r.on?1:.5;
   el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" ${r.on?'checked':''} onchange="_abSet(${r.i},'on',this.checked)" style="width:18px;height:18px;margin:0"><span style="font-size:12px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="auto">${esc(r.f.name)}</span><button class="btn" style="font-size:12px;padding:3px 10px" onclick="_abView(${r.i})">👁 הצג</button>${r.f._tg?`<button class="btn" style="font-size:12px;padding:3px 10px" title="מחק מהרשימה" onclick="tiDrop(${r.i})">🗑</button>`:''}</div>${r.f._cap?`<div style="font-size:12px;margin-bottom:6px">💬 ${esc(r.f._cap)}</div>`:''}
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('sup','ספק','text',130)}${fld('no',"מס' חשבונית",'text',110)}${fld('date','תאריך','date',130)}${fld('amt','סכום כולל מע"מ (₪)','number',110)}${fld('vat','מזה מע"מ (₪)','number',160,_acVatBtns('ab-amt-'+r.i,'ab-vat-'+r.i).replace(/onclick="([^"]+)"/g,(m,f)=>`onclick="${f};_abSet(${r.i},'vat',document.getElementById('ab-vat-${r.i}').value)"`))}${_acPcFld('ab-pc-'+r.i,{e:r.pe??'',v:r.pv??''},`_abPc(${r.i})`)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('sup','ספק','text',130)}${fld('no',"מס' חשבונית",'text',110)}${fld('date','תאריך','date',130)}${fld('amt','סכום כולל מע"מ (₪)','number',110)}${fld('vat','מזה מע"מ (₪)','number',200,_acVatBtns('ab-amt-'+r.i,'ab-vat-'+r.i).replace(/onclick="([^"]+)"/g,(m,f)=>`onclick="${f};_abSet(${r.i},'vat',document.getElementById('ab-vat-${r.i}').value)"`))}${_acPcFld('ab-pc-'+r.i,{e:r.pe??'',v:r.pv??''},`_abPc(${r.i})`)}</div>
     <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-top:8px;cursor:pointer"><input type="checkbox" ${r.yr?'checked':''} onchange="_abSet(${r.i},'yr',this.checked)" style="width:17px;height:17px;margin:0">📅 הוצאה שנתית (ביטוח, טסט) — לחלק ל-12 חודשים בחישוב המס</label>
     <div id="ab-n-${r.i}" style="font-size:12px;margin-top:6px"></div>`;
   _abNote(r);
@@ -161,13 +168,14 @@ function _abRow(r){
 function _abNote(r){
   const n=document.getElementById('ab-n-'+r.i);if(!n)return;
   const e=_abErr(r),d=_abDup(r),out=r.date&&!_acD.months.includes(r.date.slice(0,7));
-  n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(d?`<div style="color:var(--red-txt)">${esc(d)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
+  n.innerHTML=(e&&!_abBusy?`<div style="color:var(--red-txt)">⛔ ${esc(e)}</div>`:'')+(d?`<div style="color:var(--${d.hard?'red-txt':'txt3'})${d.hard?';font-weight:600':''}">${esc(d.t)}</div>`:'')+r.notes.map(x=>`<div style="color:var(--amber-txt)">${esc(x)}</div>`).join('')
     +(r.pay&&r.date!==r.pay?`<button class="btn" style="font-size:12px;padding:3px 10px;margin-top:4px" onclick="_abSet(${r.i},'date','${r.pay}');_abRow(_abR[${r.i}])">📅 רשום לפי יום התשלום</button>`:'')+(out?`<div style="color:var(--txt3)">📅 התאריך מחוץ לתקופה הפתוחה — יירשם בחודש ${esc(r.date.slice(0,7))}.</div>`:'');
 }
 function _abPc(i){const r=_abR[i],p=_acPcRead('ab-pc-'+i);if(!r)return;r.pe=p.e;r.pv=p.v;r.pBad=p.bad;_abR.forEach(_abNote);_abSum();}
 function _abErr(r){return !r.on?'':!r.sup?'חסר שם ספק':!r.date?'חסר תאריך':!(r.amt>0)?'חסר סכום':_acVatBad(r.amt,r.vat)||r.pBad||'';}
 function _abSet(i,k,v){
   const r=_abR[i];if(!r)return;r[k]=k==='on'||k==='yr'?!!v:k==='amt'||k==='vat'?_acR2(parseFloat(v)):String(v||'').trim();
+  if(k==='date'){const l=document.getElementById('ab-dl-'+i);if(l)l.textContent=_dLong(r.date);_abMonth(r.date.slice(0,7)).then(()=>_abR.forEach(_abNote));}
   if(k==='on')_abRow(r);_abR.forEach(_abNote);_abSum();
 }
 function _abSum(){
@@ -189,7 +197,7 @@ function _abShow(im){
 async function acBulkSave(){
   if(S.user?.role!=='manager'||!_acD||_abBusy)return;
   const l=_abR.filter(r=>r.on&&!r.wait);if(!l.length||l.some(_abErr))return;
-  const dup=l.filter(_abDup);if(dup.length&&!await showConfirm('אולי כבר נרשם',dup.length+' חשבוניות נראות כאילו כבר נרשמו. לשמור בכל זאת?','שמור','חזור לבדיקה'))return;
+  const dup=l.filter(r=>_abDup(r)?.hard);if(dup.length&&!await showConfirm('החשבונית כבר רשומה',(dup.length===1?'חשבונית אחת שסימנת כבר רשומה':dup.length+' חשבוניות שסימנת כבר רשומות')+' בדוח, ותיספר פעמיים. לשמור בכל זאת?','שמור','חזור לבדיקה'))return;
   const b=document.getElementById('ab-go');_abBusy=true;let ok=0,err='',out=0;const sup={},supP={},tg=[];
   if(b)b.disabled=true;
   try{

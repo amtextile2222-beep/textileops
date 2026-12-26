@@ -28,7 +28,7 @@ async function _acYrSave(key,o,rec){
 // החלק של ההוצאות השנתיות בתקופה הפתוחה
 function _yrPart(){
   const live=new Map(_acExpAll().map(e=>[e.key,e])),out=[];
-  Object.entries(_acYr).forEach(([k,o])=>{if(!o?.f||_acCfg.xitems.includes(k))return;
+  Object.entries(_acYr).forEach(([k,o])=>{if(!o?.f||!k.startsWith('m:')||_acCfg.xitems.includes(k))return;
     const e=live.get(k),st=_yrN(o.f),n=_acD.months.filter(m=>_yrN(m)>=st&&_yrN(m)<st+12).length;if(!n)return;
     out.push({n:e?e.desc:o.n,a:e?e.amount:o.a,f:o.f,k:n,v:_acR2((e?_yrBase(e):o.b)*n/12)});});
   return out;
@@ -63,7 +63,7 @@ function _txHtml(){
       <div style="flex:1;min-width:240px">${row('ביטוח לאומי',dnMoney(r.nN))}${row('ביטוח בריאות',dnMoney(r.nH))}${r.profit>0?row('רווח בתקופה',dnMoney(r.profit),1)+row('פחות 52% מהביטוח הלאומי','− '+dnMoney(r.nD))+(+_acTx.ded?row('פחות ניכויים (פנסיה וכו׳)','− '+dnMoney(_acTx.ded*r.n/12)):'')+row('הכנסה חייבת במס',dnMoney(r.ya*r.n/12)):''}${row('מס הכנסה (אחרי נקודות זיכוי)',dnMoney(r.tT))}${row('סה"כ לתקופה',dnMoney(tot),1)}${row('נשאר לביטוח לאומי',due(_acR2(r.nT-r.pn)))}${row('נשאר למס הכנסה',due(_acR2(r.tT-r.pt)))}</div>
     </div>
     ${r.ni.min?`<div style="font-size:11px;color:var(--txt3)">ביטוח לאומי לפי הכנסה מזערית (${dnMoney(r.R.ni.min)} לחודש).</div>`:''}
-    <div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}>חודש</th><th ${th}>שכר עובדים (עלות מעסיק, לפי התלושים)</th><th ${th}>הוצאות אחרות שלא בלשונית</th><th ${th}>ביטוח לאומי ששילמת</th><th ${th}>מקדמות מס ששילמת</th></tr></thead><tbody>
+    <div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}>חודש</th><th ${th}>שכר עובדים (עלות מעסיק, לפי התלושים)</th><th ${th}>הוצאות אחרות שאין להן חשבונית בדוח</th><th ${th}>ביטוח לאומי ששילמת</th><th ${th}>מקדמות מס ששילמת</th></tr></thead><tbody>
     ${_acD.months.map(mo=>`<tr><td style="padding:4px;font-size:12px;white-space:nowrap">${mo}</td>${['w','o','pn','pt'].map(k=>`<td style="padding:4px">${inp(mo,k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><div class="field" style="margin:0;flex:1;min-width:140px"><label>נקודות זיכוי של בעל/ת העסק</label><input type="number" id="tx-pts" min="0" max="30" step="0.25" value="${esc(String(_acTx.pts))}" onchange="_txCfg('pts',this.value)" style="font-size:13px"/></div>
       <div class="field" style="margin:0;flex:1;min-width:140px"><label>ניכויים לשנה (פנסיה, קרן השתלמות) ₪</label><input type="number" id="tx-ded" min="0" step="1" value="${esc(String(_acTx.ded||''))}" onchange="_txCfg('ded',this.value)" style="font-size:13px"/></div></div>
