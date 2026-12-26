@@ -99,7 +99,7 @@ async function _checkMultiTab(){
       const ago=Math.round((now-(r.lastSeen||0))/60000);
       const up=Math.round((now-(r.openedAt||now))/60000);
       return '   • '+(r.device||'?')+' — דופק לפני '+(ago<1?"פחות מדקה":ago+" דק'")
-        +' · פתוח '+(up<1?"פחות מדקה":up+" דק'")+' · מחזיק '+(r.held||0)+' משימות'
+        +' · פתוח '+(up<1?"פחות מדקה":up+" דק'")+' · מחזיק '+(+r.held||0)+' משימות'
         +((g=>g?' ⚠ '+g+' נשכחו':'')(Array.isArray(r.oldIds)?r.oldIds.filter(id=>!(S.activeTasks||[]).some(t=>String(t.id)===String(id))).length:(r.oldHeld||0)));
     };
     await sendTelegram(
@@ -167,7 +167,7 @@ async function renderTabSessions(){
         ${r.verStale?'<span class="badge red" style="font-size:10px">גרסה ישנה</span>':''}
         <div style="margin-top:2px;color:var(--txt2)">
           דיווח לפני ${ago===0?'פחות מדקה':ago+" דק'"} · פתוח ${up<1?'פחות משעה':up+" שע'"} ·
-          מחזיק ${r.held||0} משימות${r.ghost>0?` <span style="color:var(--red-txt);font-weight:700">(${r.ghost} נשכחו!)</span>`:''} ·
+          מחזיק ${+r.held||0} משימות${r.ghost>0?` <span style="color:var(--red-txt);font-weight:700">(${+r.ghost||0} נשכחו!)</span>`:''} ·
           <code>${esc(r.ver||'?')}</code>
         </div>
       </div>`;}).join('')}</div>`;

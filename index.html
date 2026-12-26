@@ -3092,6 +3092,10 @@ const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMont
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 // לְברוח מחרוזת שנכנסת כארגומנט JS בתוך onclick='...' — קודם גרש+בקסלאש ל-JS, אח"כ esc ל-HTML. שם עם גרש (ג'מאל) לא ישבור את הקוד.
 const escj=s=>esc(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+// 🔒 (26/12/2026) מקור תמונה בטוח ל-<img src="${...}">: רק data:image תקין (ללא svg — svg מריץ קוד).
+// אוספים שעובד כותב אליהם (productImages, workerExpenses/cashbox.photo) מכילים תמונה בלבד; ערך אחר ("x" onerror=…)
+// שבר את האטריביוט ורץ אצל המנהל. ריק ⇒ מחרוזת ריקה (בלי תמונה). canvas.toDataURL מפיק png;base64 ⇒ עובר.
+const _imgSrc=v=>/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(String(v==null?'':v))?String(v):'';
 // 🔗 עבר ל-functions/shared/calc.js (משותף לשרת): taskBc — ברקוד מלא של משימה (תאימות למשימות ישנות בלי שדה bc)
 // ─── אורך הברקוד: 13 (ישן) או 16 (עם מספר הזמנה) ─────────────
 // מבנה: לקוח(2) מוצר(5) מידה(1) כמות(3) צבע(2) [ מספר-הזמנה(3) ]
@@ -5562,11 +5566,13 @@ function _metaSkip(name,snap){
 const _liveReg={};
 // 🔒 (19/12/2026) הגנה מהזרקת קוד: באוספים האלה כל מחובר כותב (משימות, מוצרים, נוכחות, הודעות), והאפליקציה מציגה
 // עשרות שדות ב-innerHTML — לא כולם עוברים esc. אין בהם HTML אמיתי (תמונות = data URL), ולכן כל < > במחרוזת
-// מגיעה מהקלדה או מהזרקה ⇒ מוחלפים בתווים דומים (‹ ›) ברגע שהמסמך מגיע מהשרת, לפני שמישהו מציג אותו.
+// מגיעה מהקלדה או מהזרקה ⇒ מוחלפים בתווים דומים (‹ › ＂) ברגע שהמסמך מגיע מהשרת, לפני שמישהו מציג אותו.
 // אוסף חדש שעובד כותב אליו ומוצג — להוסיף כאן. לא לאוספים ששומרים HTML (cutPrints, dnSign).
+// 🔒 (26/12/2026) גם " מנוטרל: שדה שמוצג בתוך אטריביוט — למשל <img src="${photo}"> — נשבר ב-" בלי צורך ב-<>,
+// והצילום של הוצאה/קופה (payload "x\" onerror=…) רץ אצל המנהל. ＂ (U+FF02) דומה ויזואלית ואינו סוגר אטריביוט.
 const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
 function _neutr(v){
-  if(typeof v==='string')return /[<>]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›'):v;
+  if(typeof v==='string')return /[<>"]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'＂'):v;
   if(Array.isArray(v))return v.map(_neutr);
   if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){const o={};for(const k in v)o[k]=_neutr(v[k]);return o;}
   return v; // Timestamp וכו' — כמו שהם
@@ -17447,7 +17453,7 @@ function viewExpensePhoto(id){
   const cap='👤 '+esc(exp.workerName||'')+' · '+esc(exp.desc||'')+' · '+esc(exp.date||'')+' · ₪'+Number(exp.amount).toFixed(2);
   ov.innerHTML=`<button onclick="closeExpensePhoto()" style="position:absolute;top:12px;left:12px;background:#fff;color:#111;border:none;border-radius:999px;width:44px;height:44px;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)">✕</button>
     <p style="color:#eee;font-size:13px;text-align:center;margin:0;max-width:92vw">${cap}</p>
-    <img src="${exp.photo}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
+    <img src="${_imgSrc(exp.photo)}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
     <button onclick="closeExpensePhoto()" style="background:#fff;color:#111;border:none;border-radius:8px;padding:10px 28px;font-size:15px;font-weight:600;cursor:pointer">✕ ${(LANGS[currentLang]||LANGS.he).close||'סגור'}</button>`;
   document.body.appendChild(ov);
 }
@@ -17646,7 +17652,7 @@ function showCashPhoto(id){
   const cap='👤 '+esc(e.workerName||'')+' · '+esc(e.desc||'')+' · '+esc(e.date||'')+' · ₪'+Number(e.amount).toFixed(2);
   ov.innerHTML=`<button onclick="closeCashPhoto()" style="position:absolute;top:12px;left:12px;background:#fff;color:#111;border:none;border-radius:999px;width:44px;height:44px;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)">✕</button>
     <p style="color:#eee;font-size:13px;text-align:center;margin:0;max-width:92vw">${cap}</p>
-    <img src="${e.photo}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
+    <img src="${_imgSrc(e.photo)}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
     <button onclick="closeCashPhoto()" style="background:#fff;color:#111;border:none;border-radius:8px;padding:10px 28px;font-size:15px;font-weight:600;cursor:pointer">✕ ${(LANGS[currentLang]||LANGS.he).close||'סגור'}</button>`;
   document.body.appendChild(ov);
 }
@@ -22982,6 +22988,9 @@ async function fetchProdImgs(id,strict){
     const parts=+(d&&d.parts)||1;
     if(parts>1){const more=await Promise.all(Array.from({length:parts-1},(_,i)=>fbGet('productImages',String(id)+'__'+(i+1))));
       more.forEach(m=>{if(m&&Array.isArray(m.images))arr=arr.concat(m.images);else if(strict)throw new Error('חלק תמונות חסר');});}
+    // 🔒 (26/12/2026) productImages נכתב ע"י כל מחובר ולא עובר _neutr (fbGet, לא _live); מוצג ב-<img src="${img}">.
+    // מסננים לתמונות data: תקינות בלבד — ערך זר ("x" onerror=…) היה רץ בחלון המוצר אצל המנהל.
+    arr=arr.filter(s=>_imgSrc(s));
     _prodImgCache[id]=arr;return arr;
   }catch(e){if(strict)throw e;return [];}
 }
@@ -24278,7 +24287,7 @@ async function _checkMultiTab(){
       const ago=Math.round((now-(r.lastSeen||0))/60000);
       const up=Math.round((now-(r.openedAt||now))/60000);
       return '   • '+(r.device||'?')+' — דופק לפני '+(ago<1?"פחות מדקה":ago+" דק'")
-        +' · פתוח '+(up<1?"פחות מדקה":up+" דק'")+' · מחזיק '+(r.held||0)+' משימות'
+        +' · פתוח '+(up<1?"פחות מדקה":up+" דק'")+' · מחזיק '+(+r.held||0)+' משימות'
         +((g=>g?' ⚠ '+g+' נשכחו':'')(Array.isArray(r.oldIds)?r.oldIds.filter(id=>!(S.activeTasks||[]).some(t=>String(t.id)===String(id))).length:(r.oldHeld||0)));
     };
     await sendTelegram(
@@ -24346,7 +24355,7 @@ async function renderTabSessions(){
         ${r.verStale?'<span class="badge red" style="font-size:10px">גרסה ישנה</span>':''}
         <div style="margin-top:2px;color:var(--txt2)">
           דיווח לפני ${ago===0?'פחות מדקה':ago+" דק'"} · פתוח ${up<1?'פחות משעה':up+" שע'"} ·
-          מחזיק ${r.held||0} משימות${r.ghost>0?` <span style="color:var(--red-txt);font-weight:700">(${r.ghost} נשכחו!)</span>`:''} ·
+          מחזיק ${+r.held||0} משימות${r.ghost>0?` <span style="color:var(--red-txt);font-weight:700">(${+r.ghost||0} נשכחו!)</span>`:''} ·
           <code>${esc(r.ver||'?')}</code>
         </div>
       </div>`;}).join('')}</div>`;

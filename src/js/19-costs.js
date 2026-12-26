@@ -383,7 +383,7 @@ function viewExpensePhoto(id){
   const cap='👤 '+esc(exp.workerName||'')+' · '+esc(exp.desc||'')+' · '+esc(exp.date||'')+' · ₪'+Number(exp.amount).toFixed(2);
   ov.innerHTML=`<button onclick="closeExpensePhoto()" style="position:absolute;top:12px;left:12px;background:#fff;color:#111;border:none;border-radius:999px;width:44px;height:44px;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)">✕</button>
     <p style="color:#eee;font-size:13px;text-align:center;margin:0;max-width:92vw">${cap}</p>
-    <img src="${exp.photo}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
+    <img src="${_imgSrc(exp.photo)}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
     <button onclick="closeExpensePhoto()" style="background:#fff;color:#111;border:none;border-radius:8px;padding:10px 28px;font-size:15px;font-weight:600;cursor:pointer">✕ ${(LANGS[currentLang]||LANGS.he).close||'סגור'}</button>`;
   document.body.appendChild(ov);
 }
@@ -582,7 +582,7 @@ function showCashPhoto(id){
   const cap='👤 '+esc(e.workerName||'')+' · '+esc(e.desc||'')+' · '+esc(e.date||'')+' · ₪'+Number(e.amount).toFixed(2);
   ov.innerHTML=`<button onclick="closeCashPhoto()" style="position:absolute;top:12px;left:12px;background:#fff;color:#111;border:none;border-radius:999px;width:44px;height:44px;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)">✕</button>
     <p style="color:#eee;font-size:13px;text-align:center;margin:0;max-width:92vw">${cap}</p>
-    <img src="${e.photo}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
+    <img src="${_imgSrc(e.photo)}" style="max-width:96vw;max-height:80vh;border-radius:6px" onclick="event.stopPropagation()"/>
     <button onclick="closeCashPhoto()" style="background:#fff;color:#111;border:none;border-radius:8px;padding:10px 28px;font-size:15px;font-weight:600;cursor:pointer">✕ ${(LANGS[currentLang]||LANGS.he).close||'סגור'}</button>`;
   document.body.appendChild(ov);
 }

@@ -33,6 +33,9 @@ async function fetchProdImgs(id,strict){
     const parts=+(d&&d.parts)||1;
     if(parts>1){const more=await Promise.all(Array.from({length:parts-1},(_,i)=>fbGet('productImages',String(id)+'__'+(i+1))));
       more.forEach(m=>{if(m&&Array.isArray(m.images))arr=arr.concat(m.images);else if(strict)throw new Error('חלק תמונות חסר');});}
+    // 🔒 (26/12/2026) productImages נכתב ע"י כל מחובר ולא עובר _neutr (fbGet, לא _live); מוצג ב-<img src="${img}">.
+    // מסננים לתמונות data: תקינות בלבד — ערך זר ("x" onerror=…) היה רץ בחלון המוצר אצל המנהל.
+    arr=arr.filter(s=>_imgSrc(s));
     _prodImgCache[id]=arr;return arr;
   }catch(e){if(strict)throw e;return [];}
 }

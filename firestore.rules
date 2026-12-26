@@ -53,6 +53,10 @@ service cloud.firestore {
         // פוטר את עצמו מהחסימה, ולכן היא נעולה למנהל כמו יתר שדות האבטחה
         && request.resource.data.get('stationGateMode', '') == resource.data.get('stationGateMode', '')
         && request.resource.data.get('stepOrderGateMode', '') == resource.data.get('stepOrderGateMode', '')
+        // 🔒 (26/12/2026) גם הוספה/מחיקה של השדה permissions נעולה: עובד עם permissions:[] (בלי הרשאות) שמחק
+        // את הרשימה חזר ל"ברירת מחדל של התפקיד" (canCashbox/canPricing), אחראי כזה קיבל גישה לתמחור. השוואת
+        // get(...,[])==get(...,[]) אישרה את המחיקה (שני הצדדים []). עכשיו גם נוכחות השדה חייבת להישאר זהה.
+        && ('permissions' in request.resource.data) == ('permissions' in resource.data)
         && request.resource.data.get('permissions', []) == resource.data.get('permissions', [])
         // 🎙 הרשאת קשר קולי (06/11/2026) — המנהל קובע; עובד לא פותח לעצמו ערוץ
         && request.resource.data.get('voiceMode', '') == resource.data.get('voiceMode', '')
