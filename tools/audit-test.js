@@ -1,5 +1,5 @@
 // 🕵 בדיקת הלוגיקה של יומן השינויים (functions/audit.js) — בלי Firestore. הרצה: node tools/audit-test.js
-const { judgeAtt, judgeHist } = require('../functions/audit');
+const { judgeAtt, judgeHist, judgeProd } = require('../functions/audit');
 let pass = 0, fail = 0;
 const t = (name, cond) => { if (cond) pass++; else { fail++; console.log('✗', name); } };
 const NOW = new Date('2026-12-19T10:00:00Z').getTime(); // 12:00 בישראל
@@ -38,6 +38,19 @@ t('משימה: שדה אחר (closeNote) ⇒ שקט', judgeHist('t', h, { ...h, 
 t('משימה: של היום ⇒ שקט', judgeHist('t', { ...h, endTime: iso('2026-12-19T08:00:00Z') }, { ...h, endTime: iso('2026-12-19T08:00:00Z'), qty: 9 }, NOW) === null);
 t('משימה: השרת מקטין משך מנופח ⇒ שקט', judgeHist('t', { ...h, duration: 20 * 3600 }, { ...h, duration: 7000 }, NOW) === null);
 t('משימה: עריכת אחראי עם חותמת ⇒ editBy', judgeHist('t', h, { ...h, qty: 40, editBy: 's1', editAt: 3 }, NOW)?.editBy === 's1');
+
+// מוצרים: רק ריקון/דריסה
+const p = { cust: '01', prod: '14775', name: 'חולצה', quantities: [1, 2], shipments: [{ no: 1 }], stageLog: ['a'] };
+t('מוצר: סריקה רגילה (stageLog גדל) ⇒ שקט', judgeProd('p1', p, { ...p, stageLog: ['a', 'b'] }, NOW) === null);
+t('מוצר: שינוי כמויות (עריכת מנהל) ⇒ שקט', judgeProd('p1', p, { ...p, quantities: [5, 6] }, NOW) === null);
+t('מוצר: מחיקת תעודה בודדת ⇒ שקט (אין רעש)', judgeProd('p1', p, { ...p, shipments: [] }, NOW) === null);
+t('מוצר: דריסה ב-{} ⇒ חשוד', judgeProd('p1', p, {}, NOW)?.kind === 'prod-wipe');
+t('מוצר: איבוד השם ⇒ חשוד', judgeProd('p1', p, { ...p, name: '' }, NOW)?.sum.includes('אבד השם'));
+t('מוצר: who = שם המוצר', judgeProd('p1', p, {}, NOW)?.who === 'חולצה');
+t('מוצר: יצירה (b=null) ⇒ שקט', judgeProd('p1', null, p, NOW) === null);
+t('מוצר: מחיקה (a=null) ⇒ שקט', judgeProd('p1', p, null, NOW) === null);
+t('מוצר: דריסה עם חותמת מנהל ⇒ נרשם עם editBy', judgeProd('p1', p, { name: '', editBy: 'm1', editAt: 9 }, NOW)?.editBy === 'm1');
+t('מוצר: מסמך קטן שגדל ⇒ שקט', judgeProd('p1', { cust: '01', prod: '1' }, { cust: '01', prod: '1', name: 'x', quantities: [1] }, NOW) === null);
 
 console.log(`══ ${pass} עברו · ${fail} נכשלו ══`);
 process.exit(fail ? 1 : 0);

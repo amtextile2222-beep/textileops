@@ -2581,10 +2581,11 @@ exports.dnSign = functions.https.onRequest(async (req, res) => {
 });
 
 // 🕵 יומן שינויים בנוכחות ובהיסטוריית משימות (19/12/2026) — ראה audit.js
-const { judgeAtt, judgeHist, makeAuditTrigger } = require('./audit');
+const { judgeAtt, judgeHist, judgeProd, makeAuditTrigger } = require('./audit');
 const auditTg = text => { const { token, chatId } = tgCfg(); return (token && chatId) ? sendTelegram(token, chatId, text).catch(() => {}) : Promise.resolve(); };
 exports.auditAtt = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'attHistory', judge: judgeAtt, label: 'נוכחות' });
 exports.auditHist = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'histTasks', judge: judgeHist, label: 'היסטוריית משימות' });
+exports.auditProd = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'products', judge: judgeProd, label: 'מוצר' });
 
 // 🧾 (24/12/2026) הפקת חשבונית מס / קבלה דרך Hyp — מנהל בלבד. המפתח ב-Secret (HYP_KEY), הלוגיקה ב-hyp.js
 // ⚠️ לפני הפריסה הראשונה: firebase functions:secrets:set HYP_KEY — בלי ה-Secret הפריסה של הפונקציה הזו נכשלת.

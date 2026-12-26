@@ -53,6 +53,23 @@ function judgeHist(id, b, a, now) {
   return { kind: 'hist-edit', day: ilDay(end), sum: ch.join(' · '), editBy: fresh(a, b) ? a.editBy : '' };
 }
 
+// מוצרים (26/12/2026): ה-Rules משאירים create/update פתוחים לכל מחובר (עובד סורק ומעדכן stageLog וכו').
+// עריכות מוצר רגילות של המנהל (מחיקת תעודה, שינוי כמויות) *לא* נושאות חותמת editBy, ולכן אי אפשר להבדיל
+// אותן ממחיקה זדונית לפי החותמת — סימון לפי שדה בודד היה מציף. לכן רק המקרה החד-משמעי: ריקון/דריסת המסמך
+// (איבוד השם, או מסמך מלא שהפך לכמעט-ריק) — דבר שסריקה רגילה ועריכת מנהל לעולם לא עושות. יצירה רגילה
+// (b=null) ומחיקה (מנהל/אחראי ב-Rules) — שקט. הנתיב השקט לא קורא כלום (רץ בכל סריקה), כמו auditHist.
+function judgeProd(id, b, a, now) {
+  if (!a || !b) return null;
+  const nm = o => String(o.name || o.productName || '');
+  const lostName = nm(b) && !nm(a);
+  const emptied = Object.keys(b).length >= 5 && Object.keys(a).length <= 2; // דריסה ב-{} או באובייקט זעיר
+  if (!lostName && !emptied) return null;
+  const sum = 'ריקון/דריסת מוצר' + (lostName ? ' · אבד השם ("' + nm(b) + '")' : '') +
+    (emptied ? ' · המסמך רוקן (' + Object.keys(b).length + '⇐' + Object.keys(a).length + ' שדות)' : '') +
+    ((b.shipments || []).length ? ' · היו ' + b.shipments.length + ' תעודות משלוח' : '');
+  return { kind: 'prod-wipe', day: ilDay(now), sum, who: nm(b) || b.prod || id, editBy: fresh(a, b) ? a.editBy : '' };
+}
+
 // trigger משותף: j = judge, nm = שם העובד ברשומה
 function makeAuditTrigger({ functions, db, tg, escTg, col, judge, label }) {
   return functions.firestore.document(col + '/{id}').onWrite(async (ch, ctx) => {
@@ -63,7 +80,7 @@ function makeAuditTrigger({ functions, db, tg, escTg, col, judge, label }) {
       let ed = null;
       if (r.editBy) { const s = await db.doc('workers/' + String(r.editBy).replace(/\//g, '')).get(); ed = s.exists ? { id: r.editBy, name: s.data().name || r.editBy, role: s.data().role || '' } : null; }
       const ok = !!(ed && (ed.role === 'manager' || ed.role === 'supervisor'));
-      const x = a || b, who = String(x.workerName || x.workerId || ctx.params.id);
+      const x = a || b, who = String(r.who || x.workerName || x.name || x.workerId || ctx.params.id);
       await db.collection('auditLog').add({ at: Date.now(), col, id: ctx.params.id, kind: r.kind, day: r.day, who, sum: r.sum, ok,
         by: ed ? ed.id : '', byName: ed ? ed.name : '', byRole: ed ? ed.role : '' });
       if (ok) return;
@@ -73,4 +90,4 @@ function makeAuditTrigger({ functions, db, tg, escTg, col, judge, label }) {
   });
 }
 
-module.exports = { judgeAtt, judgeHist, makeAuditTrigger, ilDay, prevDay };
+module.exports = { judgeAtt, judgeHist, judgeProd, makeAuditTrigger, ilDay, prevDay };
