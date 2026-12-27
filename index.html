@@ -28372,7 +28372,9 @@ function _mrkAreas(buf,ords){
   x.querySelectorAll('STYLE').forEach(st=>{const so=own(kid(st,'NAME')+' '+(kid(st,'FILENAME').split(/[\\/]/).pop()||''));
     st.querySelectorAll('SIZE').forEach(sz=>{const s=szDigit(kid(sz,'NAME')),sets=Math.max(1,+kid(sz,'NB_OF_SETS')||1);if(!/^\d$/.test(s))return;
       sz.querySelectorAll('PIECE').forEach(pc=>{const o=own(kid(pc,'CODE'))||so;if(!o)return;const g=pc.querySelector('GEOM_INFO'),ar=+g?.getAttribute('AREA')||0;
-        r[o.k+s]=(r[o.k+s]||0)+ar*pc.querySelectorAll('PLACED > POSITION').length/sets;});});});
+        // כמה מהחלק בכל יחידה = TOTAL (לסט). לא לפי מה שהונח: רצועות נוספות שמשלימות מדרגות אחרות מנפחות את היחידה
+        const q=+pc.querySelector('ORDER_INFO')?.getAttribute('TOTAL')||pc.querySelectorAll('PLACED > POSITION').length/sets;
+        r[o.k+s]=(r[o.k+s]||0)+ar*q;});});});
   return Object.entries(r).filter(([,v])=>v>0).map(([s,v])=>({s,a:Math.round(v*1e4)/1e4}));}
 function crJMrk(inp){const f=inp.files?.[0];inp.value='';if(!f||!_cr)return;
   f.arrayBuffer().then(b=>{try{const O=_crOrds(),r=_mrkAreas(b,O),no=O.filter(o=>!r.some(x=>_crOK(x.s)===o.k));
