@@ -169,7 +169,7 @@ function renderProducts(){
             :`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--green-txt,#16a34a)" onclick="printDeliveryNote('${escj(p.id)}')">📄 תעודת משלוח</button>`):''}
           <button class="btn" style="font-size:11px;padding:4px 10px" title="פותח את חלון יצא ללקוח של ההזמנה הזו — כמו סריקת ברקוד יצא ללקוח" onclick="shipFromProduct('${escj(p.id)}')">🚚 יצא ללקוח</button>
           <button class="btn" style="font-size:11px;padding:4px 10px" onclick="bcFromProduct('${escj(p.id)}')">🏷️ ברקודים</button>
-          ${canShort()?`<button class="btn" style="font-size:11px;padding:4px 10px" onclick="openCutReport('${escj(p.id)}')">✂️ גזירה${p.cutReport?.rolls?.length?' ('+p.cutReport.rolls.length+')':''}</button>`:''}
+          ${canShort()?`<button class="btn" style="font-size:11px;padding:4px 10px" onclick="openCutReport('${escj(p.id)}')">✂️ גזירה${(r=>(r?.rolls?.length?' ('+r.rolls.length+')':'')+(r?.joint?.length?' 🔗':''))((_crHost(p)||p).cutReport)}</button>`:''}
           <button class="btn" style="font-size:11px;padding:4px 10px" onclick="openProductModal('${escj(p.id)}')">✏️ עריכה</button>
           <button class="btn danger" style="font-size:11px;padding:4px 8px;opacity:.7" onclick="deleteProduct('${escj(p.id)}')">🗑</button>
         </div>

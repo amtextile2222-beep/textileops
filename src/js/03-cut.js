@@ -360,6 +360,7 @@ async function saveCountEntry(){
 // לכל גליל: ⌈יח' של הגליל ÷ per⌉ × רוחב ÷ 100 = מטרים שנוצלו לסרט (63 יח' × 3.2 ס"מ = 2.016 מ').
 // ⚠ בד סוג ב (rolls[].bad, מטרים) — פגום בגליל: יורד מהשארית ומוצג בנפרד, לא נספר כבד שנוצל לגזירה.
 // products.cutReport = {markers:[{id,len,sz:[{s,n}]}], rolls:[{id,color,no,batch,m,kg,lay:[{k,n}]}], by,byName,at}
+// 🔗 גזירה משותפת לכמה הזמנות (joint / jh) — 50-joint-cut.js; מידה של הזמנה נוספת = "b3"
 // ⚠️ מערכים ולא מפות — שמירת כרטיס המוצר היא fbSet (merge) שממזג מפות ולא מוחק מפתח שהוסר.
 // בשמירה טבלת הכמויות מתעדכנת: לכל צבע שנגזר — כל מידה = מה שחושב (מידה שלא נגזרה = 0); צבע שעוד לא נגזר — לא נוגעים.
 let _cr=null;
@@ -367,7 +368,9 @@ let _cr=null;
 // סרט ארוך מרוחב הבד ⇒ כמה רצועות ליחידה (per שבר). חסר אחד מהם ⇒ per ידני כמו קודם
 const _crPerA=(t,fw)=>+fw>0&&+t.cl>0?(+t.cl<=+fw+1e-9?Math.floor(+fw/+t.cl+1e-9):1/Math.ceil(+t.cl/+fw-1e-9)):0;
 const _crPer=(t,fw)=>_crPerA(t,fw)||Math.max(1,+t.per||1);
-const _crStripM=(ts,fw,u)=>(ts||[]).reduce((a,t)=>a+(+t.w>0&&u?Math.ceil(u/_crPer(t,fw)-1e-9)*(+t.w)/100:0),0);
+// u = יחידות לפי הזמנה (_crUG: {all,a,b…}); סרט עם o — רק יחידות של ההזמנה הזו (גזירה משותפת, 50)
+const _crSU=(t,u)=>(t.o?u[t.o]:u.all)||0;
+const _crStripM=(ts,fw,u)=>(ts||[]).reduce((a,t)=>a+(+t.w>0&&_crSU(t,u)?Math.ceil(_crSU(t,u)/_crPer(t,fw)-1e-9)*(+t.w)/100:0),0);
 const _crPerTxt=(t,fw)=>{const n=_crPer(t,fw);return n<1?Math.round(1/n)+" רצועות ליח'":'רצועה ל-'+n+" יח'";};
 const _crId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function _crCalc(r){
@@ -377,12 +380,12 @@ function _crCalc(r){
       (m.sz||[]).forEach(z=>{if(+z.n>0)u[z.s]=(u[z.s]||0)+n*z.n;});});
     if(o.color)Object.entries(u).forEach(([s,n])=>{const k=s+'|'+o.color;units[k]=(units[k]||0)+n;});
     const tot=Object.values(u).reduce((a,b)=>a+b,0);
-    const strip=_crStripM(r.strips,r.fw,tot);
+    const g=_crUG(u),strip=_crStripM(r.strips,r.fw,g);
     used+=strip;
     const bad=+o.bad||0,raw=(+o.m||0)-used-bad;
     // ✅ הגליל נגמר (fin) — לא נשאר בד: השארית 0, ומה שהחישוב השאיר = חוסר מול המדבקה (short; שלילי = יצא יותר מהמדבקה)
     const fin=!!o.fin&&+o.m>0;
-    return{used,strip,bad,fin,left:fin?0:raw,short:fin?raw:0,units:u,tot};});
+    return{used,strip,so:_crStripO(r.strips,r.fw,g),bad,fin,left:fin?0:raw,short:fin?raw:0,units:u,tot};});
   for(const k in units)units[k]=Math.floor(units[k]+1e-9); // ½: מספר פרסות אי-זוגי ⇒ החצי האחרון אינו יחידה
   return{rolls,units};
 }
@@ -392,7 +395,7 @@ const cutReportBtnHtml=v=>bcOrderProd(v)?`<button class="btn" style="width:100%;
 // פתיחה מחדש ⇒ הטיוטה חוזרת. רק "שמור" מכניס להזמנה (ומוחק את הטיוטה). הטיוטה שומרת את baseAt שלה ⇒
 // אם מישהו שמר את הדוח בינתיים — שואלים לפני שחזור, ובשמירה מגיעה אזהרת הדריסה הרגילה.
 const _crDK=pid=>'txops_crDraft_'+pid;
-const _crSnap=c=>JSON.stringify({m:c.markers,r:c.rolls,s:c.strips,n:c.need,e:c.extra,f:c.fw,p:c.pcols,z:c.sizes});
+const _crSnap=c=>JSON.stringify({m:c.markers,r:c.rolls,s:c.strips,n:c.need,e:c.extra,f:c.fw,p:c.pcols,z:c.sizes,...(c.joint?.length?{j:c.joint,a:c.ar}:{})});
 const _crDraftGet=pid=>{try{return JSON.parse(localStorage.getItem(_crDK(pid))||'null');}catch(e){return null;}};
 const _crDraftDel=pid=>{try{localStorage.removeItem(_crDK(pid));}catch(e){}};
 let _crDT=0;
@@ -402,6 +405,7 @@ function _crDraftSave(){clearTimeout(_crDT);_crDT=setTimeout(()=>{
   try{localStorage.setItem(_crDK(pid),JSON.stringify({t:Date.now(),by:S.user?.name||'',c:_cr}));}catch(e){}},300);}
 function openCutReport(pid){
   const p=(S.products||[]).find(x=>String(x.id)===String(pid));if(!p){showToast('⚠ ההזמנה לא נמצאה','var(--red-txt)');return;}
+  const jh=_crHost(p);if(jh){showToast('🔗 נגזר יחד עם '+esc(jh.prod)+' — דוח אחד לשתיהן · قص مشترك','var(--blue-txt)',5000);return openCutReport(jh.id);}
   _cr=_crState(p);
   if(!_cr.markers.length)_cr.markers.push({id:_crId(),len:'',sz:[]});
   if(!_cr.rolls.length)_cr.rolls.push(_crNewRoll(p));
@@ -410,7 +414,7 @@ function openCutReport(pid){
   if(d?.c&&Array.isArray(d.c.rolls)){
     const t=new Date(+d.t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
     if((+d.c.baseAt||0)===_cr.baseAt||confirm('📝 יש טיוטה שלא נשמרה מ-'+t+', אבל הדוח נשמר אחריה'+(p.cutReport?.byName?' ('+p.cutReport.byName+')':'')+'.\n\nאישור = לפתוח את הטיוטה · ביטול = למחוק אותה ולפתוח את השמור')){
-      const o=_cr.orig;_cr=d.c;_cr.orig=o;_cr.restored=+d.t;
+      const o=_cr.orig;_cr=d.c;_cr.orig=o;_cr.pid=String(p.id);_cr.joint=_crJClean(_cr.joint);_cr.ar=_cr.ar||[];_cr.restored=+d.t;
       showToast('📝 שוחזרה טיוטה שלא נשמרה ('+t+') · مسودة غير محفوظة','var(--amber-txt)',5000);
     }else _crDraftDel(p.id);
   }
@@ -424,31 +428,35 @@ function openCutReport(pid){
 // מצב החלון מהדוח השמור (גם ל-_crPublish — בלי חלון)
 function _crState(p){
   const r=p.cutReport||{};
-  const c={markers:JSON.parse(JSON.stringify(r.markers||[])),rolls:JSON.parse(JSON.stringify(r.rolls||[])),strips:JSON.parse(JSON.stringify(r.strips||[])),baseAt:+r.at||0,fw:+r.fw||_mmN(p.mrkMap?.wid)||'',extra:{}};
+  const c={pid:String(p.id),joint:_crJClean(r.joint),ar:(Array.isArray(r.ar)?r.ar:[]).map(x=>({s:String(x.s),a:+x.a||0})),markers:JSON.parse(JSON.stringify(r.markers||[])),rolls:JSON.parse(JSON.stringify(r.rolls||[])),strips:JSON.parse(JSON.stringify(r.strips||[])),baseAt:+r.at||0,fw:+r.fw||_mmN(p.mrkMap?.wid)||'',extra:{}};
   (r.extra||[]).forEach(x=>{if(+x.m>0)c.extra[x.c]=+x.m;});
   const sz=new Set((p.quantities||[]).map(q=>String(q.size||'')).filter(s=>/^\d$/.test(s)));
   c.markers.forEach(m=>(m.sz||[]).forEach(z=>sz.add(String(z.s))));
+  c.joint.forEach(j=>(_crPr(j.pid)?.quantities||[]).forEach(q=>{if(/^\d$/.test(String(q.size)))sz.add(j.k+q.size);}));(c.joint.length?r.need||[]:[]).forEach(x=>sz.add(String(x.s)));
   c.sizes=[...sz].sort();if(!c.sizes.length)c.sizes=['1','2','3','4','5'];
   c.markers.sort((a,b)=>(+b.len||0)-(+a.len||0)); // הארוכה (הציור המלא) ראשונה
   // 🎯 כמה צריך — נשמר בדוח (טבלת הכמויות מוחלפת בשמירה במה שנגזר, אז היא לא יכולה להיות היעד). בפתיחה ראשונה — מטבלת הכמויות
   c.need=Array.isArray(r.need)?JSON.parse(JSON.stringify(r.need)):(p.quantities||[]).filter(q=>+q.qty>0&&q.color&&/^\d$/.test(String(q.size))).map(q=>({c:String(q.color),s:String(q.size),n:+q.qty}));
-  c.pcols=[...new Set((p.quantities||[]).map(q=>String(q.color||'')).filter(Boolean))];
+  c.pcols=[...new Set([p,...c.joint.map(j=>_crPr(j.pid))].flatMap(q=>q?.quantities||[]).map(q=>String(q.color||'')).filter(Boolean))];
   return c;
 }
 // 📦 דוח גזירה בדף הלקוח (08/11/2026): בכל שמירה — אותו דף הדפסה נשמר ב-cutPrints/{מזהה מוצר} = {html,at,cust,prod},
 // ו-cutReport.pAt = at מסמן שהעותק עדכני. customerTrack מציג שורה "דוח גזירה" רק כשיש pAt, וטוען את ה-html בלחיצה.
 // דוח שנשמר לפני כן / בגרסה ישנה (pAt ≠ at) — המנהל מפרסם ברקע (_crBackfill)
-async function _crPublish(p,st){
+async function _crPublish(p,st,hp){ // hp = ההזמנה הראשית, כש-p נוספה לציור שלה (אותו דף לשתיהן)
   const at=+p.cutReport?.at||0;if(!at)return false;
-  const keep=_cr;_cr=st||_crState(p);
-  let html;try{html=_crHtml(p,'עודכן '+new Date(at).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));}finally{_cr=keep;}
+  const keep=_cr;_cr=st||_crState(hp||p);
+  let html;try{html=_crHtml(hp||p,'עודכן '+new Date(at).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));}finally{_cr=keep;}
   try{await fbSet('cutPrints',String(p.id),{html,at,cust:String(p.cust||''),prod:String(p.prod||'')});}catch(e){return false;}
   return true;
 }
 const _crBfDone=new Set();
 async function _crBackfill(){
   if(S.user?.role!=='manager'||!S.fbConnected)return;
-  for(const p of (S.products||[])){const r=p.cutReport;
+  for(const p of (S.products||[])){const r=p.cutReport,h=_crHost(p);
+    // 🔗 נוספה לציור של אחרת — הדף של הראשית, כשהוא השתנה
+    if(h){const ha=+h.cutReport.at||0;if(!ha||(+r.at===ha&&+r.pAt===ha)||_crBfDone.has(p.id+'_'+ha))continue;_crBfDone.add(p.id+'_'+ha);
+      if(await _crPublish({...p,cutReport:{...r,at:ha}},null,h))await fbUpdateOnly('products',String(p.id),{'cutReport.at':ha,'cutReport.pAt':ha});continue;}
     if(!r||!+r.at||+r.pAt===+r.at||!(r.rolls||[]).length||_crBfDone.has(p.id+'_'+r.at))continue;
     _crBfDone.add(p.id+'_'+r.at);
     if(await _crPublish(p))await fbUpdateOnly('products',String(p.id),{'cutReport.pAt':+r.at});}
@@ -466,18 +474,22 @@ const _CR_SZ_NEXT={0:1,1:2,2:0.5,0.5:0};
 function crTogSz(mi,s){const n=_CR_SZ_NEXT[_crSzN(_cr.markers[mi],s)]??0;_crSetSz(mi,s,n);renderCutReport();}
 const _crNL=n=>+n===0.5?'×½':+n>1?'×'+n:'';
 // "0–5" / "2–3" / "1,3,5" (+ ×2 למידה שמופיעה פעמיים)
-function _crSzTxt(m){const z=(m.sz||[]).filter(x=>+x.n>0).map(x=>({s:+x.s,n:+x.n})).sort((a,b)=>a.s-b.s);if(!z.length)return '';
+function _crSzTxt(m){if(_crJ().length)return _crSzJ(m,_crSzTxt1);return _crSzTxt1(m);}
+// 🔗 גזירה משותפת: "14830: 2–3 | 14764: 1–3"
+const _crSzJ=(m,f)=>_crOrds().map(o=>[o.n,f({sz:(m.sz||[]).filter(z=>_crOK(z.s)===o.k).map(z=>({s:_crDg(z.s),n:z.n}))})]).filter(x=>x[1]).map(x=>esc(x[0])+': '+x[1]).join(' | ');
+function _crSzTxt1(m){const z=(m.sz||[]).filter(x=>+x.n>0).map(x=>({s:+x.s,n:+x.n})).sort((a,b)=>a.s-b.s);if(!z.length)return '';
   const run=z.every((x,i)=>!i||x.s===z[i-1].s+1)&&z.every(x=>x.n===1);
   return run&&z.length>1?z[0].s+'–'+z[z.length-1].s:z.map(x=>x.s+_crNL(x.n)).join(',');}
 // בהדפסה — כל המידות במפורש ("0-1-2-3-4-5" ולא "0–5"), בקשת המשתמש 24/11/2026
-const _crSzAll=m=>(m.sz||[]).filter(x=>+x.n>0).sort((a,b)=>+a.s-+b.s).map(x=>x.s+_crNL(x.n)).join('-');
+const _crSzAll=m=>_crJ().length?_crSzJ(m,_crSzAll1):_crSzAll1(m);
+const _crSzAll1=m=>(m.sz||[]).filter(x=>+x.n>0).sort((a,b)=>+a.s-+b.s).map(x=>x.s+_crNL(x.n)).join('-');
 const _crLayN=(o,k)=>+((o.lay||[]).find(x=>x.k===k)?.n)||0;
 function _crSetLay(ri,k,v){const o=_cr.rolls[ri];const n=Math.max(0,parseInt(v)||0);
   o.lay=(o.lay||[]).filter(x=>x.k!==k);if(n)o.lay.push({k,n});crCalcView();}
 function crAddSize(){
   const s=(prompt('מספר המידה (ספרה אחת) · رقم المقاس')||'').trim();
   if(!/^\d$/.test(s)){if(s)alert('מידה = ספרה אחת · المقاس رقم واحد');return;}
-  if(!_cr.sizes.includes(s)){_cr.sizes.push(s);_cr.sizes.sort();}
+  _crOrds().forEach(o=>{if(!_cr.sizes.includes(o.k+s))_cr.sizes.push(o.k+s);});_cr.sizes.sort();
   renderCutReport();
 }
 // ⚖ לפי משקל (24/11/2026, בקשת המשתמש — גלילים עם ק"ג בלי מטר): ק"ג ליח' ומ' לק"ג, רק מגלילים שיש בהם משקל ויחידות
@@ -503,7 +515,7 @@ function _crKgLine(o,x,RR){const R=RR.r,e=_crEst(o,x,R);
 // כבר יש בו פרסות ⇒ רק המטר מתעדכן. בוטל/הוחלף יעד ⇒ נמחק משם רק אם עוד לא נפרס בו כלום.
 const CR_DST={ord:'↪ ממשיך להזמנה אחרת · لطلبية أخرى',ret:'↩ מוחזר ללקוח · يرجع للزبون',stk:'🏭 נשאר במפעל — מלאי לקוח · مخزون الزبون'};
 const _crOrdLbl=q=>q?q.prod+((parseInt(q.orderNo,10)||0)?' #'+String(q.orderNo).padStart(3,'0'):'')+(q.name?' · '+q.name:''):'';
-const _crDstOrders=p=>(S.products||[]).filter(q=>q.cust===p.cust&&String(q.id)!==String(p.id)&&!q.departedAt&&!q.isSample).sort((a,b)=>(+b.id||0)-(+a.id||0)).slice(0,60);
+const _crDstOrders=p=>(S.products||[]).filter(q=>q.cust===p.cust&&String(q.id)!==String(p.id)&&!q.departedAt&&!q.isSample&&!(_cr?.joint||[]).some(j=>j.pid===String(q.id))).sort((a,b)=>(+b.id||0)-(+a.id||0)).slice(0,60);
 function _crLeftOf(o,x,R){if(o.fin)return 0;if(+o.m>0)return x.left;const e=_crEst(o,x,R);return e?e.left:null;}
 function _crDstTxt(o){if(!o.dst||o.fin)return '';if(o.dst!=='ord')return CR_DST[o.dst].split(' · ')[0];
   const q=(S.products||[]).find(x=>String(x.id)===String(o.dstPid));return '↪ להזמנה '+(q?_crOrdLbl(q):'?');}
@@ -512,14 +524,14 @@ async function _crPassRolls(p,prev,rolls){
   const want={};rolls.forEach(o=>{if(o.dst==='ord'&&o.dstPid)(want[o.dstPid]=want[o.dstPid]||[]).push(o);});
   const was=new Set(prev.filter(o=>o.dst==='ord'&&o.dstPid).map(o=>String(o.dstPid)));
   const done=[],warn=[];
-  for(const tid of new Set([...Object.keys(want),...was])){
-    const t=(S.products||[]).find(x=>String(x.id)===String(tid));
+  for(const wid of new Set([...Object.keys(want),...was])){
+    const jh=_crHost(_crPr(wid)),tid=jh?String(jh.id):wid,t=_crPr(tid);if(tid===src.pid)continue; // 🔗 יעד שנגזר יחד עם אחרת ⇒ לדוח של הראשית
     let srv=null;try{srv=(await fbGet('products',String(tid)))?.cutReport||null;}catch(e){warn.push(tid);continue;}
     const tr=JSON.parse(JSON.stringify(srv?.rolls||[]));let ch=false;
-    const mine=new Set((want[tid]||[]).map(o=>o.id));
+    const mine=new Set(Object.keys(want).filter(w=>w===wid||w===tid||String(_crHost(_crPr(w))?.id)===tid).flatMap(w=>want[w]).map(o=>o.id));
     // יעד שבוטל — נמחק רק אם לא נפרס בו כלום
     for(let i=tr.length-1;i>=0;i--){const r=tr[i];if(r.from?.pid===src.pid&&!mine.has(r.from.rid)){if((r.lay||[]).length)warn.push(_crOrdLbl(t)||tid);else{tr.splice(i,1);ch=true;}}}
-    for(const o of (want[tid]||[])){const m=o.dstM===''?'':+o.dstM;
+    for(const o of (want[wid]||[])){const m=o.dstM===''?'':+o.dstM;
       const r=tr.find(x=>x.from?.pid===src.pid&&x.from.rid===o.id);
       if(r){if(r.m!==m||r.color!==o.color||r.no!==o.no){r.m=m;r.color=o.color;r.no=o.no;ch=true;}}
       else{tr.push({id:_crId(),color:o.color,no:o.no,batch:'המשך מ-'+p.prod,m,kg:'',bad:'',fin:false,lay:[],from:{pid:src.pid,rid:o.id,prod:src.prod}});ch=true;}}
@@ -540,6 +552,7 @@ function renderCutReport(){
   const box='border:1px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--bg2)';
   const lbl='font-size:11px;color:var(--txt3)';
   const colOpts=c=>`<option value="">-- צבע · لون --</option>`+Object.entries(COLORS).map(([k,v])=>`<option value="${k}"${k===c?' selected':''}>${k} · ${esc(v)} · ${esc(COLORS_AR?.[k]||'')}</option>`).join('');
+  const J=_crJ().length;
   const markers=_cr.markers.map((m,mi)=>`<div style="${box}">
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
       <b style="font-size:13px;min-width:60px">${mi?'מדרגה '+mi+' · درجة':'ציור מלא · كاملة'}</b>
@@ -550,7 +563,7 @@ function renderCutReport(){
       ${_cr.markers.length>1?`<button class="btn" style="font-size:12px" onclick="crDelMarker(${mi})">✕</button>`:''}
     </div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:4px">המידות שנכנסות · المقاسات <bdi dir="ltr" style="color:var(--txt)">${_crSzTxt(m)}</bdi> <span style="font-size:11px">(לחיצה נוספת = ×2, ועוד = ½ — שתי פרסות ליחידה)</span></div>
-    <div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.map(s=>{const n=_crSzN(m,s);return`<button type="button" onclick="crTogSz(${mi},'${s}')" style="min-width:42px;padding:8px 4px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid ${n?'var(--green-txt)':'var(--brd)'};background:${n?'var(--green-bg)':'var(--bg)'};color:${n?'var(--green-txt)':'var(--txt3)'}">${esc(s)}${n&&n!==1?'<sup>'+_crNL(n)+'</sup>':''}</button>`;}).join('')}</div>
+    ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>{const n=_crSzN(m,s);return`<button type="button" onclick="crTogSz(${mi},'${s}')" style="min-width:42px;padding:8px 4px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid ${n?'var(--green-txt)':'var(--brd)'};background:${n?'var(--green-bg)':'var(--bg)'};color:${n?'var(--green-txt)':'var(--txt3)'}">${esc(_crDg(s))}${n&&n!==1?'<sup>'+_crNL(n)+'</sup>':''}</button>`;}).join('')}</div>`).join('')}
   </div>`).join('');
   const rolls=_cr.rolls.map((o,ri)=>`<div style="${box}">
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
@@ -583,11 +596,12 @@ function renderCutReport(){
     </div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:10px">${esc(p.name||'')}${at}</div>
     ${_cr.restored?`<div style="display:flex;gap:6px;align-items:center;font-size:12px;padding:6px 8px;margin-bottom:10px;border-radius:8px;background:var(--amber-bg);color:var(--amber-txt)"><span style="flex:1">📝 טיוטה שלא נשמרה · مسودة — לחץ "שמור" כדי שתיכנס להזמנה</span><button class="btn" style="font-size:11px;padding:3px 8px" onclick="crDropDraft()">🗑 בטל שינויים</button></div>`:''}
+    ${_crJPanel(p,box,inp)}
     <div style="font-size:14px;font-weight:700">🎯 כמה צריך לגזור · المطلوب</div>
     <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">לפי ההזמנה — מכל מידה, בכל צבע.</div>
     ${_crCols().map(col=>`<div style="${box}"><div style="font-size:13px;font-weight:700;margin-bottom:4px">${_crColName(col)}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.map(s=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--txt3)">${esc(s)}
-        <input type="number" min="0" inputmode="numeric" value="${_crNeed(col,s)||''}" placeholder="0" oninput="_crSetNeed('${col}','${s}',this.value)" style="${inp};width:46px;padding:7px 2px;text-align:center"/></label>`).join('')}</div></div>`).join('')}
+      ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--txt3)">${esc(_crDg(s))}
+        <input type="number" min="0" inputmode="numeric" value="${_crNeed(col,s)||''}" placeholder="0" oninput="_crSetNeed('${col}','${s}',this.value)" style="${inp};width:46px;padding:7px 2px;text-align:center"/></label>`).join('')}</div>`).join('')}</div>`).join('')}
     <select onchange="crAddNeedCol(this.value)" style="${fld};margin-bottom:12px"><option value="">➕ צבע · لون</option>${Object.entries(COLORS).filter(([k])=>!_crCols().includes(k)).map(([k,v])=>`<option value="${k}">${k} · ${esc(v)} · ${esc(COLORS_AR?.[k]||'')}</option>`).join('')}</select>
     <div style="font-size:14px;font-weight:700">📐 ציור ומדרגות · الرسمة والدرجات</div>
     <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">אורך מלא = כל המידות. פריסה קצרה יותר = רק המידות עד המדרגה.</div>
@@ -604,6 +618,7 @@ function renderCutReport(){
       <label style="${lbl};width:80px">רוחב ס"מ · عرض<input type="number" step="0.1" min="0" inputmode="decimal" value="${_crNum(t.w)}" oninput="_cr.strips[${ti}].w=this.value===''?'':(+this.value||0);crCalcView()" style="${fld}"/></label>
       <label style="${lbl};width:80px">אורך ליח' ס"מ · طول<input type="number" step="0.1" min="0" inputmode="decimal" value="${_crNum(t.cl)}" oninput="_cr.strips[${ti}].cl=this.value===''?'':(+this.value||0);crCalcView()" style="${fld}"/></label>
       <label id="cr-sp-${ti}" style="${lbl};width:80px">יח' לרצועה · قطع<input type="number" step="1" min="1" inputmode="numeric" value="${+t.per||1}" oninput="_cr.strips[${ti}].per=Math.max(1,Math.round(+this.value)||1);crCalcView()" onblur="this.value=_cr.strips[${ti}].per" style="${fld}"/></label>
+      ${J?`<label style="${lbl};flex-basis:100%">לאיזו הזמנה · لأي طلبية<select onchange="if(this.value)_cr.strips[${ti}].o=this.value;else delete _cr.strips[${ti}].o;crCalcView()" style="${fld}"><option value="">לכולן · للكل</option>${_crOrds().map(O=>`<option value="${O.k||'a'}"${t.o===(O.k||'a')?' selected':''}>רק ${esc(O.n)}</option>`).join('')}</select></label>`:''}
       <button class="btn" style="font-size:12px" onclick="_cr.strips.splice(${ti},1);renderCutReport()">✕</button>
       <div id="cr-si-${ti}" style="flex-basis:100%;font-size:12px;color:var(--txt2)"></div>
     </div>`).join('')}
@@ -620,7 +635,7 @@ function renderCutReport(){
     ${rolls}
     <button class="btn" style="width:100%;font-size:13px;margin-bottom:12px" onclick="crAddRoll()">➕ גליל · رول</button>
     <div id="cr-sum"></div>
-    <div style="font-size:11px;color:var(--txt3);margin-top:6px">בשמירה טבלת הכמויות של ההזמנה מתעדכנת לפי מה שנגזר (רק בצבעים שנגזרו).</div>
+    <div style="font-size:11px;color:var(--txt3);margin-top:6px">בשמירה טבלת הכמויות של ${J?'כל הזמנה בציור':'ההזמנה'} מתעדכנת לפי מה שנגזר (רק בצבעים שנגזרו).</div>
     <div style="display:flex;gap:6px;margin-top:10px">
       <button class="btn primary" style="flex:1;font-size:15px" onclick="saveCutReport()">💾 שמור · حفظ</button>
       <button class="btn" style="font-size:14px" onclick="printCutReport()">🖨 הדפס · طباعة</button>
@@ -664,11 +679,11 @@ function _crPlanRem(rem,col){
   return{rows,rem};
 }
 // 🧵 בד נדרש לפרסות שנשארו (24/11/2026, בקשת המשתמש): Σ פרסות × אורך המדרגה + סרט ליח׳ שבהן
-const _crRowsU=rows=>rows.reduce((a,x)=>a+x.n*(x.m.sz||[]).reduce((b,z)=>b+(+z.n||0),0),0);
+const _crRowsU=rows=>{const u={};rows.forEach(x=>(x.m.sz||[]).forEach(z=>{u[z.s]=(u[z.s]||0)+x.n*(+z.n||0);}));return _crUG(u);};
 const _crLayM=rows=>rows.reduce((a,x)=>a+x.n*(+x.m.len||0),0);
 function _crNeedM(rows){return _crLayM(rows)+_crStripM(_cr.strips,_cr.fw,_crRowsU(rows));}
 // 🎀 כמה מהבד הנדרש הוא הסרט (24/12/2026, בקשת המשתמש) — לכל סרט: רצועות ומטר
-const _crStripParts=rows=>{const u=_crRowsU(rows);return u?(_cr.strips||[]).filter(t=>+t.w>0).map(t=>({t,n:Math.ceil(u/_crPer(t,_cr.fw)-1e-9),m:_crStripM([t],_cr.fw,u)})):[];};
+const _crStripParts=rows=>{const u=_crRowsU(rows);return u.all?(_cr.strips||[]).filter(t=>+t.w>0&&_crSU(t,u)).map(t=>({t,n:Math.ceil(_crSU(t,u)/_crPer(t,_cr.fw)-1e-9),m:_crStripM([t],_cr.fw,u)})):[];};
 // 🧮 בד שנשאר אחרי שהגיעו לכמות ההזמנה (28/10/2026): כמה עוד יח' אפשר להוציא מ-meters מטר, ביחס של ההזמנה (כמה צריך).
 // לכל N: מחלקים N יח' לפי היחס (שארית גדולה), מתכננים פריסה במדרגות (כמו "מה נשאר לפרוס") + סרט — לוקחים את ה-N הגדול שנכנס במטרים.
 function _crExtra(col,meters){
@@ -683,7 +698,7 @@ function _crExtra(col,meters){
     const{rows}=_crPlanRem(rem,null);
     const units={};sz.forEach((s,i)=>{const n=fl[i]-(rem[s]||0);if(n)units[s]=n;});
     const u=Object.values(units).reduce((a,b)=>a+b,0);
-    const len=rows.reduce((a,x)=>a+x.n*(+x.m.len),0)+strip(u);
+    const len=rows.reduce((a,x)=>a+x.n*(+x.m.len),0)+strip(_crUG(units));
     if(len>meters){if(len>meters*1.5+7)break;continue;}
     if(u&&(!best||u>best.u))best={u,units,rows:rows.filter(x=>x.n),len};
   }
@@ -703,16 +718,16 @@ function crCalcView(){
     const el=document.getElementById('cr-rc-'+ri);if(!el)return;
     const o=_cr.rolls[ri],hasM=o.m!==''&&+o.m>0;
     el.innerHTML=x.used||x.tot?`נוצל · مستعمل <b>${_crM(x.used)} מ'</b>${x.strip?` <span style="color:var(--txt3)">(כולל סרט ${(Math.round(x.strip*1000)/1000).toFixed(3)} מ')</span>`:''}${hasM?(x.fin?` · <b>✅ נגמר · خلص</b>${x.short>0?` · חסר מהמדבקה · ناقص <b style="color:var(--red-txt)">${_crM(x.short)} מ'</b>`:x.short<0?` · יותר מהמדבקה · زيادة <b style="color:var(--amber-txt)">${_crM(-x.short)} מ'</b>`:''}`:` · שארית · باقي <b style="color:${x.left<0?'var(--red-txt)':'var(--green-txt)'}">${_crM(x.left)} מ'</b>${x.left<0?' ⚠ יותר מהמדבקה':''}`):''}${x.bad?` · סוג ב · معيوب <b style="color:var(--amber-txt)">${_crM(x.bad)} מ'</b>`:''}
-      <br>יח' · قطع <b>${x.tot}</b>${x.tot?' — '+Object.entries(x.units).sort().map(([s,n])=>'מידה '+esc(s)+': '+n).join(' · '):''}${_crKgLine(o,x,_crR(c,o.color))}${!o.color?' <b style="color:var(--red-txt)">· בחר צבע</b>':''}`:'<span style="color:var(--txt3)">עוד אין פרסות</span>'+_crKgLine(o,x,_crR(c,o.color));});
+      <br>יח' · قطع <b>${x.tot}</b>${x.tot?' — '+Object.entries(x.units).sort().map(([s,n])=>'מידה '+_crSL(s)+': '+n).join(' · '):''}${_crKgLine(o,x,_crR(c,o.color))}${!o.color?' <b style="color:var(--red-txt)">· בחר צבע</b>':''}`:'<span style="color:var(--txt3)">עוד אין פרסות</span>'+_crKgLine(o,x,_crR(c,o.color));});
   const cols=[...new Set(Object.keys(c.units).map(k=>k.split('|')[1]))];
-  const sizes=[...new Set(Object.keys(c.units).map(k=>k.split('|')[0]))].sort();
+  const sizes=[...new Set(Object.keys(c.units).map(k=>_crDg(k.split('|')[0])))].sort(),J=_crJ().length;
   const used=c.rolls.reduce((a,x)=>a+x.used,0),tot=Object.values(c.units).reduce((a,b)=>a+b,0);
   const left=_cr.rolls.reduce((a,o,i)=>a+(o.m!==''&&+o.m>0?c.rolls[i].left:0),0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
   const pl=document.getElementById('cr-plan');
   if(pl){const cols=_crCols().filter(col=>_cr.sizes.some(s=>_crNeed(col,s)>0));
     pl.innerHTML=cols.map(col=>{const{rows,rem}=_crPlan(col,c);
       const sz=_cr.sizes.filter(s=>_crNeed(col,s)>0||(c.units[s+'|'+col]||0)>0).map(s=>{const nd=_crNeed(col,s),ct=c.units[s+'|'+col]||0,d=ct-nd;
-        return`<span style="white-space:nowrap">מידה ${esc(s)}: <b>${ct}</b> מתוך ${nd}${d<0?` <span style="color:var(--red-txt)">(חסר ${-d})</span>`:d>0?` <span style="color:var(--amber-txt)">(+${d})</span>`:' ✅'}</span>`;}).join(' · ');
+        return`<span style="white-space:nowrap">מידה ${_crSL(s)}: <b>${ct}</b> מתוך ${nd}${d<0?` <span style="color:var(--red-txt)">(חסר ${-d})</span>`:d>0?` <span style="color:var(--amber-txt)">(+${d})</span>`:' ✅'}</span>`;}).join(' · ');
       const left=Object.entries(rem).filter(([s,n])=>n>0);
       const todo=rows.reduce((a,x)=>a+x.n,0);
       return`<div style="border:1px solid var(--blue-txt);border-radius:10px;padding:10px;margin-bottom:8px">
@@ -721,14 +736,14 @@ function crCalcView(){
           <b style="min-width:44px">${_crM(+x.m.len)}</b><bdi dir="ltr" style="color:var(--txt3);min-width:40px">${_crSzTxt(x.m)}</bdi>
           <span style="flex:1">נפרס · تم <b>${x.done}</b></span><span>נשאר · باقي <b style="color:${x.n?'var(--blue-txt)':'var(--green-txt)'}">${x.n}</b></span></div>`).join('')}
         <div style="font-size:12px;margin-top:4px;color:var(--txt2)">נגזר · مقصوص: ${sz}</div>
-        ${left.length?`<div style="font-size:11px;color:var(--red-txt);margin-top:2px">⚠ אין מדרגה מתאימה ל: ${left.map(([s,n])=>'מידה '+esc(s)+' × '+n).join(' · ')}</div>`:''}
+        ${left.length?`<div style="font-size:11px;color:var(--red-txt);margin-top:2px">⚠ אין מדרגה מתאימה ל: ${left.map(([s,n])=>'מידה '+_crSL(s)+' × '+n).join(' · ')}</div>`:''}
       </div>`;}).join('')||'<div style="font-size:12px;color:var(--txt3)">הזן כמה צריך מכל מידה כדי לראות תוכנית פריסה</div>';}
   Object.keys(_cr.extra).concat(_crCols()).forEach(col=>{const ex=document.getElementById('cr-ex-'+col);if(!ex)return;
     const m=+_cr.extra[col]||0;
     const rl=_cr.rolls.reduce((a,o,i)=>{if(o.color!==col||o.fin)return a;const x=c.rolls[i],l=+o.m>0?x.left:(_crEst(o,x,_crR(c,col).r)?.left||0);return a+(l>0?l:0);},0);
     if(!m){ex.innerHTML=`<span style="color:var(--txt3)">הזן כמה מטר נשאר${rl?` · לפי הגלילים ~${_crM(rl)} מ'`:''}</span>`;return;}
     const r=_crExtra(col,m);
-    ex.innerHTML=r?`אפשר עוד · ممكن <b style="font-size:14px;color:var(--green-txt)">${r.u}</b> יח' — ${Object.entries(r.units).sort().map(([s,n])=>'מידה '+esc(s)+': <b>'+n+'</b>').join(' · ')}
+    ex.innerHTML=r?`אפשר עוד · ممكن <b style="font-size:14px;color:var(--green-txt)">${r.u}</b> יח' — ${Object.entries(r.units).sort().map(([s,n])=>'מידה '+_crSL(s)+': <b>'+n+'</b>').join(' · ')}
       <br>פריסה · الفرد: ${r.rows.map(x=>`<b>${_crM(+x.m.len)}</b> <bdi dir="ltr" style="color:var(--txt3)">${_crSzTxt(x.m)}</bdi> × <b>${x.n}</b>`).join(' · ')}
       <br><span style="color:var(--txt3)">נוצל ~${_crM(r.len)} מ'${_crStripParts(r.rows).length?` (פריסה · فرد ${_crM(_crLayM(r.rows))}${_crStripParts(r.rows).map(x=>` + 🎀 ${esc(x.t.name||'סרט · شريط')} ${_crM(x.m)}, ${x.n} רצועות`).join('')})`:''} · נשאר ~${_crM(m-r.len)} מ'</span>`
       :'<span style="color:var(--red-txt)">הבד לא מספיק אפילו לפריסה אחת · القماش لا يكفي</span>';});
@@ -737,8 +752,8 @@ function crCalcView(){
   el.innerHTML=tot?`<div style="border:1px solid var(--green-txt);border-radius:10px;padding:10px">
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">📊 סיכום · الملخص</div>
     <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><tr><th style="text-align:right;${th}">צבע</th>${sizes.map(s=>`<th style="${th}">${esc(s)}</th>`).join('')}<th style="${th}">סה"כ</th></tr>
-    ${cols.map(col=>{let t=0;return`<tr style="border-top:1px solid var(--brd)"><td style="${th};white-space:nowrap">${_crColName(col)}</td>${sizes.map(s=>{const n=c.units[s+'|'+col]||0;t+=n;return`<td style="text-align:center;${th}">${n||'—'}</td>`;}).join('')}<td style="text-align:center;${th}"><b>${t}</b></td></tr>`;}).join('')}</table></div>
-    <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div></div>`:'';
+    ${cols.flatMap(col=>_crOrds().map(O=>{let t=0;return`<tr style="border-top:1px solid var(--brd)"><td style="${th};white-space:nowrap">${J?`<b>${esc(O.n)}</b> · `:''}${_crColName(col)}</td>${sizes.map(s=>{const n=c.units[O.k+s+'|'+col]||0;t+=n;return`<td style="text-align:center;${th}">${n||'—'}</td>`;}).join('')}<td style="text-align:center;${th}"><b>${t}</b></td></tr>`;})).join('')}</table></div>
+    <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>${_crShareHtml(c)}</div>`:'';
 }
 // 🖨 הדפסת הדוח (27/10/2026) — מהחלון הפתוח, כולל שינויים שלא נשמרו. A4; באייפון PDF ⇒ שיתוף, כמו דף השלבים
 // 💬 (13/12/2026) share ⇒ אותו דף כ-PDF לוואטסאפ, לטלפון שב"פרטי לקוח"
@@ -756,13 +771,13 @@ async function printCutReport(share){
 // דף ההדפסה מ-_cr (החלון הפתוח, או מצב שמור ב-_crPublish). sub = "הודפס …" / "עודכן …"
 function _crHtml(p,sub){
   const c=_crCalc(_cr),steps=_cr.markers.filter(m=>+m.len>0),cn=c=>esc((COLORS[c]||c)+'');
-  const sizes=[...new Set([...Object.keys(c.units).map(k=>k.split('|')[0]),..._cr.need.map(x=>x.s)])].sort();
+  const J=_crJ().length,O=_crOrds(),sizes=[...new Set([...Object.keys(c.units).map(k=>k.split('|')[0]),..._cr.need.map(x=>x.s)].map(_crDg))].sort();
   const cols=[...new Set([...Object.keys(c.units).map(k=>k.split('|')[1]),..._cr.need.filter(x=>+x.n>0).map(x=>x.c)])];
   const ord=(parseInt(p.orderNo,10)||0)?' · הזמנה #'+String(p.orderNo).padStart(3,'0'):'';
-  const title='דוח גזירה — מוצר '+p.prod+' · לקוח '+p.cust+ord;
+  const title=J?'דוח גזירה משותפת — '+O.map(o=>o.n).join(' + ')+' · לקוח '+p.cust:'דוח גזירה — מוצר '+p.prod+' · לקוח '+p.cust+ord;
   const stepTbl=steps.length?`<h3>ציור ומדרגות</h3><table><tr><th>אורך (מ')</th><th>מידות</th></tr>${steps.map((m,i)=>`<tr><td>${_crM(+m.len)}${i?'':' (מלא)'}</td><td dir="ltr" style="text-align:right">${_crSzAll(m)}</td></tr>`).join('')}</table>`:'';
   const strips=(_cr.strips||[]).filter(t=>+t.w>0);
-  const stripTxt=strips.length?`<div class="note">סרט מהבד: ${strips.map(t=>esc(t.name||'סרט')+' — '+t.w+(+t.cl>0?' × '+(+t.cl):'')+' ס"מ, '+_crPerTxt(t,_cr.fw)).join(' · ')}${+_cr.fw>0&&strips.some(t=>+t.cl>0)?' · רוחב בד '+(+_cr.fw)+' ס"מ':''}</div>`:'';
+  const stripTxt=strips.length?`<div class="note">סרט מהבד: ${strips.map(t=>esc(t.name||'סרט')+(J&&t.o?' ('+esc(_crON(t.o==='a'?'':t.o))+')':'')+' — '+t.w+(+t.cl>0?' × '+(+t.cl):'')+' ס"מ, '+_crPerTxt(t,_cr.fw)).join(' · ')}${+_cr.fw>0&&strips.some(t=>+t.cl>0)?' · רוחב בד '+(+_cr.fw)+' ס"מ':''}</div>`:'';
   const rolls=_cr.rolls.map((o,i)=>({o,x:c.rolls[i],i})).filter(r=>r.x.tot||r.o.m!==''||r.o.no);
   const RC=o=>_crR(c,o.color).r,hasFin=rolls.some(r=>r.x.fin),hasKg=rolls.some(r=>+r.o.kg>0&&r.x.tot);
   const rollTbl=rolls.length?`<h3>גלילים</h3><table><tr><th>#</th><th>צבע</th><th>מס' גליל</th><th>אצווה</th><th>מטר</th><th>ק"ג</th>${steps.map(m=>`<th>${_crM(+m.len)}</th>`).join('')}<th>נוצל</th><th>סוג ב</th><th>שארית</th>${hasFin?'<th>חסר מהמדבקה</th>':''}<th>יח'</th>${hasKg?`<th>ק"ג ליח'</th><th>מ' לק"ג</th>`:''}</tr>
@@ -770,25 +785,25 @@ function _crHtml(p,sub){
       ${steps.map(m=>`<td>${_crLayN(o,m.id)||''}</td>`).join('')}<td><b>${_crM(x.used)}</b>${x.strip?`<div class="s">סרט ${x.strip.toFixed(3)}</div>`:''}</td><td>${x.bad?_crM(x.bad):''}</td>
       <td${(+o.m>0?x.left:_crEst(o,x,RC(o))?.left)<0?' class="neg"':''}>${x.fin?'נגמר':o.m!==''&&+o.m>0?_crM(x.left):(e=>e?'<bdi dir="ltr">~'+_crM(e.left)+'</bdi>':'')(_crEst(o,x,RC(o)))}${_crDstTxt(o)?'<div class="s">'+esc(_crDstTxt(o))+'</div>':''}</td>${hasFin?`<td${x.short>0?' class="neg"':''}>${x.fin&&x.short?(x.short<0?'+':'')+_crM(Math.abs(x.short)):''}</td>`:''}<td><b>${x.tot}</b></td>${hasKg?(k=>k?`<td>${k.kpu}</td><td>${k.mpk}</td>`:'<td></td><td></td>')(o.fin||+o.m>0?_crKg([x],[o]):null):''}</tr>`).join('')}</table>${rolls.some(({o,x})=>_crEst(o,x,RC(o)))?`<div class="note">~ שארית משוערת לפי משקל — ${[...new Set(rolls.filter(({o,x})=>_crEst(o,x,RC(o))).map(({o})=>o.color))].map(col=>{const r=_crR(c,col);return cn(col)+': '+r.r.toFixed(3)+" מ' לק\"ג"+(r.src?' (לפי '+esc(r.src)+')':'');}).join(' · ')}</div>`:''}`:'';
   let gt=0,gn=0;
-  const sumTbl=cols.length?`<h3>סיכום לפי צבע ומידה (נגזר / צריך)</h3><table><tr><th>צבע</th>${sizes.map(s=>`<th>${esc(s)}</th>`).join('')}<th>סה"כ</th></tr>
-    ${cols.map(col=>{let t=0,tn=0;const tds=sizes.map(s=>{const n=c.units[s+'|'+col]||0,nd=_crNeed(col,s);t+=n;tn+=nd;
+  const sumTbl=cols.length?`<h3>סיכום לפי צבע ומידה (נגזר / צריך)</h3><table><tr>${J?'<th>הזמנה</th>':''}<th>צבע</th>${sizes.map(s=>`<th>${esc(s)}</th>`).join('')}<th>סה"כ</th></tr>
+    ${cols.flatMap(col=>O.map(o=>{let t=0,tn=0;const tds=sizes.map(s=>{const n=c.units[o.k+s+'|'+col]||0,nd=_crNeed(col,o.k+s);t+=n;tn+=nd;
       return`<td${nd&&n<nd?' class="neg"':''}>${n}${nd?`<span class="s"> / ${nd}</span>`:''}</td>`;}).join('');gt+=t;gn+=tn;
-      return`<tr><td>${cn(col)}</td>${tds}<td><b>${t}</b>${tn?`<span class="s"> / ${tn}</span>`:''}</td></tr>`;}).join('')}</table>`:'';
+      return`<tr>${J?`<td><b>${esc(o.n)}</b></td>`:''}<td>${cn(col)}</td>${tds}<td><b>${t}</b>${tn?`<span class="s"> / ${tn}</span>`:''}</td></tr>`;})).join('')}</table>`:'';
   const used=c.rolls.reduce((a,x)=>a+x.used,0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
   const left=_cr.rolls.reduce((a,o,i)=>a+(o.m!==''&&+o.m>0?c.rolls[i].left:0),0);
   const plan=cols.map(col=>({col,rows:_crPlan(col,c).rows})).filter(x=>x.rows.some(r=>r.n));
   const ex=Object.entries(_cr.extra).filter(([,m])=>+m>0).map(([col,m])=>({col,m:+m,r:_crExtra(col,+m)}));
-  const exTbl=ex.length?`<h3>בד שנשאר — כמה עוד אפשר (לפי יחס ההזמנה)</h3><table><tr><th>צבע</th><th>מטר שנשאר</th><th>עוד יח'</th><th>לפי מידה</th><th>פריסה</th></tr>${ex.map(({col,m,r})=>`<tr><td>${cn(col)}</td><td>${_crM(m)}</td><td><b>${r?r.u:0}</b></td><td>${r?Object.entries(r.units).sort().map(([s,n])=>esc(s)+': '+n).join(' · '):'—'}</td><td>${r?r.rows.map(x=>_crM(+x.m.len)+' × '+x.n).join(' · ')+_crStripParts(r.rows).map(x=>`<div class="s">+ ${esc(x.t.name||'סרט')}: ${_crM(x.m)} מ' (${x.n} רצועות)</div>`).join(''):'—'}</td></tr>`).join('')}</table>`:'';
+  const exTbl=ex.length?`<h3>בד שנשאר — כמה עוד אפשר (לפי יחס ההזמנה)</h3><table><tr><th>צבע</th><th>מטר שנשאר</th><th>עוד יח'</th><th>לפי מידה</th><th>פריסה</th></tr>${ex.map(({col,m,r})=>`<tr><td>${cn(col)}</td><td>${_crM(m)}</td><td><b>${r?r.u:0}</b></td><td>${r?Object.entries(r.units).sort().map(([s,n])=>_crSL(s)+': '+n).join(' · '):'—'}</td><td>${r?r.rows.map(x=>_crM(+x.m.len)+' × '+x.n).join(' · ')+_crStripParts(r.rows).map(x=>`<div class="s">+ ${esc(x.t.name||'סרט')}: ${_crM(x.m)} מ' (${x.n} רצועות)</div>`).join(''):'—'}</td></tr>`).join('')}</table>`:'';
   const html=`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     @page{size:A4;margin:0}body{font-family:Arial,sans-serif;color:#000;margin:0;padding:12mm;font-size:12px}
     h2{margin:0 0 2px;font-size:18px}h3{font-size:14px;margin:14px 0 5px}.sub{color:#444;font-size:12px;margin-bottom:6px}
     table{width:100%;border-collapse:collapse}td,th{border:1px solid #888;padding:4px 5px;text-align:center;vertical-align:top}th{background:#eee}
     .s{font-size:10px;color:#555}.neg{color:#b91c1c;font-weight:700}.note{margin-top:6px;font-size:12px}.tot{margin-top:10px;font-size:13px;font-weight:700}
     tr{page-break-inside:avoid}</style></head><body>
-    <h2>${esc(title)}</h2><div class="sub">${p.name?esc(p.name)+' · ':''}${sub}${p.cutReport?.byName?' · נשמר ע"י '+esc(p.cutReport.byName):''}</div>
+    <h2>${esc(title)}</h2><div class="sub">${J?O.map(o=>o.q?.name).filter(Boolean).map(esc).join(' + ')+' · ':p.name?esc(p.name)+' · ':''}${sub}${p.cutReport?.byName?' · נשמר ע"י '+esc(p.cutReport.byName):''}</div>
     ${stepTbl}${stripTxt}${rollTbl}${sumTbl}
     <div class="tot">סה"כ ${Object.values(c.units).reduce((a,b)=>a+b,0)} יח'${gn?' מתוך '+gn:''} · נוצל ${_crM(used)} מ'${gt?' · '+_crM(used/gt)+" מ' ליחידה":''}${left?' · שארית '+_crM(left)+" מ'":''}${bad?' · סוג ב '+_crM(bad)+" מ'":''}${_crShortTxt(short,over)}${(k=>k?` · משקל${k.fin?' (גלילים שנגמרו)':''} ${_crM(k.kg)} ק"ג · ק"ג ליח' ${k.kpu} · מ' לק"ג ${k.mpk}`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>
-    ${exTbl}
+    ${_crShareHtml(c,1)}${exTbl}
     ${plan.length?`<h3>נשאר לפרוס (פרסות)</h3><table><tr><th>צבע</th>${steps.map(m=>`<th>${_crM(+m.len)}</th>`).join('')}${strips.length?"<th>פריסה (מ')</th><th>סרט (מ')</th>":''}<th>בד נדרש (מ')</th></tr>${plan.map(x=>`<tr><td>${cn(x.col)}</td>${steps.map(m=>{const r=x.rows.find(y=>y.m.id===m.id);return`<td>${r&&r.n?'<b>'+r.n+'</b>':''}</td>`;}).join('')}${strips.length?`<td>${_crM(_crLayM(x.rows))}</td><td>${_crStripParts(x.rows).map(y=>`<b>${_crM(y.m)}</b><div class="s">${strips.length>1?esc(y.t.name||'סרט')+': ':''}${y.n} רצועות</div>`).join('')}</td>`:''}<td><b>${_crM(_crNeedM(x.rows))}</b></td></tr>`).join('')}</table>`:''}
     </body></html>`;
   return html;
@@ -812,18 +827,19 @@ async function saveCutReport(){
   if(rolls.some(o=>o.dst==='ord'&&!o.dstPid)){alert('בחר לאיזו הזמנה ממשיך הגליל · اختر الطلبية');return;}
   const prevRolls=(p.cutReport?.rolls||[]).map(o=>({...o}));
   // כמויות: צבע שנגזר — לפי הדוח (מידה שלא נגזרה = 0); צבע שלא נגזר — כמו שהיה; מידה+צבע חדשים — נוספים
-  const cut=new Set(Object.keys(c.units).map(k=>k.split('|')[1]));
-  const quantities=(p.quantities||[]).map(q=>{const s=String(q.size||''),col=String(q.color||'');
-    return{size:s,color:col,qty:cut.has(col)?(c.units[s+'|'+col]||0):(parseInt(q.qty)||0)};});
-  Object.entries(c.units).forEach(([k,n])=>{const[s,col]=k.split('|');if(!quantities.some(q=>q.size===s&&q.color===col))quantities.push({size:s,color:col,qty:n});});
+  const quantities=_crQtys(p,c,'');
+  const joint=_crJClean(_cr.joint);
+  if(joint.reduce((a,j)=>a+(+j.pct||0),0)>100){alert('אחוזי הבד של ההזמנות עוברים 100%');return;}
+  const jBefore=joint.map(j=>_prodQty(_crPr(j.pid)||{}));
   const before=_prodQty(p);
-  const strips=(_cr.strips||[]).filter(t=>+t.w>0).map(t=>({id:t.id,name:String(t.name||''),w:+t.w,per:Math.max(1,_crPer(t,_cr.fw)),...(+t.cl>0?{cl:+t.cl}:{})}));
+  const strips=(_cr.strips||[]).filter(t=>+t.w>0).map(t=>({id:t.id,name:String(t.name||''),w:+t.w,per:Math.max(1,_crPer(t,_cr.fw)),...(+t.cl>0?{cl:+t.cl}:{}),...(joint.length&&t.o?{o:t.o}:{})}));
   const need=_cr.need.filter(x=>+x.n>0).map(x=>({c:x.c,s:x.s,n:+x.n}));
   const extra=Object.entries(_cr.extra||{}).filter(([,m])=>+m>0).map(([c,m])=>({c,m:+m}));
-  const upd={cutReport:{markers,rolls,strips,fw:+_cr.fw||0,need,extra,by:S.user?.id||'',byName:S.user?.name||'',at:Date.now()},quantities};
+  const upd={cutReport:{markers,rolls,strips,fw:+_cr.fw||0,need,extra,...(joint.length?{joint,ar:_cr.ar||[]}:{}),by:S.user?.id||'',byName:S.user?.name||'',at:Date.now()},quantities};
   // 📦 העותק לדף הלקוח — לפני שמירת המוצר; נכשל ⇒ בלי pAt, והמנהל יפרסם ברקע
   if(rolls.length&&await _crPublish({...p,...upd},_cr))upd.cutReport.pAt=upd.cutReport.at;
-  if(!await fbUpdateOnly('products',p.id,upd)){alert('השמירה נכשלה — בדוק חיבור · فشل الحفظ');return;}
+  if(joint.length||(p.cutReport?.joint||[]).length){const r=await _crJSave(p,upd,c,+srv?.at||0);if(r!==true){alert('לא נשמר · لم يُحفظ: '+r);return;}}
+  else if(!await fbUpdateOnly('products',p.id,upd)){alert('השמירה נכשלה — בדוק חיבור · فشل الحفظ');return;}
   Object.assign(p,upd);saveLS();
   clearTimeout(_crDT);_crDraftDel(p.id);
   wrap.remove();_cr=null;
@@ -833,7 +849,7 @@ async function saveCutReport(){
   try{renderProducts();}catch(e){}
   sendTelegram('✂️ דוח גזירה — '+(S.user?.name||'')+'\n🏷 '+p.cust+'/'+p.prod+((parseInt(p.orderNo,10)||0)?' #'+String(p.orderNo).padStart(3,'0'):'')+' '+(p.name||'')
     +'\n🧵 '+rolls.length+' גלילים · '+_crM(used)+" מ' נוצלו"+(cutN?' · '+cutN+" יח' · "+_crM(used/cutN)+" מ' ליח'":'')
-    +'\n📦 כמות: '+before+' ← '+after+" יח'").catch(()=>{});
+    +(joint.length?'\n🔗 גזירה משותפת'+[[p.prod,before,after],...joint.map((j,i)=>[j.prod,jBefore[i],_prodQty(_crPr(j.pid)||{})])].map(x=>'\n📦 '+x[0]+': '+x[1]+' ← '+x[2]+" יח'").join(''):'\n📦 כמות: '+before+' ← '+after+" יח'")).catch(()=>{});
 }
 // ─── 🧵 מפת פריסה לפסים (04/11/2026) ──────────────────────────────────────────
 // קובץ MRK של Optitex: בתחילתו XML קריא — אורך/רוחב הציור, ולכל חלק: מידה, מידות המלבן שלו, מרכז, זווית והיפוך.

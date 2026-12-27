@@ -36,7 +36,7 @@ const _stProd=()=>(S.products||[]).find(x=>String(x.id)===String(_ps?.pid));
 const _stCrOpen=()=>typeof _cr!=='undefined'&&_cr&&String(document.getElementById('cr-wrap')?.dataset.pid)===String(_ps?.pid);
 function _stNeed(){const p=_stProd()||{},have=new Set(Object.values(_mk.base).map(b=>b.sz)),k=s=>{const l=szLbl(s,p);return have.has(l)?l:String(s);},o={};
   const l=_stCrOpen()&&_cr.need?.length?_cr.need:p.cutReport?.need?.length?p.cutReport.need:(p.quantities||[]).filter(q=>+q.qty>0).map(q=>({c:String(q.color||''),s:String(q.size),n:+q.qty}));
-  l.forEach(x=>{if(!(+x.n>0))return;const c=o[x.c]=o[x.c]||{},s=k(x.s);c[s]=(c[s]||0)+ +x.n;});return o;}
+  l.forEach(x=>{if(!(+x.n>0)||String(x.s).length>1)return; /* מידה של הזמנה אחרת בגזירה משותפת */const c=o[x.c]=o[x.c]||{},s=k(x.s);c[s]=(c[s]||0)+ +x.n;});return o;}
 function _stSum(o,c){const d={};Object.keys(o).filter(x=>c==null||c===''||x===c).forEach(x=>Object.keys(o[x]).forEach(s=>{d[s]=(d[s]||0)+o[x][s];}));return d;}
 function mkStOpen(){const m=_mk;if(!m)return;m.stOn=!m.stOn;if(m.stOn&&!m.pl)m.sf={d:_stSum(_stNeed()),H:'',K:5,c:''};else if(m.stOn)m.sf={d:{...m.pl.d},H:m.pl.H,K:m.pl.K,c:m.pl.c||''};renderMarker();}
 function mkStCol(c){const f=_mk.sf;f.c=c;f.d=_stSum(_stNeed(),c);f.H='';renderMarker();}
@@ -67,6 +67,7 @@ function _stTable(pr){const m=_mk,R=_stRows();if(!m.pl)return'';if(!R.length)ret
     +(pr?'':_stCrOpen()?'<button class="btn" style="font-size:12px;margin-bottom:8px" onclick="mkStToCr()">➡ העבר מדרגות לדוח הגזירה · نقل الدرجات لتقرير القص</button>':'');}
 // ➡ דוח הגזירה הפתוח מאחור: מדרגות בלי פרסות מוחלפות; מדרגה שכבר פרסו עליה נשארת. האורך מעוגל למעלה לס"מ. שום דבר לא נשמר עד "שמור" בדוח
 function mkStToCr(){if(!_stCrOpen()){showToast('פתח את החלון מתוך דוח הגזירה · افتح النافذة من تقرير القص','var(--amber-txt)');return;}
+  if(_crJ().length){showToast('בגזירה משותפת לכמה הזמנות — הזן את המדרגות ידנית בדוח · أدخل الدرجات يدوياً','var(--amber-txt)',5000);return;}
   const R=_stRows();if(!R.length||!R.every(r=>r.dn)){showToast('קודם מסדרים את כל החלקים בשולחן · رتّب كل القطع أولاً','var(--amber-txt)');return;}
   if(_mkBad().size){showToast('⚠ יש חלקים באדום · توجد قطع بالأحمر','var(--red-txt)');return;}
   const dg=s=>szDigit(s),bad=Object.keys(R[0].sz).filter(s=>!/^\d$/.test(dg(s)));if(bad.length){showToast('⚠ מידה '+esc(bad.join(', '))+' לא מוכרת בדוח','var(--amber-txt)');return;}
