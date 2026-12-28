@@ -134,7 +134,7 @@ function _trCompute(from,to,cf){
     ins.forEach(r=>{if(String(r.cust)===String(x.cust)&&carsIn(r).includes(c))d.add(String(r.date||'').slice(0,10));});
     const days=[...d].sort(),skip=days.filter(k=>_trNoTrip.includes(_trNoKey(c,x.cust,k)));
     return{cust:x.cust,a:+x.a,n:days.length-skip.length,days,skip};}).filter(v=>v.days.length);
-  return {outs,ins,waiting,by,keys,visits,carsIn};
+  return {outs,ins,waiting,by,keys,visits,carsIn,allR};
 }
 // לתשלום למוביל c: מחירון × כמויות (יצא+נכנס) + תוספות הגעה ללקוח
 function _trCarCost(c,x,vs){const all=_trSum(_trSum(_trZero(),x.out),x.in);return c?_trCost(c,all)+vs.reduce((s,v)=>s+v.n*v.a,0):0;}
@@ -142,7 +142,7 @@ async function renderTransport(force){
   const box=document.getElementById('tr-body');if(!box)return;
   const from=document.getElementById('tr-from')?.value||'0000',to=document.getElementById('tr-to')?.value||'9999',cf=document.getElementById('tr-car')?.value||'';
   try{await _trLoadIntake(from,to,force);}catch(e){box.innerHTML='<div style="color:var(--red-txt)">⚠ לא ניתן לטעון את יומן הקליטה: '+esc(e?.code||e?.message||e)+'</div>';return;}
-  const {outs,ins,waiting,by,keys,visits,carsIn}=_trCompute(from,to,cf);
+  const {outs,ins,waiting,by,keys,visits,carsIn,allR}=_trCompute(from,to,cf);
   const mg=_trMgr(),th='style="text-align:right;padding:6px 8px;font-size:12px;color:var(--txt3);font-weight:600;border-bottom:1px solid var(--brd)"',td='style="padding:6px 8px;border-bottom:1px solid var(--brd);font-size:13px"';
   let tot=0;const tripRows=[];
   const sumRows=keys.map(c=>{const x=by[c],all=_trSum(_trSum(_trZero(),x.out),x.in),vs=c?visits(c):[],cost=_trCarCost(c,x,vs);
@@ -160,7 +160,7 @@ async function renderTransport(force){
   const outHtml=outs.map(r=>{const p=r.p,s=r.s,qt=_trQtyTxt(r.q);
     return `<tr><td ${td}>${_trDM(r.day)}${r.day!==String(s.date||'').slice(0,10)?`<div style="font-size:10px;color:var(--txt3)">תעודה ${_trDM(s.date)}</div>`:''}</td><td ${td}>${s.no?String(s.no).padStart(4,'0'):'—'}${s.smp?' <span style="font-size:11px;color:var(--blue-txt)">דגם</span>':''}</td>
       <td ${td}>${esc(custName(p.cust))}<div style="font-size:11px;color:var(--txt3)">${esc(p.name||p.prod||'')} · ${+s.total||0} יח'</div></td>
-      <td ${td}>${qt||'<span style="color:var(--amber-txt);font-size:12px">⚠ לא נרשמו קולבים/שקים</span>'}</td>
+      <td ${td}>${qt||_trNoQtyHtml(r,allR)}</td>
       <td ${td}>${carSel(s.car||'',`trSetShipCar('${escj(p.id)}',${r.i},'car',this.value)`,'— מוביל —')}${s.car?carSel(s.car2||'',`trSetShipCar('${escj(p.id)}',${r.i},'car2',this.value)`,'+ מוביל שני'):''}</td></tr>`;}).join('');
   const inHtml=ins.map(x=>`<tr><td ${td}>${_trDM(x.date)}</td><td ${td}>${esc(custName(x.cust||''))}${x.note?`<div style="font-size:11px;color:var(--txt3)">${esc(x.note)}</div>`:''}</td>
       <td ${td}>${_trQtyTxt(x)||'—'}</td><td ${td}>${trCarsOf(x).length?trCarsOf(x).map(c=>esc(trCarName(c))).join(' ⇐ '):esc(trCarName(''))}</td>
@@ -189,6 +189,26 @@ async function trTripToggle(car,cust,day,arrived){
     _trNoTrip=l;
     showToast(arrived?'📍 נספרה הגעה · '+_trDM(day):'🚫 בלי תוספת · '+_trDM(day));
   }catch(e){showToast('⚠ השמירה נכשלה: '+(e?.code||e?.message||e),'var(--red-txt)');}
+  renderTransport();
+}
+// 🛍 (28/12/2026, בקשת המשתמש) כמה תעודות שיצאו באותו שק/קרטון: הכמות נרשמת בתעודה אחת, ובאחרות shipments[].inWith = המספר שלה.
+// תצוגה בלבד — הכמויות והתשלום לא משתנים. בתוקף רק כשהתעודה השנייה: אותו לקוח, אותו יום יציאה, יש בה כמות; אחרת האזהרה חוזרת
+const _trNo4=n=>String(n||0).padStart(4,'0');
+const _trHosts=(r,all)=>all.filter(x=>x.s!==r.s&&+x.s.no>0&&x.day===r.day&&String(x.p.cust)===String(r.p.cust)&&_trQtyTxt(trShipQty(x.s)));
+function _trNoQtyHtml(r,all){
+  const hs=_trHosts(r,all),cur=hs.find(x=>+x.s.no===+r.s.inWith),l=[...new Set(hs.map(x=>+x.s.no))].sort((a,b)=>b-a);
+  const top=cur?`<span style="font-size:12px;color:var(--txt2)">🛍 ארוז עם תעודה ${_trNo4(cur.s.no)}</span>`:'<span style="color:var(--amber-txt);font-size:12px">⚠ לא נרשמו קולבים/שקים</span>';
+  return top+(l.length?`<select aria-label="ארוז עם תעודה אחרת" onchange="trSetInWith('${escj(r.p.id)}',${r.i},this.value)" style="font-size:12px;padding:3px;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);max-width:170px;display:block;margin-top:3px"><option value="">${cur?'— בטל סימון —':'🛍 ארוז עם תעודה…'}</option>${l.map(n=>`<option value="${n}"${cur&&+cur.s.no===n?' selected':''}>${_trNo4(n)}</option>`).join('')}</select>`:'');
+}
+async function trSetInWith(pid,idx,no){
+  if(!_trCan())return;
+  const p=(S.products||[]).find(x=>x.id===pid);if(!p)return;
+  const list=prodShipments(p).map(s=>({...s}));const s=list[idx];if(!s)return;
+  if(+no>0)s.inWith=+no;else delete s.inWith;
+  const prev=p.shipments;p.shipments=list;
+  if(S.fbConnected)try{await fbReplaceFields('products',p.id,{shipments:list});}catch(e){p.shipments=prev;showToast('⚠ השמירה נכשלה','var(--red-txt)');renderTransport();return;}
+  saveLS();
+  showToast(+no>0?'🛍 תעודה '+_trNo4(s.no)+' ארוזה עם '+_trNo4(no):'הסימון בוטל · תעודה '+_trNo4(s.no));
   renderTransport();
 }
 // שיוך מוביל לתעודה קיימת (גם בדיעבד) — רק car/car2, בלי לגעת בשאר התעודה. which = 'car' | 'car2'
