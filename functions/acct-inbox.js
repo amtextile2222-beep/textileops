@@ -68,8 +68,55 @@ async function hook(upd, { db, FieldValue, token }) {
     const j = await say(text); if (j.ok && j.result) await ref.set({ r: { id: j.result.message_id } }, { merge: true });
   } catch (e) { console.warn('acctInbox reply:', e.message); } // הקובץ כבר נרשם — לא מחזירים שגיאה לטלגרם
 }
-// נקרא מהאפליקציה (מנהל): link / unlink / file / done
-async function run(q, { db, FieldValue, token, url }) {
+// 📧 (28/12/2026) חשבוניות מהמייל invoice@ — סקריפט Google Apps Script בתיבת העסק (הקוד שלו: _tiScript ב-48-tg-inbox.js) שולח לכאן כל קובץ.
+// השרת לא ניגש לתיבה. הקובץ נשלח לצ'אט של המשתמש עם הבוט ⇒ file_id ⇒ אותה רשימה ואותו אישור כמו חשבונית מטלגרם (src:'mail').
+// acctInbox.mail={h: hash של המפתח, at, seen} · ms={מפתח הודעה+קובץ: מועד} (מה שכבר טופל, 45 יום) · mq={d,c} (מכסה יומית — כל אחד יכול לשלוח מייל)
+const MAIL_DAY = 80, MS_KEEP = 45 * 864e5;
+const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, n);
+// הסוג לפי תחילת הקובץ, לא לפי השם שהשולח כתב
+function kindOf(b) {
+  if (b.subarray(0, 1024).includes('%PDF-')) return ['application/pdf', '.pdf'];
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ['image/jpeg', '.jpg'];
+  if (b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return ['image/png', '.png'];
+  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return ['image/webp', '.webp'];
+  return null;
+}
+async function mail(q, { db, FieldValue, token }) {
+  const k = String((q && q.k) || ''); if (!token || !/^[a-f0-9]{64}$/.test(k)) return { err: 'auth' };
+  const ref = db.doc(DOC), d = (await ref.get()).data() || {}, now = Date.now();
+  if (!d.mail || !d.mail.h || !same(d.mail.h, sha(k))) return { err: 'auth' };
+  if (q.ping) { await ref.set({ mail: { seen: now } }, { merge: true }); return { ok: true }; }
+  if (!d.uid) return { err: 'nolink' }; // אין צ'אט לשמור בו — הסקריפט ינסה שוב
+  const mid = String(q.id || ''); if (!/^[A-Za-z0-9_-]{5,64}$/.test(mid)) return { err: 'id' };
+  const key = 'x' + sha(mid + '|' + (Number(q.i) || 0)).slice(0, 24); if ((d.ms || {})[key]) return { ok: true, again: true };
+  const day = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }), used = d.mq && d.mq.d === day ? +d.mq.c || 0 : 0;
+  if (used >= MAIL_DAY) return { err: 'day' };
+  const from = clean(q.from, 100), subj = clean(q.subj, 150), who = 'מאת: ' + (from || '?') + (subj ? '\nנושא: ' + subj : '');
+  // נרשם כ"טופל" (+ הפריט, אם יש) בפעולה אחת, ורק אחרי שההודעה הגיעה לטלגרם
+  const close = it => db.runTransaction(async tx => {
+    const c = (await tx.get(ref)).data() || {}, ms = { [key]: now };
+    for (const [x, at] of Object.entries(c.ms || {})) if (now - at > MS_KEEP) ms[x] = FieldValue.delete();
+    tx.set(ref, { ms, mq: { d: day, c: (c.mq && c.mq.d === day ? +c.mq.c || 0 : 0) + 1 }, mail: { seen: now }, ...(it ? { items: it } : {}) }, { merge: true });
+  });
+  const note = async text => { const r = await tg(token, 'sendMessage', { chat_id: d.uid, text }); if (!r.ok) return { err: 'tg' }; await close(); return { ok: true }; };
+  if (q.none) return note('📧 הגיע מייל לכתובת החשבוניות בלי קובץ PDF או צילום.\n' + who + '\nפתח אותו ב-Gmail. אם יש בו קישור לחשבונית, הורד אותה ושלח לכאן. אל תפתח קישור משולח שאתה לא מכיר.');
+  const name = clean(q.n, 100).replace(/[\\/:*?"<>|]/g, '_') || 'חשבונית';
+  if (q.big) return note('⚠ ' + name + '\nהקובץ מהמייל גדול מדי (עד 7MB) ולא נכנס לרשימה.\n' + who);
+  const b = Buffer.from(String(q.b64 || ''), 'base64'); if (!b.length) return { err: 'file' };
+  if (b.length > FILE_MAX) return note('⚠ ' + name + '\nהקובץ מהמייל גדול מדי (עד 7MB) ולא נכנס לרשימה.\n' + who);
+  const t = kindOf(b); if (!t) return note('⚠ ' + name + '\nהקובץ מהמייל אינו PDF או תמונה, ולא נכנס לרשימה.\n' + who);
+  const items = d.items || {}, h = sha(b);
+  if (Object.values(items).some(x => x.h === h)) { await close(); return { ok: true, dup: true }; }
+  if (Object.keys(items).length >= MAX_ITEMS) return { err: 'full' };
+  const fn = name.toLowerCase().endsWith(t[1]) || (t[1] === '.jpg' && /\.jpeg$/i.test(name)) ? name : name + t[1];
+  const fd = new FormData(); fd.append('chat_id', d.uid); fd.append('caption', '📧 התקבלה חשבונית מהמייל — ממתינה לאישור באפליקציה.\n' + who); fd.append('document', new Blob([b], { type: t[0] }), fn);
+  const j = await (await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: fd })).json().catch(() => ({ ok: false }));
+  const f = j.ok && j.result ? (j.result.document || (j.result.photo || []).slice(-1)[0]) : null; if (!f || !f.file_id) return { err: 'tg' };
+  await close({ ['m' + j.result.message_id]: { f: f.file_id, u: f.file_unique_id || '', n: fn, t: t[0], s: b.length, at: now, cap: ('📧 ' + from + (subj ? ' · ' + subj : '')).slice(0, 200), src: 'mail', h } });
+  return { ok: true };
+}
+// נקרא מהאפליקציה (מנהל): link / unlink / file / done / mailLink / mailUnlink
+async function run(q, { db, FieldValue, token, url, mailUrl }) {
   if (!token) return { err: 'token' };
   const ref = db.doc(DOC), a = String((q && q.a) || '');
   if (a === 'link') {
@@ -87,6 +134,13 @@ async function run(q, { db, FieldValue, token, url }) {
     const wi = await tg(token, 'getWebhookInfo'); if (wi.ok && wi.result.url === url) await tg(token, 'deleteWebhook');
     return { ok: true };
   }
+  if (a === 'mailLink') { // מפתח חדש מבטל את הקודם; נשמר רק ה-hash
+    if (!((await ref.get()).data() || {}).uid) return { err: 'nolink' };
+    const k = crypto.randomBytes(32).toString('hex');
+    await ref.set({ mail: { h: sha(k), at: Date.now(), seen: 0 } }, { merge: true });
+    return { ok: true, key: k, url: mailUrl };
+  }
+  if (a === 'mailUnlink') { await ref.set({ mail: FieldValue.delete() }, { merge: true }); return { ok: true }; }
   if (a === 'file') {
     const it = (((await ref.get()).data() || {}).items || {})[String(q.id)]; if (!it) return { err: 'gone' };
     const g = await tg(token, 'getFile', { file_id: it.f }); if (!g.ok || !g.result.file_path) return { err: 'tg' };
@@ -101,4 +155,4 @@ async function run(q, { db, FieldValue, token, url }) {
   }
   return { err: 'action' };
 }
-module.exports = { hook, run, secretOf, same };
+module.exports = { hook, run, mail, secretOf, same };

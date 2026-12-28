@@ -5,6 +5,14 @@
 // ונטענת לפני הדפסה (_dnRcvLoad). בלי הכפתור — התעודה כמו תמיד (נייר / PDF).
 // shipments[i].sgn={t,at,by} = נשלח לחתימה (הטוקן נשמר ⇒ שליחה חוזרת = אותו קישור).
 const DNS_URL='https://amtextile2222-beep.github.io/textileops/sign.html?t=';
+// 🌐 (28/12/2026) כתובת העסק (Firebase Hosting, tools/sign-site.js). נבדקת לפני כל קישור: לא עונה (DNS/תעודת אבטחה) ⇒ הכתובת הישנה, שממשיכה לעבוד תמיד
+const DNS_SITE='https://sign.amtextile.co.il/';let _dnSiteOk=false;
+async function _dnBase(){
+  if(_dnSiteOk)return DNS_SITE+'?t=';
+  const c=new AbortController(),h=setTimeout(()=>c.abort(),2500);
+  try{const r=await fetch(DNS_SITE+'ok.json',{cache:'no-store',signal:c.signal});_dnSiteOk=r.ok&&(await r.json()).app==='textileops-sign';}catch(e){}finally{clearTimeout(h);}
+  return _dnSiteOk?DNS_SITE+'?t=':DNS_URL;
+}
 const _dnRcvImg={}; // טוקן ⇒ תמונת החתימה (data:image/png) / '' (אין)
 function _dnTok(){const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('');}
 // טוען את תמונות החתימה של תעודות חתומות (לפני הדפסה / PDF). כשל ⇒ מודפס השם והתאריך בלי התמונה
@@ -97,7 +105,7 @@ async function dnSignSendMany(rows){
   }
   try{renderDNotes();}catch(e){}
   const ln=x=>String(x.s.no).padStart(4,'0')+' · דגם '+(x.p.prod||'')+' · '+(+x.s.total||0)+" יח'";
-  const url=DNS_URL+got.map(x=>x.t).join('-');
+  const url=await _dnBase()+got.map(x=>x.t).join('-');
   const text='תעודות משלוח לאישור קבלה ('+got.length+'):\n'+got.map(ln).join('\n')+'\nלצפייה בתעודות ולאישור קבלה בחתימה אחת:\n'+url;
   const phone=_waPhone((S.customerInfo||{})[got[0].p.cust]?.phone);
   if(await showConfirm('✍ '+got.length+' תעודות — קישור אחד לחתימה',got.map(x=>esc(ln(x))).join('<br>')+'<br><br>הלקוח רואה את כל התעודות וחותם פעם אחת על כולן. כל תעודה תסומן "✍ נחתמה".'+(done?'<br>'+(done===1?'תעודה אחת שכבר נחתמה לא נכללה.':done+' תעודות שכבר נחתמו לא נכללו.'):''),'💬 שלח בוואטסאפ'+(phone?' ללקוח':''),'📋 העתק קישור')){
@@ -120,7 +128,7 @@ async function dnSignSend(pid,idx){
     t=await _dnSignMake(r);if(!t)return;
     try{renderDNotes();}catch(e){}
   }
-  const url=DNS_URL+t,no=String(sh.no).padStart(4,'0');
+  const url=await _dnBase()+t,no=String(sh.no).padStart(4,'0');
   const text='תעודת משלוח '+no+' · '+(p.name||p.prod||'')+' · '+(+sh.total||0)+" יח'\nלצפייה בתעודה ולאישור קבלה בחתימה:\n"+url;
   const phone=_waPhone((S.customerInfo||{})[p.cust]?.phone);
   const signed=sh.rcv?'<br><b style="color:var(--green-txt)">✍ כבר נחתמה ע"י '+esc(sh.rcv.n||'')+'</b> — הקישור יציג את התעודה החתומה.':'';

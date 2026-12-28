@@ -16,3 +16,7 @@ backup_*.json
 
 # יומני אמולטור / פריסה
 *-debug.log
+
+# האתר sign.amtextile.co.il — נבנה בפריסה (tools/sign-site.js)
+build-sign/
+.firebase/

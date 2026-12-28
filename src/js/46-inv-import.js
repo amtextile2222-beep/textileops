@@ -95,7 +95,8 @@ function _abCrop(c){
 async function _abReadFile(f){
   if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
     await _lib('pdfjs');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let rows=[],r=null;
+    // 🔒 isEvalSupported:false — קבצים מגיעים גם במייל מכל שולח; בלי זה גופן זדוני ב-PDF מריץ קוד (CVE-2024-4367)
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;let rows=[],r=null;
     for(let i=1;i<=Math.min(3,pdf.numPages);i++){rows=rows.concat(_abLines((await(await pdf.getPage(i)).getTextContent()).items));r=_abParse(rows,{pages:pdf.numPages});if(r.amt&&r.vat)break;}
     if(rows.join('').length>40)return r;
     const pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),sc=Math.min(4,1800/v0.width,Math.sqrt(12e6/(v0.width*v0.height))),v=pg.getViewport({scale:sc}),c=document.createElement('canvas');
@@ -151,14 +152,14 @@ function _abOpen(){
   document.getElementById('ab-wrap')?.remove();
   const w=document.createElement('div');w.id='ab-wrap';
   w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10001;padding:10px';
-  w.innerHTML=`<div class="card" style="width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column;margin:0"><div class="sec">📨 אישור חשבוניות מהבוט</div>
+  w.innerHTML=`<div class="card" style="width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column;margin:0"><div class="sec">📨 אישור חשבוניות שהתקבלו</div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:8px">בדוק כל שורה מול החשבונית לפני השמירה. הקריאה נעשית במכשיר הזה — הקבצים לא נשלחים לשום אתר אחר.</div>
     <div id="ab-list" style="overflow:auto;flex:1">${_abR.map(r=>`<div id="ab-${r.i}" style="border:1px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:8px"></div>`).join('')}</div>
     <div id="ab-sum" style="font-size:13px;font-weight:600;margin:8px 0"></div>
     <div style="display:flex;gap:8px"><button class="btn primary" id="ab-go" style="flex:2" onclick="acBulkSave()" disabled>⏳ קורא…</button><button class="btn" style="flex:1" onclick="acBulkClose()">ביטול</button></div></div>`;
   document.body.appendChild(w);_abR.forEach(_abRow);_abSum();
 }
-async function acBulkClose(){if(_abR.some(r=>!r.wait&&r.on)&&!await showConfirm('סגירה בלי לשמור','החשבוניות ברשימה לא יישמרו.'+(_abR.some(r=>r.f._tg)?' מה שהגיע מטלגרם יישאר ממתין.':''),'סגור בלי לשמור','חזור'))return;document.getElementById('ab-wrap')?.remove();_abR=[];}
+async function acBulkClose(){if(_abR.some(r=>!r.wait&&r.on)&&!await showConfirm('סגירה בלי לשמור','החשבוניות ברשימה לא יישמרו.'+(_abR.some(r=>r.f._tg)?' מה שהגיע מטלגרם או מהמייל יישאר ממתין.':''),'סגור בלי לשמור','חזור'))return;document.getElementById('ab-wrap')?.remove();_abR=[];}
 function _abRow(r){
   const el=document.getElementById('ab-'+r.i);if(!el)return;
   if(r.wait){el.innerHTML='<span style="font-size:13px;color:var(--txt3)">⏳ '+esc(r.f.name)+'</span>';return;}

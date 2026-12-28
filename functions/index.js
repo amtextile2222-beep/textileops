@@ -2614,5 +2614,11 @@ exports.acctTgHook = functions.https.onRequest(async (req, res) => {
 });
 exports.acctTg = functions.runWith({ memory: '512MB' }).https.onCall(async (data, context) => {
   if (callerRole(context) !== 'manager') throw new functions.https.HttpsError('permission-denied', 'למנהל בלבד');
-  return acctInbox.run(data, { db, FieldValue, token: tgCfg().token, url: ACCT_HOOK_URL });
+  return acctInbox.run(data, { db, FieldValue, token: tgCfg().token, url: ACCT_HOOK_URL, mailUrl: ACCT_HOOK_URL.replace(/acctTgHook$/, 'acctMail') });
+});
+// 📧 (28/12/2026) חשבוניות מהמייל — נקרא רק מהסקריפט שבתיבת העסק, עם מפתח מהאפליקציה (acct-inbox.js mail)
+exports.acctMail = functions.runWith({ memory: '512MB', maxInstances: 2 }).https.onRequest(async (req, res) => {
+  if (req.method !== 'POST') { res.status(403).json({ err: 'auth' }); return; }
+  try { const r = await acctInbox.mail(req.body, { db, FieldValue, token: tgCfg().token }); res.status(r.err === 'auth' ? 403 : 200).json(r); }
+  catch (e) { console.error('acctMail error:', e && e.message); res.status(500).json({ err: 'server' }); } // הסקריפט ינסה שוב
 });

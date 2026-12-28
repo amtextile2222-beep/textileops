@@ -173,7 +173,7 @@ async function _fileToImgs(file,max){
   if(/pdf$/i.test(file.type)||/.pdf$/i.test(file.name)){
     await _lib('pdfjs');
     pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];
+    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,out=[];
     for(let i=1;i<=Math.min(pdf.numPages,max);i++){
       const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),sc=Math.min(3,1600/Math.max(v0.width,v0.height)),v=pg.getViewport({scale:sc});
       const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);

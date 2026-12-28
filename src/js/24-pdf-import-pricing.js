@@ -12,7 +12,7 @@ async function bcHandlePDF(input){
     if(!window.pdfjsLib){setMsg('⚠ PDF.js לא נטען, נסה שוב',false);return;}
     window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
     const ab=await file.arrayBuffer();
-    const pdf=await pdfjsLib.getDocument({data:ab}).promise;
+    const pdf=await pdfjsLib.getDocument({data:ab,isEvalSupported:false}).promise;
     const page=await pdf.getPage(1);
     const tc=await page.getTextContent();
     const items=tc.items.map(it=>({str:it.str.trim(),x:Math.round(it.transform[4]),y:Math.round(it.transform[5])})).filter(it=>it.str);
