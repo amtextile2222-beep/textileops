@@ -102,7 +102,7 @@ async function mail(q, { db, FieldValue, token }) {
   if (q.none) return note('📧 הגיע מייל לכתובת החשבוניות בלי קובץ PDF או צילום.\n' + who + '\nפתח אותו ב-Gmail. אם יש בו קישור לחשבונית, הורד אותה ושלח לכאן. אל תפתח קישור משולח שאתה לא מכיר.');
   const name = clean(q.n, 100).replace(/[\\/:*?"<>|]/g, '_') || 'חשבונית';
   if (q.big) return note('⚠ ' + name + '\nהקובץ מהמייל גדול מדי (עד 7MB) ולא נכנס לרשימה.\n' + who);
-  const b = Buffer.from(String(q.b64 || ''), 'base64'); if (!b.length) return { err: 'file' };
+  const b = Buffer.from(String(q.b64 || ''), 'base64'); if (!b.length) return note('⚠ ' + name + '\nהקובץ מהמייל ריק, ולא נכנס לרשימה. בקש מהספק לשלוח שוב.\n' + who); // נרשם כטופל — אחרת הסקריפט מנסה 30 יום
   if (b.length > FILE_MAX) return note('⚠ ' + name + '\nהקובץ מהמייל גדול מדי (עד 7MB) ולא נכנס לרשימה.\n' + who);
   const t = kindOf(b); if (!t) return note('⚠ ' + name + '\nהקובץ מהמייל אינו PDF או תמונה, ולא נכנס לרשימה.\n' + who);
   const items = d.items || {}, h = sha(b);

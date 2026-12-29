@@ -899,6 +899,7 @@ function _pubRateCacheNow(){
   if(_rcReady())_pubRateW();
   _crBackfill().catch(()=>{});
   _thumbBackfill().catch(()=>{});
+  _dnTokBackfill().catch(()=>{});
   try{
     if(S.user?.role!=='manager'||!S.fbConnected||!S.costs)return;
     if(!_rcReady())return;

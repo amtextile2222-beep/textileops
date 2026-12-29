@@ -50,6 +50,9 @@ t('מוצר: who = שם המוצר', judgeProd('p1', p, {}, NOW)?.who === 'חו�
 t('מוצר: יצירה (b=null) ⇒ שקט', judgeProd('p1', null, p, NOW) === null);
 t('מוצר: מחיקה (a=null) ⇒ שקט', judgeProd('p1', p, null, NOW) === null);
 t('מוצר: דריסה עם חותמת מנהל ⇒ נרשם עם editBy', judgeProd('p1', p, { name: '', editBy: 'm1', editAt: 9 }, NOW)?.editBy === 'm1');
+{ const s = { no: 813, rcv: { n: 'דנה', d: '2026-12-29', at: 5 } }, q = { ...p, shipments: [s] }; const r = judgeProd('p1', p, q, NOW);
+t('מוצר: חתימה חדשה ⇒ לבדיקה', r?.kind === 'sign-direct' && r.at[0] === 5 && r.sum.includes('0813'));
+t('מוצר: חתימה קיימת ⇒ שקט', judgeProd('p1', q, { ...q, stageLog: [1] }, NOW) === null); }
 t('מוצר: מסמך קטן שגדל ⇒ שקט', judgeProd('p1', { cust: '01', prod: '1' }, { cust: '01', prod: '1', name: 'x', quantities: [1] }, NOW) === null);
 
 console.log(`══ ${pass} עברו · ${fail} נכשלו ══`);

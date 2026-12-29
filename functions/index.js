@@ -2531,6 +2531,8 @@ exports.sessionGuard = functions.firestore.document('workers/{id}').onWrite(asyn
 // GET ?t= ⇒ {no, cust, html, rcv} · POST {t, n: שם המקבל, d: תאריך קבלה, sig: חתימה PNG} ⇒ נשמר בקישור
 // (עם התמונה) ועל המשלוח במוצר (shipments[i].rcv={n,d,at}, בלי התמונה — המסמך נטען לכל טלפון), פעם אחת.
 // בלי כניסה: הטוקן (128 ביט) הוא ההרשאה, והוא נותן רק את התעודה הזו. טלגרם על כל חתימה.
+// 🔒 (29/12/2026) במוצר נשמרת רק טביעה של הטוקן (sgn.h) — המסמך נטען לכל טלפון. sgn.t = קישורים מלפני כן.
+const dnsHash = t => require('crypto').createHash('sha256').update(t).digest('hex').slice(0, 32);
 const DNS_TOK = /^[a-f0-9]{32}$/, DNS_SIG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 exports.dnSign = functions.https.onRequest(async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
@@ -2565,7 +2567,7 @@ exports.dnSign = functions.https.onRequest(async (req, res) => {
       if (L.rcv) return { already: true, L };
       const pref = db.doc('products/' + String(L.pid || '_')), P = (await tx.get(pref)).data();
       const list = P && Array.isArray(P.shipments) ? P.shipments.map(x => ({ ...x })) : [];
-      const i = list.findIndex(s => s && s.sgn && s.sgn.t === t);
+      const i = list.findIndex(s => s && s.sgn && (s.sgn.t === t || s.sgn.h === dnsHash(t)));
       if (i < 0) return { err: 'gone' }; // התעודה נמחקה / הקישור בוטל
       if (dd < String(list[i].date || '').slice(0, 10)) return { err: 'date' };
       const at = Date.now();
@@ -2592,7 +2594,13 @@ const { judgeAtt, judgeHist, judgeProd, makeAuditTrigger } = require('./audit');
 const auditTg = text => { const { token, chatId } = tgCfg(); return (token && chatId) ? sendTelegram(token, chatId, text).catch(() => {}) : Promise.resolve(); };
 exports.auditAtt = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'attHistory', judge: judgeAtt, label: 'נוכחות' });
 exports.auditHist = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'histTasks', judge: judgeHist, label: 'היסטוריית משימות' });
-exports.auditProd = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'products', judge: judgeProd, label: 'מוצר' });
+exports.auditProd = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'products', judge: judgeProd, label: 'מוצר',
+  // ✍ "נחתמה" במוצר בלי חתימה אמיתית בקישור (השרת כותב את שניהם באותה טרנזקציה)
+  verify: async (id, r) => {
+    if (r.kind !== 'sign-direct') return true;
+    const at = new Set((await db.collection('dnSign').where('pid', '==', id).select('rcv.at').get()).docs.map(d => ((d.data() || {}).rcv || {}).at));
+    return r.at.some(x => !at.has(x));
+  } });
 
 // 🧾 (24/12/2026) הפקת חשבונית מס / קבלה דרך Hyp — מנהל בלבד. המפתח ב-Secret (HYP_KEY), הלוגיקה ב-hyp.js
 // ⚠️ לפני הפריסה הראשונה: firebase functions:secrets:set HYP_KEY — בלי ה-Secret הפריסה של הפונקציה הזו נכשלת.

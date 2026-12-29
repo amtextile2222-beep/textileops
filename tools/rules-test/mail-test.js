@@ -33,6 +33,7 @@ const PDF = s => Buffer.from('%PDF-1.4 ' + s), b64 = b => b.toString('base64'), 
   await post({ ...base, id: 'msg00005', n: 'a.pdf', b64: b64(Buffer.from('MZ<script>')) }); t('exe בשם PDF', await n() === 3 && /אינו PDF/.test(last().text));
   await post({ ...base, id: 'msg00006', n: 'IMG.JPEG', b64: b64(JPG) }); t('תמונה', await n() === 4 && last().name === 'IMG.JPEG' && last().type === 'image/jpeg');
   await post({ ...base, id: 'msg00007', none: true }); t('בלי קובץ', /בלי קובץ/.test(last().text)); await post({ ...base, id: 'msg00008', big: true }); t('גדול', /גדול מדי/.test(last().text) && await n() === 4);
+  r = await post({ ...base, id: 'msg00018', b64: '' }); { const c = calls.length, a = await post({ ...base, id: 'msg00018', b64: '' }); t('קובץ ריק ⇒ הודעה אחת, ולא חוזר', r.ok && /ריק/.test(last().text) && a.again && calls.length === c && await n() === 4); }
   t('מזהה שבור', (await post({ ...base, id: 'a.b/c' })).err === 'id');
   t('הורדה כמו מטלגרם', (await run({ a: 'done', ids: [it[0]] })).ok && await n() === 3);
   await ref.set({ mq: { c: 80 } }, { merge: true }); t('מכסה יומית', (await post({ ...base, id: 'msg00009', b64: b64(PDF('z')) })).err === 'day'); await ref.set({ mq: { c: 0 }, ms: { xold: 1 } }, { merge: true });

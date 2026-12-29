@@ -18001,6 +18001,7 @@ function _pubRateCacheNow(){
   if(_rcReady())_pubRateW();
   _crBackfill().catch(()=>{});
   _thumbBackfill().catch(()=>{});
+  _dnTokBackfill().catch(()=>{});
   try{
     if(S.user?.role!=='manager'||!S.fbConnected||!S.costs)return;
     if(!_rcReady())return;
@@ -25496,7 +25497,8 @@ function printWorkPlan(){
 // ב-dnSign/{טוקן} — אותו deliveryNoteHtml כמו בהדפסה), כותב שם + תאריך קבלה, חותם באצבע. השרת (dnSign)
 // כותב shipments[i].rcv={n,d,at} ⇒ הרשימה מתעדכנת חי ("✍ נחתמה"), טלגרם; תמונת החתימה נשארת במסמך הקישור
 // ונטענת לפני הדפסה (_dnRcvLoad). בלי הכפתור — התעודה כמו תמיד (נייר / PDF).
-// shipments[i].sgn={t,at,by} = נשלח לחתימה (הטוקן נשמר ⇒ שליחה חוזרת = אותו קישור).
+// shipments[i].sgn={h,at,by} = נשלח לחתימה. 🔒 (29/12/2026) h = טביעה של הטוקן: products נטען לכל טלפון, והטוקן עצמו נמצא רק ב-dnSign
+// (canPricing) ⇒ _dnTokOf מוצא אותו לשליחה חוזרת / הדפסה / ביטול. sgn.t = קישורים ישנים; _dnTokBackfill (מנהל) מחליף אותם.
 const DNS_URL='https://amtextile2222-beep.github.io/textileops/sign.html?t=';
 // 🌐 (28/12/2026) כתובת העסק (Firebase Hosting, tools/sign-site.js). נבדקת לפני כל קישור: לא עונה (DNS/תעודת אבטחה) ⇒ הכתובת הישנה, שממשיכה לעבוד תמיד
 const DNS_SITE='https://sign.amtextile.co.il/';let _dnSiteOk=false;
@@ -25506,17 +25508,42 @@ async function _dnBase(){
   try{const r=await fetch(DNS_SITE+'ok.json',{cache:'no-store',signal:c.signal});_dnSiteOk=r.ok&&(await r.json()).app==='textileops-sign';}catch(e){}finally{clearTimeout(h);}
   return _dnSiteOk?DNS_SITE+'?t=':DNS_URL;
 }
-const _dnRcvImg={}; // טוקן ⇒ תמונת החתימה (data:image/png) / '' (אין)
+const _dnSgK=s=>s?.sgn?.h||s?.sgn?.t||'';
+const _dnRcvImg={}; // _dnSgK ⇒ תמונת החתימה (data:image/png) / '' (אין)
 function _dnTok(){const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const _dnTokH=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+const _dnTokM={}; // טביעה ⇒ טוקן
+// הטוקן של תעודה: null = אין מסמך קישור (בוטל). זורק כשאין תשובה מהשרת — לא יוצרים קישור שני בטעות
+async function _dnTokOf(pid,s){
+  const g=s&&s.sgn;if(!g)return null;if(g.t)return g.t;if(!g.h)return null;if(_dnTokM[g.h])return _dnTokM[g.h];
+  const{collection,query,where,getDocs}=window._fb;
+  const q=await getDocs(query(collection(db,'dnSign'),where('pid','==',pid)));
+  if(q.metadata?.fromCache&&q.empty)throw new Error('אין תשובה מהשרת');
+  for(const d of q.docs)_dnTokM[await _dnTokH(d.id)]=d.id;
+  return _dnTokM[g.h]||null;
+}
+// טוקנים ישנים שנשמרו במוצר ⇒ טביעה (מנהל, ברקע). טרנזקציה — לא דורסת משלוח שנרשם בינתיים
+async function _dnTokBackfill(){
+  if(S.user?.role!=='manager'||!db||!S.fbConnected)return;
+  const{doc,runTransaction}=window._fb;
+  for(const p of (S.products||[]).filter(p=>Array.isArray(p.shipments)&&p.shipments.some(s=>s?.sgn?.t)))try{
+    const ref=doc(db,'products',p.id);
+    await runTransaction(db,async tx=>{
+      const l=(await tx.get(ref)).data()?.shipments;if(!Array.isArray(l)||!l.some(s=>s?.sgn?.t))return;
+      const n=[];for(const s of l){if(!s?.sgn?.t){n.push(s);continue;}const{t,...g}=s.sgn;n.push({...s,sgn:{...g,h:await _dnTokH(t)}});}
+      tx.update(ref,{shipments:n});
+    });
+  }catch(e){console.warn('sgn backfill:',e.message);}
+}
 // טוען את תמונות החתימה של תעודות חתומות (לפני הדפסה / PDF). כשל ⇒ מודפס השם והתאריך בלי התמונה
 async function _dnRcvLoad(shs){
   if(!db||!S.fbConnected||!_canPricing())return;
-  const ts=[...new Set([].concat(shs||[]).filter(s=>s&&s.rcv&&s.sgn&&s.sgn.t&&!(s.sgn.t in _dnRcvImg)).map(s=>s.sgn.t))];
+  const ts=[...new Map([].concat(shs||[]).filter(s=>s&&s.rcv&&_dnSgK(s)&&!(_dnSgK(s) in _dnRcvImg)).map(s=>[_dnSgK(s),s])).entries()];
   if(!ts.length)return;
   const{doc,getDoc}=window._fb;
-  await Promise.all(ts.map(async t=>{
-    try{const d=(await getDoc(doc(db,'dnSign',t))).data(),g=String(d?.rcv?.sig||'');
-      _dnRcvImg[t]=/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(g)?g:'';}catch(e){console.warn('rcv sig:',e.message);}
+  await Promise.all(ts.map(async([k,s])=>{
+    try{const p=(S.products||[]).find(p=>(p.shipments||[]).some(x=>_dnSgK(x)===k)),t=await _dnTokOf(p?.id||'',s);if(!t)return;const d=(await getDoc(doc(db,'dnSign',t))).data(),g=String(d?.rcv?.sig||'');
+      _dnRcvImg[k]=/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(g)?g:'';}catch(e){console.warn('rcv sig:',e.message);}
   }));
 }
 // שורות "המקבל" / "תאריך קבלה" בתחתית התעודה — חתומה ⇒ השם, החתימה והתאריך; אחרת קווים לחתימה ידנית
@@ -25524,7 +25551,7 @@ function _dnRcvHtml(sh,heDate){
   const r=sh&&sh.rcv;
   if(!r)return`<div><b>שם וחתימת המקבל</b>____________________</div>
   <div><b>תאריך קבלה</b>____________________</div>`;
-  const img=_dnRcvImg[sh.sgn?.t];
+  const img=_dnRcvImg[_dnSgK(sh)];
   return`<div><b>שם וחתימת המקבל</b> ${esc(r.n||'')}${img?`<img src="${img}" alt="" style="display:block;max-height:58px;max-width:180px;margin:-6px 0 -20px"/>`:''}<div style="font-size:9px;color:#666">✍ נחתם דיגיטלית</div></div>
   <div><b>תאריך קבלה</b> ${esc(heDate(String(r.d||'')))}</div>`;
 }
@@ -25544,9 +25571,9 @@ async function dnSignCancel(pid,idx){
   const list=prodShipments(p).map(x=>({...x})),s=list[idx];if(!s||(!s.rcv&&!s.sgn))return;
   const no=String(s.no||0).padStart(4,'0');
   if(!await showConfirm('↺ תעודה '+no,s.rcv?'לבטל את החתימה של <b>'+esc(s.rcv.n||'')+'</b>?<br>התעודה תחזור להיות לא חתומה, והקישור שנשלח יפסיק לעבוד.':'לבטל את הקישור לחתימה?<br>הקישור שנשלח יפסיק לעבוד.','↺ בטל','חזור'))return;
-  const t=s.sgn&&s.sgn.t;
-  try{if(t)await fbDel('dnSign',t);}catch(e){alert('ביטול הקישור נכשל: '+(e?.message||e));return;}
-  delete s.rcv;delete s.sgn;if(t)delete _dnRcvImg[t];
+  let t=null;
+  try{t=await _dnTokOf(pid,s);if(t)await fbDel('dnSign',t);}catch(e){alert('ביטול הקישור נכשל: '+(e?.message||e));return;}
+  delete _dnRcvImg[_dnSgK(s)];delete s.rcv;delete s.sgn;
   p.shipments=list;saveLS();
   try{await fbReplaceFields('products',p.id,{shipments:list});}catch(e){alert('השמירה נכשלה: '+(e?.message||e));return;}
   try{renderDNotes();}catch(e){}
@@ -25557,8 +25584,8 @@ const _dnNotLeft=(p,sh)=>!isSmpSh(sh)&&!sh.dep&&String(sh.date||'')>=PIPE_DEPART
 // יוצר קישור לתעודה (מסמך dnSign + shipments[i].sgn), או מחזיר את הקיים. null = נכשל (כבר הוצגה הודעה)
 async function _dnSignMake(r){
   const p=r.p,list=r.list.map(x=>({...x})),sh=list[r.i];
-  if(sh.sgn&&sh.sgn.t)return sh.sgn.t;
-  const t=_dnTok();
+  try{const o=await _dnTokOf(p.id,sh);if(o)return o;}catch(e){alert('בדיקת הקישור הקיים נכשלה: '+(e?.message||e));return null;}
+  const t=_dnTok(),h=await _dnTokH(t);
   // אותו דף כמו בהדפסה, עם חתימת העסק אם קיימת (ללא שאלה — המסמך שהלקוח חותם עליו)
   let html=deliveryNoteHtml(p,sh,r.i,list.length);
   const slot='<span class="sig-slot"></span>';
@@ -25568,7 +25595,7 @@ async function _dnSignMake(r){
     await fbSet('dnSign',t,{pid:p.id,no:+sh.no||0,date:String(sh.date||'').slice(0,10),cust:String(p.cust||''),custName:S.customerNames?.[p.cust]||'',
       prod:String(p.prod||''),name:String(p.name||''),html,at:Date.now(),by:S.user?.id||'',byName:S.user?.name||S.user?.user||''});
   }catch(e){alert('יצירת הקישור נכשלה: '+(e?.message||e));return null;}
-  list[r.i]={...sh,sgn:{t,at:Date.now(),by:S.user?.name||S.user?.user||''}};
+  _dnTokM[h]=t;list[r.i]={...sh,sgn:{h,at:Date.now(),by:S.user?.name||S.user?.user||''}};
   p.shipments=list;saveLS();
   try{await fbReplaceFields('products',p.id,{shipments:list});}catch(e){alert('שמירת הסימון נכשלה: '+(e?.message||e));return null;}
   return t;
@@ -25613,7 +25640,7 @@ async function dnSignSend(pid,idx){
   const r=await dnEnsureNo(pid,idx);if(!r)return;
   const p=r.p,list=r.list.map(x=>({...x})),sh=list[r.i];
   if(!sh.no){alert('לתעודה אין מספר — נסה שוב');return;}
-  let t=sh.sgn&&sh.sgn.t;
+  let t;try{t=await _dnTokOf(p.id,sh);}catch(e){alert('בדיקת הקישור הקיים נכשלה: '+(e?.message||e));return;}
   // 📅 (16/12/2026) הקישור שומר צילום של התעודה, ו"🚚 יצא ללקוח" מעדכן את התאריך ליום היציאה ⇒ לפני יציאה — שאלה
   if(!t&&_dnNotLeft(p,sh)
     &&!await showConfirm('✍ התעודה עוד לא יצאה','תעודה '+String(sh.no).padStart(4,'0')+' עוד לא סומנה "🚚 יצא ללקוח".\nביציאה התאריך שלה יתעדכן ליום היציאה — אבל הקישור ישמור את התאריך של היום.\n\nמומלץ לשלוח את הקישור אחרי היציאה.','שלח בכל זאת','חזור'))return;

@@ -63,7 +63,13 @@ function judgeProd(id, b, a, now) {
   const nm = o => String(o.name || o.productName || '');
   const lostName = nm(b) && !nm(a);
   const emptied = Object.keys(b).length >= 5 && Object.keys(a).length <= 2; // דריסה ב-{} או באובייקט זעיר
-  if (!lostName && !emptied) return null;
+  if (!lostName && !emptied) {
+    // ✍ (29/12/2026) תעודה שנהייתה "נחתמה": dnSign בשרת כותב גם ב-dnSign/{טוקן}. verify (index.js) בודק שיש שם חתימה כזו
+    const had = new Set((b.shipments || []).filter(s => s && s.rcv).map(s => s.rcv.at));
+    const nw = (Array.isArray(a.shipments) ? a.shipments : []).filter(s => s && s.rcv && !had.has(s.rcv.at));
+    return nw.length ? { kind: 'sign-direct', day: ilDay(now), who: nm(a) || a.prod || id, editBy: '', at: nw.map(s => s.rcv.at),
+      sum: 'תעודה ' + nw.map(s => String(s.no || 0).padStart(4, '0') + ' (' + String(s.rcv.n || '?').slice(0, 60) + ')').join(', ') + ' סומנה "נחתמה" בלי חתימה של הלקוח בקישור' } : null;
+  }
   const sum = 'ריקון/דריסת מוצר' + (lostName ? ' · אבד השם ("' + nm(b) + '")' : '') +
     (emptied ? ' · המסמך רוקן (' + Object.keys(b).length + '⇐' + Object.keys(a).length + ' שדות)' : '') +
     ((b.shipments || []).length ? ' · היו ' + b.shipments.length + ' תעודות משלוח' : '');
@@ -71,12 +77,12 @@ function judgeProd(id, b, a, now) {
 }
 
 // trigger משותף: j = judge, nm = שם העובד ברשומה
-function makeAuditTrigger({ functions, db, tg, escTg, col, judge, label }) {
+function makeAuditTrigger({ functions, db, tg, escTg, col, judge, label, verify }) {
   return functions.firestore.document(col + '/{id}').onWrite(async (ch, ctx) => {
     try {
       const b = ch.before.exists ? ch.before.data() : null, a = ch.after.exists ? ch.after.data() : null;
       const r = judge(ctx.params.id, b, a, Date.now());
-      if (!r) return;
+      if (!r || (verify && !await verify(ctx.params.id, r))) return;
       let ed = null;
       if (r.editBy) { const s = await db.doc('workers/' + String(r.editBy).replace(/\//g, '')).get(); ed = s.exists ? { id: r.editBy, name: s.data().name || r.editBy, role: s.data().role || '' } : null; }
       const ok = !!(ed && (ed.role === 'manager' || ed.role === 'supervisor'));
