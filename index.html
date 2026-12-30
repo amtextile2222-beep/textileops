@@ -28641,6 +28641,7 @@ function openSampleSheet(){
       <input type="checkbox" class="ss-c" value="${esc(p.id)}" ${_ssDay(p)===d0?'checked':''} onchange="_ssCount()" style="width:18px;height:18px;flex-shrink:0">
       <span style="flex:1"><b>${esc(_ssModel(p))}</b> · ${esc(custName(p.cust))}<br><span style="font-size:12px;color:var(--txt3)">${esc(_ssDay(p))}${_ssSz(p)?' · '+esc(_ssSz(p)):''}</span>${_ssQty(p)?'':'<br><span style="font-size:12px;color:var(--amber-txt)">⚠ אין כמות בכרטיס — יודפס כמות 1</span>'}</span></label>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" style="flex:1;font-size:14px" onclick="printSampleSheet()">🖨 הדפס</button>
+      <button class="btn success" style="flex:1;font-size:14px" onclick="printSampleSheet(true)">💬 וואטסאפ</button>
       <button class="btn" style="flex:1;font-size:14px" onclick="document.getElementById('ss-wrap')?.remove()">ביטול</button></div></div>`;
   document.body.appendChild(w);_ssCount();
 }
@@ -28654,7 +28655,7 @@ function _ssHtml(list){
   const pages=[];for(let i=0;i<list.length;i+=18)pages.push(list.slice(i,i+18));
   return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>ברקודי דגם ראשון</title><style>
 @page{size:A4;margin:0}*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{padding:0!important;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pg{width:210mm;height:296mm;padding:10mm 9mm;display:grid;grid-template-columns:repeat(3,64mm);grid-template-rows:repeat(6,46mm);overflow:hidden}
 .pg+.pg{page-break-before:always}
 .c{border:1px dashed #999;padding:3mm;display:flex;align-items:center;gap:3mm;overflow:hidden}
@@ -28662,13 +28663,16 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;-webkit-p
 .m{font-size:16pt;font-weight:800;line-height:1.15}.k{font-size:7pt;color:#333;direction:ltr;text-align:right}
 </style></head><body>${pages.map(pg=>`<div class="pg">${pg.map(p=>{const code=_ssCode(p);return `<div class="c"><img src="${_ssQr(code)}"/><div class="t"><div>👕 דגם ראשון</div><div class="m">${esc(_ssModel(p))}</div><div>${esc(custName(p.cust))}</div>${orderNoOf(code)?`<div>הזמנה #${String(orderNoOf(code)).padStart(3,'0')}</div>`:''}${_ssSz(p)?`<div>${esc(_ssSz(p))}</div>`:''}<div>כמות: <b>${Math.max(1,_ssQty(p))}</b></div><div class="k">${esc(code)}</div></div></div>`;}).join('')}</div>`).join('')}</body></html>`;
 }
-function printSampleSheet(){
+async function printSampleSheet(share){
   const ids=[...document.querySelectorAll('.ss-c:checked')].map(c=>c.value);
   const list=_ssOpen().filter(p=>ids.includes(String(p.id))).reverse(); // לפי סדר הפתיחה
   if(!list.length){showToast('בחרו לפחות דגם אחד','var(--amber-txt)');return;}
   if(!window.QRCode){alert('רכיב הברקוד לא נטען — בדקו חיבור לאינטרנט ורעננו');return;}
   const h=_ssHtml(list);document.getElementById('ss-wrap')?.remove();
-  _printViaIframe(h);
+  if(!share){_printViaIframe(h);return;}
+  showToast('⏳ מכין PDF…','var(--txt3)',4000);
+  let blob;try{blob=await _dnPdfBlob(h);}catch(e){alert('הכנת ה-PDF נכשלה: '+(e?.message||e));return;}
+  await _waSharePdf(blob,'sample-barcodes-'+list.length+'.pdf','ברקודי דגם ראשון · '+list.length+' דגמים: '+list.map(_ssModel).join(', '),'');
 }
 </script>
 </body>
