@@ -608,7 +608,7 @@ function renderCutReport(){
     ${_crJPanel(p,box,inp)}
     <div style="font-size:14px;font-weight:700">🎯 כמה צריך לגזור · المطلوب</div>
     <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">לפי ההזמנה — מכל מידה, בכל צבע.</div>
-    ${_crCols().map(col=>`<div style="${box}"><div style="font-size:13px;font-weight:700;margin-bottom:4px">${_crColName(col)}</div>
+    ${_crCols().map(col=>`<div style="${box}"><div style="font-size:13px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px"><span style="flex:1">${_crColName(col)}</span>${_crColX(col)}</div>
       ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--txt3)">${esc(_crSzL(s))}
         <input type="number" min="0" inputmode="numeric" value="${_crNeed(col,s)||''}" placeholder="0" oninput="_crSetNeed('${col}','${s}',this.value)" style="${inp};width:46px;padding:7px 2px;text-align:center"/></label>`).join('')}</div>`).join('')}</div>`).join('')}
     <select onchange="crAddNeedCol(this.value)" style="${fld};margin-bottom:12px"><option value="">➕ צבע · لون</option>${Object.entries(COLORS).filter(([k])=>!_crCols().includes(k)).map(([k,v])=>`<option value="${k}">${k} · ${esc(v)} · ${esc(COLORS_AR?.[k]||'')}</option>`).join('')}</select>
@@ -670,6 +670,12 @@ function crDropDraft(){const pid=document.getElementById('cr-wrap')?.dataset.pid
 const _crNeed=(c,s)=>+(_cr.need.find(x=>x.c===c&&x.s===s)?.n)||0;
 function _crSetNeed(c,s,v){const n=Math.max(0,parseInt(v)||0);_cr.need=_cr.need.filter(x=>!(x.c===c&&x.s===s));if(n)_cr.need.push({c,s,n});crCalcView();}
 function _crCols(){return [...new Set([..._cr.pcols,..._cr.need.map(x=>x.c),..._cr.rolls.map(o=>o.color)].filter(Boolean))];}
+// ✕ צבע שנוסף בטעות (30/12/2026, בקשת המשתמש): רק צבע שלא רשום באף הזמנה שבציור ואין לו כמות. בשימוש בגליל ⇒ כתוב באיזה
+function _crColX(col){if(_crOrds().some(o=>(o.q?.quantities||[]).some(q=>String(q.color)===col))||_cr.need.some(x=>x.c===col&&+x.n>0)||+_cr.extra[col]>0)return'';
+  const g=_cr.rolls.map((o,i)=>o.color===col?i+1:0).filter(Boolean);
+  return g.length?`<span style="font-size:12px;font-weight:400;color:var(--amber-txt)">לא בהזמנה · בגליל ${g.join(', ')}</span>`:`<button class="btn" style="font-size:12px;padding:4px 10px" onclick="crDelNeedCol('${escj(col)}')">✕ הסר · إزالة</button>`;}
+function crDelNeedCol(c){if(!_crColX(c).includes("crDelNeedCol")){renderCutReport();return;} // הוקלדה כמות אחרי הציור
+  _cr.pcols=_cr.pcols.filter(x=>x!==c);_cr.need=_cr.need.filter(x=>x.c!==c);delete _cr.extra[c];renderCutReport();}
 function crAddNeedCol(c){if(c&&!_cr.pcols.includes(c))_cr.pcols.push(c);renderCutReport();}
 // 📋 תוכנית פריסה לצבע: מה שנשאר (צריך − נגזר) מחולק למדרגות מהארוכה לקצרה — בכל מדרגה פורסים
 // כמה שאפשר בלי לחרוג מאף מידה שבה (מינימום של נשאר÷כמות). מה שלא מתחלק — אין מדרגה שמתאימה בדיוק.
