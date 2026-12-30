@@ -20072,6 +20072,8 @@ function dnPrintDialog(){
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement(true)",'🧾','התחשבנות — רק המסומנות','דוח אחד עם שורה לכל תעודה מסומנת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement()",'🧾','התחשבנות — כל התעודות שבסינון',all+' תעודות לפי הסינון במסך',!all)}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},false,null,true)`,'💬','שלח התחשבנות בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח כמו בהדפסה',!(sel||all))}
+    ${b(`document.getElementById('dnp-wrap')?.remove();printModelSummary(${sel?'true':'false'})`,'📊','דוח מרוכז לפי דגם'+(sel?' — רק המסומנות':' — כל שבסינון'),'שורה לכל דגם עם כל הכמות: תפירה, ושורה לגזירה אם יש',!(sel||all))}
+    ${b(`document.getElementById('dnp-wrap')?.remove();printModelSummary(${sel?'true':'false'},true)`,'💬','שלח דוח מרוכז בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח לפי דגם',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printProforma(${sel?'true':'false'})`,'🧾','חשבונית עסקה'+(sel?' — רק המסומנות':' — כל שבסינון'),'מספר חשבונית + מע"מ '+(S.settings?.vatPct??18)+'% · ללקוח אחד',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},true)`,'📋','רשימה בלי מחירים'+(sel?' — רק המסומנות':' — כל שבסינון'),'כמויות, חבילות ואריזה — לנהג / למחסן',!(sel||all))}
     <button class="btn" style="width:100%;font-size:14px;margin-top:4px" onclick="document.getElementById('dnp-wrap')?.remove()">ביטול</button>
@@ -21544,6 +21546,69 @@ ${inv?`<table class="mat" style="margin-right:auto;margin-left:0;min-width:42%">
 </body></html>`);
   if(wa){_waSettlement(_html,f,one,noPrice,inv);return;}
   printViaIframe(_html);
+}
+// 📊 דוח מרוכז לפי דגם (30/12/2026, בקשת המשתמש) — כמו הדף שהלקוח שולח: שורה לתפירה לכל הזמנה עם כל הכמות, ושורה נוספת
+// לגזירה (ולחומרים בתוספת) אם יש. אותן שורות ואותם מחירים כמו בדוח ההתחשבנות (dnFiltered) ⇒ אותו סכום בדיוק.
+function _smCalc(f){
+  const g=new Map();
+  f.rows.forEach(r=>{const e=g.get(r.p.id)||{p:r.p,pr:r.pr,qty:0,nos:[]};e.qty+=r.qty;if(+r.s.no)e.nos.push(+r.s.no);g.set(r.p.id,e);});
+  const list=[...g.values()].map(e=>{
+    const all=shipsReal(e.p).reduce((t,s)=>t+(+s.total||0),0),uns=shipsReal(e.p).reduce((t,s)=>t+shUnsewn(s),0);
+    // הוזמן/חסר — מול כל מה שיצא בהזמנה, גם בתעודות שמחוץ לסינון (other), אחרת "חסר" היה שקרי
+    return {...e,nos:e.nos.sort((a,b)=>a-b),ordered:_prodQty(e.p)||0,other:all-e.qty,left:(_prodQty(e.p)||0)-all,uns};
+  }).sort((a,b)=>String(a.p.cust||'').localeCompare(String(b.p.cust||''))||String(a.p.prod||'').localeCompare(String(b.p.prod||''))||(prodStampOf(a.p)-prodStampOf(b.p)));
+  const sum=k=>list.reduce((t,e)=>t+(e.pr.missing?0:e.pr[k]*e.qty),0),pk=list.filter(e=>e.p.packOnly).reduce((t,e)=>t+(e.pr.missing?0:e.pr.sew*e.qty),0);
+  return {list,sew:sum('sew')-pk,packWork:pk,cut:sum('cut'),mat:sum('mat')};
+}
+function printModelSummary(onlySel,wa){
+  const f=dnFiltered(!!onlySel,true);
+  if(!f.rows.length){showToast('⚠ אין תעודות בסינון הנוכחי','var(--red-txt)');return;}
+  const x=_smCalc(f),co=S.settings?.company||{},custs=dnCustomers(f.rows),one=custs.length===1?custs[0]:null,ci=one?((S.customerInfo||{})[one.code]||{}):{};
+  const he=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'—',p4=n=>String(n).padStart(4,'0');
+  const period=(f.from||f.to)?`${f.from?he(f.from):'תחילת הרישום'} — ${f.to?he(f.to):'היום'}`:'';
+  const vat=+(S.settings?.vatPct??18),r2=v=>Math.round(v*100)/100,net=r2(f.amount),va=r2(net*vat/100);
+  const body=x.list.map(e=>{
+    const L=[[e.p.packOnly?'אריזה':'תפירה',e.pr.sew],...(e.pr.cut?[['✂ גזירה',e.pr.cut]]:[]),...(e.pr.mat?[['חומרים',e.pr.mat]]:[])],n=L.length;
+    const sub=[e.nos.length?'תעודות '+e.nos.map(p4).join(', '):'',e.other>0?`עוד ${e.other} יח' בתעודות שלא בדוח`:'',e.uns?`${e.uns} יח' לא תפור — לא לחיוב`:''].filter(Boolean).join(' · ');
+    return `<tbody>${L.map(([t,pr],i)=>`<tr>${i?'':`${one?'':`<td rowspan="${n}">${esc(S.customerNames?.[e.p.cust]||e.p.cust||'')}</td>`}
+      <td rowspan="${n}"><b>${esc(e.p.prod||'')}</b> <span class="nm">${esc(e.p.name||'')}</span>${sub?`<div class="pm">${esc(sub)}</div>`:''}</td>
+      <td rowspan="${n}" class="c">${e.ordered||'—'}</td>`}
+      <td class="c">${t}</td><td class="n">${e.qty}</td>
+      ${e.pr.missing&&!i?'<td class="c miss" colspan="2">⚠ חסר מחיר</td>':`<td class="c">${dnMoney(pr)}</td><td class="n">${e.pr.missing?'—':dnMoney(pr*e.qty)}</td>`}
+      ${i?'':`<td rowspan="${n}" class="c">${e.ordered?e.left:'—'}</td>`}</tr>`).join('')}</tbody>`;
+  }).join('');
+  const tot=(l,v,b)=>`<tr><td${b?' style="font-weight:800"':''}>${l}</td><td class="n">${dnMoney(v)}</td></tr>`;
+  const line=(l,v)=>v?`<div><span class="l">${l}</span> ${esc(v)}</div>`:'';
+  const html=`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>דוח מרוכז לפי דגם ${esc(one?one.name:'')}</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:13px;padding:16mm 14mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #185FA5;padding-bottom:10px;margin-bottom:14px}
+.co{font-size:19px;font-weight:800;color:#185FA5;margin-bottom:3px}.co-d{font-size:11px;color:#444;line-height:1.6}
+.doc{text-align:left;flex-shrink:0;margin-right:16px}.doc h1{font-size:20px;font-weight:800;margin-bottom:6px}.doc .dt{font-size:12px;color:#444;margin-top:3px}
+.box{border:1px solid #bbb;border-radius:6px;padding:9px 11px;line-height:1.7;margin-bottom:14px}.box .l{color:#666;font-size:11px;display:inline-block;min-width:62px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:#eef2ff;padding:7px 6px;text-align:right;font-weight:700;border:1px solid #bbb;font-size:12px}
+td{padding:6px;border:1px solid #bbb}td.c,th.c{text-align:center}td.n{text-align:center;font-weight:800;background:#fafafa;white-space:nowrap}
+.miss{color:#b91c1c;font-weight:700;background:#fef2f2}.nm{font-size:11px;color:#444}.pm{font-size:10px;color:#666;margin-top:2px}
+tbody,tr{page-break-inside:avoid}thead{display:table-header-group}
+table.sum{width:auto;min-width:44%;margin-top:16px;margin-right:auto;margin-left:0}
+.big td{background:#eef2ff!important;font-weight:800;font-size:15px}
+.warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:7px 9px;font-size:11px;font-weight:700;margin:10px 0}
+.sign{display:flex;gap:14px;margin-top:26px}.sign div{flex:1;border-top:1px solid #666;padding-top:5px;font-size:11px;color:#444}.sign b{display:block;font-size:12px;color:#000;margin-bottom:16px}
+@media print{body{padding:10mm}}
+</style></head><body>
+<div class="top"><div><div class="co">${esc(co.name||'— שם העסק לא הוגדר —')}</div><div class="co-d">${co.addr?esc(co.addr)+(co.city?', '+esc(co.city):''):''}${co.phone?'<br>טלפון: '+esc(co.phone):''}${co.taxId?'<br>ח.פ./ע.מ.: '+esc(co.taxId):''}</div></div>
+<div class="doc"><h1>דוח מרוכז לפי דגם</h1>${period?`<div class="dt">תקופה: ${esc(period)}</div>`:''}<div class="dt">הופק: ${he(new Date().toISOString().slice(0,10))}</div></div></div>
+<div class="box"><div style="font-weight:800;font-size:14px">${esc(one?one.name:custs.map(c=>c.name).join(' · '))}</div>${one?line('איש קשר:',ci.contact)+line('ח.פ./ע.מ.:',ci.taxId):''}</div>
+${f.missing?'<div class="warn">⚠ יש דגם בלי מחיר בכרטיס המוצר — הוא לא נכלל בסה"כ.</div>':''}
+<table><thead><tr>${one?'':'<th>לקוח</th>'}<th>דגם</th><th class="c">כמות בהזמנה</th><th class="c">עבודה</th><th class="c">כמות לחיוב</th><th class="c">מחיר</th><th class="c">סה"כ</th><th class="c">חסר</th></tr></thead>${body}</table>
+<table class="sum"><tbody>${x.sew?tot('תפירה',x.sew):''}${x.packWork?tot('אריזה',x.packWork):''}${x.cut?tot('✂ גזירה',x.cut):''}${x.mat?tot('חומרים',x.mat):''}
+${f.matList.filter(m=>!m.own&&m.amount).map(m=>tot('📦 '+esc(packMatName(m.k))+' × '+m.n,m.amount)).join('')}
+${tot('סיכום',net,1)}${tot('מע"מ '+vat+'%',va)}<tr class="big"><td>כולל מע"מ</td><td class="n">${dnMoney(r2(net+va))}</td></tr></tbody></table>
+<div class="sign"><div><b>חתימת המפעל</b><span class="sig-slot"></span>_______________________</div><div><b>אישור הלקוח</b>_______________________</div></div>
+</body></html>`;
+  if(wa){_waSettlement(html,f,one,false,null);return;}
+  printViaIframe(html);
 }
 // 💬 התחשבנות / רשימה בוואטסאפ (01/12/2026, בקשת המשתמש) — אותו HTML כמו בהדפסה ⇒ PDF ⇒ חלון השיתוף / wa.me ללקוח
 async function _waSettlement(html,f,one,noPrice,inv){ // inv = 🧾 חשבונית עסקה (03/12/2026)

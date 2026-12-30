@@ -234,6 +234,8 @@ function dnPrintDialog(){
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement(true)",'🧾','התחשבנות — רק המסומנות','דוח אחד עם שורה לכל תעודה מסומנת',!sel)}
     ${b("document.getElementById('dnp-wrap')?.remove();printSettlement()",'🧾','התחשבנות — כל התעודות שבסינון',all+' תעודות לפי הסינון במסך',!all)}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},false,null,true)`,'💬','שלח התחשבנות בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח כמו בהדפסה',!(sel||all))}
+    ${b(`document.getElementById('dnp-wrap')?.remove();printModelSummary(${sel?'true':'false'})`,'📊','דוח מרוכז לפי דגם'+(sel?' — רק המסומנות':' — כל שבסינון'),'שורה לכל דגם עם כל הכמות: תפירה, ושורה לגזירה אם יש',!(sel||all))}
+    ${b(`document.getElementById('dnp-wrap')?.remove();printModelSummary(${sel?'true':'false'},true)`,'💬','שלח דוח מרוכז בוואטסאפ'+(sel?' — רק המסומנות':' — כל שבסינון'),'PDF ללקוח — אותו דוח לפי דגם',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printProforma(${sel?'true':'false'})`,'🧾','חשבונית עסקה'+(sel?' — רק המסומנות':' — כל שבסינון'),'מספר חשבונית + מע"מ '+(S.settings?.vatPct??18)+'% · ללקוח אחד',!(sel||all))}
     ${b(`document.getElementById('dnp-wrap')?.remove();printSettlement(${sel?'true':'false'},true)`,'📋','רשימה בלי מחירים'+(sel?' — רק המסומנות':' — כל שבסינון'),'כמויות, חבילות ואריזה — לנהג / למחסן',!(sel||all))}
     <button class="btn" style="width:100%;font-size:14px;margin-top:4px" onclick="document.getElementById('dnp-wrap')?.remove()">ביטול</button>
