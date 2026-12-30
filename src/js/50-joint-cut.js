@@ -16,8 +16,12 @@ const _crJClean=l=>(Array.isArray(l)?l:[]).filter(j=>j&&CR_JK.includes(j.k)&&j.p
 function _crOrds(){const p=_crPr(_cr?.pid),l=[{k:'',pid:String(p?.id||''),prod:String(p?.prod||'')},..._crJ()];
   return l.map(o=>{const q=_crPr(o.pid),n=parseInt(q?.orderNo,10)||0;return{...o,q,n:o.prod+(n&&l.some(x=>x!==o&&x.prod===o.prod)?' #'+String(n).padStart(3,'0'):'')};});}
 const _crON=k=>_crOrds().find(o=>o.k===k)?.n||'?';
+// 👕 (30/12/2026) המידה כמו בכרטיס של אותה הזמנה — M/L כשמסומן "מידות באותיות". תצוגה בלבד: המפתחות והכמויות נשארים ספרות
+const _crSzL=s=>szLbl(_crDg(s),_crPr(_crOK(s)?_crJ().find(j=>j.k===_crOK(s))?.pid:_cr?.pid));
+// כותרת עמודה בטבלה לכל ההזמנות: השמות של הספרה בהזמנות שיש בהן את המידה ("M", או "2/M" כששונה ביניהן)
+const _crSzH=d=>{const u=k=>_cr.need.some(x=>String(x.s)===k&&+x.n>0)||_cr.markers.some(m=>_crSzN(m,k)>0),O=_crOrds(),l=O.filter(o=>u(o.k+d));return[...new Set((l.length?l:O).map(o=>_crSzL(o.k+d)))].join('/');};
 // שם מידה להצגה (מנוקה ל-HTML): "3", ובגזירה משותפת "14764 · 3"
-const _crSL=s=>_crJ().length?'<bdi>'+esc(_crON(_crOK(s)))+' / '+esc(_crDg(s))+'</bdi>':esc(s);
+const _crSL=s=>_crJ().length?'<bdi>'+esc(_crON(_crOK(s)))+' / '+esc(_crSzL(s))+'</bdi>':esc(_crSzL(s));
 // יחידות לפי הזמנה מ-{מידה:יחידות}: {all,a,b…}
 function _crUG(u){const g={all:0};Object.entries(u||{}).forEach(([s,n])=>{const k=_crOK(s)||'a';g[k]=(g[k]||0)+n;g.all+=n;});return g;}
 // מטר סרט לכל הזמנה: סרט של הזמנה אחת — אליה; סרט משותף — לפי היחידות

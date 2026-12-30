@@ -477,20 +477,20 @@ const _CR_SZ_NEXT={0:1,1:2,2:0.5,0.5:0};
 function crTogSz(mi,s){const n=_CR_SZ_NEXT[_crSzN(_cr.markers[mi],s)]??0;_crSetSz(mi,s,n);renderCutReport();}
 const _crNL=n=>+n===0.5?'×½':+n>1?'×'+n:'';
 // "0–5" / "2–3" / "1,3,5" (+ ×2 למידה שמופיעה פעמיים)
-function _crSzTxt(m){if(_crJ().length)return _crSzJ(m,_crSzTxt1);return _crSzTxt1(m);}
+function _crSzTxt(m){if(_crJ().length)return _crSzJ(m,_crSzTxt1);return _crSzTxt1(m,_crSzL);}
 // 🔗 גזירה משותפת: "14830: 2–3 | 14764: 1–3"
-const _crSzJ=(m,f)=>_crOrds().map(o=>[o.n,f({sz:(m.sz||[]).filter(z=>_crOK(z.s)===o.k).map(z=>({s:_crDg(z.s),n:z.n}))})]).filter(x=>x[1]).map(x=>esc(x[0])+': '+x[1]).join(' | ');
-function _crSzTxt1(m){const z=(m.sz||[]).filter(x=>+x.n>0).map(x=>({s:+x.s,n:+x.n})).sort((a,b)=>a.s-b.s);if(!z.length)return '';
+const _crSzJ=(m,f)=>_crOrds().map(o=>[o.n,f({sz:(m.sz||[]).filter(z=>_crOK(z.s)===o.k).map(z=>({s:_crDg(z.s),n:z.n}))},d=>_crSzL(o.k+d))]).filter(x=>x[1]).map(x=>esc(x[0])+': '+x[1]).join(' | ');
+function _crSzTxt1(m,L){const z=(m.sz||[]).filter(x=>+x.n>0).map(x=>({s:+x.s,n:+x.n})).sort((a,b)=>a.s-b.s);if(!z.length)return '';
   const run=z.every((x,i)=>!i||x.s===z[i-1].s+1)&&z.every(x=>x.n===1);
-  return run&&z.length>1?z[0].s+'–'+z[z.length-1].s:z.map(x=>x.s+_crNL(x.n)).join(',');}
+  return run&&z.length>1?L(z[0].s)+'–'+L(z[z.length-1].s):z.map(x=>L(x.s)+_crNL(x.n)).join(',');}
 // בהדפסה — כל המידות במפורש ("0-1-2-3-4-5" ולא "0–5"), בקשת המשתמש 24/11/2026
-const _crSzAll=m=>_crJ().length?_crSzJ(m,_crSzAll1):_crSzAll1(m);
-const _crSzAll1=m=>(m.sz||[]).filter(x=>+x.n>0).sort((a,b)=>+a.s-+b.s).map(x=>x.s+_crNL(x.n)).join('-');
+const _crSzAll=m=>_crJ().length?_crSzJ(m,_crSzAll1):_crSzAll1(m,_crSzL);
+const _crSzAll1=(m,L)=>(m.sz||[]).filter(x=>+x.n>0).sort((a,b)=>+a.s-+b.s).map(x=>L(x.s)+_crNL(x.n)).join('-');
 const _crLayN=(o,k)=>+((o.lay||[]).find(x=>x.k===k)?.n)||0;
 function _crSetLay(ri,k,v){const o=_cr.rolls[ri];const n=Math.max(0,parseInt(v)||0);
   o.lay=(o.lay||[]).filter(x=>x.k!==k);if(n)o.lay.push({k,n});crCalcView();}
 function crAddSize(){
-  const s=(prompt('מספר המידה (ספרה אחת) · رقم المقاس')||'').trim();
+  const s=szDigit(prompt('מספר המידה (ספרה אחת, או S/M/L) · رقم المقاس')||'');
   if(!/^\d$/.test(s)){if(s)alert('מידה = ספרה אחת · المقاس رقم واحد');return;}
   _crOrds().forEach(o=>{if(!_cr.sizes.includes(o.k+s))_cr.sizes.push(o.k+s);});_cr.sizes.sort();
   renderCutReport();
@@ -571,7 +571,7 @@ function renderCutReport(){
       ${_cr.markers.length>1?`<button class="btn" style="font-size:12px" onclick="crDelMarker(${mi})">✕</button>`:''}
     </div>
     <div style="font-size:12px;color:var(--txt3);margin-bottom:4px">המידות שנכנסות · المقاسات <bdi dir="ltr" style="color:var(--txt)">${_crSzTxt(m)}</bdi> <span style="font-size:11px">(לחיצה נוספת = ×2, ועוד = ½ — שתי פרסות ליחידה)</span></div>
-    ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>{const n=_crSzN(m,s);return`<button type="button" onclick="crTogSz(${mi},'${s}')" style="min-width:42px;padding:8px 4px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid ${n?'var(--green-txt)':'var(--brd)'};background:${n?'var(--green-bg)':'var(--bg)'};color:${n?'var(--green-txt)':'var(--txt3)'}">${esc(_crDg(s))}${n&&n!==1?'<sup>'+_crNL(n)+'</sup>':''}</button>`;}).join('')}</div>`).join('')}
+    ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>{const n=_crSzN(m,s);return`<button type="button" onclick="crTogSz(${mi},'${s}')" style="min-width:42px;padding:8px 4px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid ${n?'var(--green-txt)':'var(--brd)'};background:${n?'var(--green-bg)':'var(--bg)'};color:${n?'var(--green-txt)':'var(--txt3)'}">${esc(_crSzL(s))}${n&&n!==1?'<sup>'+_crNL(n)+'</sup>':''}</button>`;}).join('')}</div>`).join('')}
   </div>`).join('');
   const rolls=_cr.rolls.map((o,ri)=>`<div style="${box}">
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
@@ -609,7 +609,7 @@ function renderCutReport(){
     <div style="font-size:14px;font-weight:700">🎯 כמה צריך לגזור · المطلوب</div>
     <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">לפי ההזמנה — מכל מידה, בכל צבע.</div>
     ${_crCols().map(col=>`<div style="${box}"><div style="font-size:13px;font-weight:700;margin-bottom:4px">${_crColName(col)}</div>
-      ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--txt3)">${esc(_crDg(s))}
+      ${_crOrds().map(O=>`${J?`<div style="font-size:12px;font-weight:700;margin:4px 0 2px">${esc(O.n)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:4px">${_cr.sizes.filter(s=>_crOK(s)===O.k).map(s=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--txt3)">${esc(_crSzL(s))}
         <input type="number" min="0" inputmode="numeric" value="${_crNeed(col,s)||''}" placeholder="0" oninput="_crSetNeed('${col}','${s}',this.value)" style="${inp};width:46px;padding:7px 2px;text-align:center"/></label>`).join('')}</div>`).join('')}</div>`).join('')}
     <select onchange="crAddNeedCol(this.value)" style="${fld};margin-bottom:12px"><option value="">➕ צבע · لون</option>${Object.entries(COLORS).filter(([k])=>!_crCols().includes(k)).map(([k,v])=>`<option value="${k}">${k} · ${esc(v)} · ${esc(COLORS_AR?.[k]||'')}</option>`).join('')}</select>
     <div style="font-size:14px;font-weight:700">📐 ציור ומדרגות · الرسمة والدرجات</div>
@@ -760,7 +760,7 @@ function crCalcView(){
   const th='padding:3px 6px';
   el.innerHTML=tot?`<div style="border:1px solid var(--green-txt);border-radius:10px;padding:10px">
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">📊 סיכום · الملخص</div>
-    <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><tr><th style="text-align:right;${th}">צבע</th>${sizes.map(s=>`<th style="${th}">${esc(s)}</th>`).join('')}<th style="${th}">סה"כ</th></tr>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><tr><th style="text-align:right;${th}">צבע</th>${sizes.map(s=>`<th style="${th}">${esc(_crSzH(s))}</th>`).join('')}<th style="${th}">סה"כ</th></tr>
     ${cols.flatMap(col=>_crOrds().map(O=>{let t=0;return`<tr style="border-top:1px solid var(--brd)"><td style="${th};white-space:nowrap">${J?`<b>${esc(O.n)}</b> · `:''}${_crColName(col)}</td>${sizes.map(s=>{const n=c.units[O.k+s+'|'+col]||0;t+=n;return`<td style="text-align:center;${th}">${n||'—'}</td>`;}).join('')}<td style="text-align:center;${th}"><b>${t}</b></td></tr>`;})).join('')}</table></div>
     <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>${_crShareHtml(c)}</div>`:'';
 }
@@ -794,7 +794,7 @@ function _crHtml(p,sub){
       ${steps.map(m=>`<td>${_crLayN(o,m.id)||''}</td>`).join('')}<td><b>${_crM(x.used)}</b>${x.strip?`<div class="s">סרט ${x.strip.toFixed(3)}</div>`:''}</td><td>${x.bad?_crM(x.bad):''}</td>
       <td${(+o.m>0||x.meas?x.left:_crEst(o,x,RC(o))?.left)<0?' class="neg"':''}>${x.fin?'נגמר':x.meas?_crM(x.left)+'<div class="s">נמדד</div>':o.m!==''&&+o.m>0?_crM(x.left):(e=>e?'<bdi dir="ltr">~'+_crM(e.left)+'</bdi>':'')(_crEst(o,x,RC(o)))}${_crDstTxt(o)?'<div class="s">'+esc(_crDstTxt(o))+'</div>':''}</td>${hasFin?`<td${x.short>0?' class="neg"':''}>${(x.fin||x.meas)&&Math.abs(x.short)>=0.005?(x.short<0?'+':'')+_crM(Math.abs(x.short)):''}</td>`:''}<td><b>${x.tot}</b></td>${hasKg?(k=>k?`<td>${k.kpu}</td><td>${k.mpk}</td>`:'<td></td><td></td>')(o.fin||+o.m>0?_crKg([x],[o]):null):''}</tr>`).join('')}</table>${rolls.some(({o,x})=>_crEst(o,x,RC(o)))?`<div class="note">~ שארית משוערת לפי משקל — ${[...new Set(rolls.filter(({o,x})=>_crEst(o,x,RC(o))).map(({o})=>o.color))].map(col=>{const r=_crR(c,col);return cn(col)+': '+r.r.toFixed(3)+" מ' לק\"ג"+(r.src?' (לפי '+esc(r.src)+')':'');}).join(' · ')}</div>`:''}`:'';
   let gt=0,gn=0;
-  const sumTbl=cols.length?`<h3>סיכום לפי צבע ומידה (נגזר / צריך)</h3><table><tr>${J?'<th>הזמנה</th>':''}<th>צבע</th>${sizes.map(s=>`<th>${esc(s)}</th>`).join('')}<th>סה"כ</th></tr>
+  const sumTbl=cols.length?`<h3>סיכום לפי צבע ומידה (נגזר / צריך)</h3><table><tr>${J?'<th>הזמנה</th>':''}<th>צבע</th>${sizes.map(s=>`<th>${esc(_crSzH(s))}</th>`).join('')}<th>סה"כ</th></tr>
     ${cols.flatMap(col=>O.map(o=>{let t=0,tn=0;const tds=sizes.map(s=>{const n=c.units[o.k+s+'|'+col]||0,nd=_crNeed(col,o.k+s);t+=n;tn+=nd;
       return`<td${nd&&n<nd?' class="neg"':''}>${n}${nd?`<span class="s"> / ${nd}</span>`:''}</td>`;}).join('');gt+=t;gn+=tn;
       return`<tr>${J?`<td><b>${esc(o.n)}</b></td>`:''}<td>${cn(col)}</td>${tds}<td><b>${t}</b>${tn?`<span class="s"> / ${tn}</span>`:''}</td></tr>`;})).join('')}</table>`:'';
