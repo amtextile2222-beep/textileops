@@ -518,7 +518,8 @@ function _crKgLine(o,x,RR){const R=RR.r,e=_crEst(o,x,R);
 // כבר יש בו פרסות ⇒ רק המטר מתעדכן. בוטל/הוחלף יעד ⇒ נמחק משם רק אם עוד לא נפרס בו כלום.
 const CR_DST={ord:'↪ ממשיך להזמנה אחרת · لطلبية أخرى',ret:'↩ מוחזר ללקוח · يرجع للزبون',stk:'🏭 נשאר במפעל — מלאי לקוח · مخزون الزبون'};
 const _crOrdLbl=q=>q?q.prod+((parseInt(q.orderNo,10)||0)?' #'+String(q.orderNo).padStart(3,'0'):'')+(q.name?' · '+q.name:''):'';
-const _crDstOrders=p=>(S.products||[]).filter(q=>q.cust===p.cust&&String(q.id)!==String(p.id)&&!q.departedAt&&!q.isSample&&!(_cr?.joint||[]).some(j=>j.pid===String(q.id))).sort((a,b)=>(+b.id||0)-(+a.id||0)).slice(0,60);
+const _crNewK=q=>+q.createdAt||+String(q.id).replace(/\D/g,'')||0; // החדשות קודם (המזהה מתחיל ב-p ⇒ לא מספר; קודם ההזמנות החדשות נחתכו מהרשימה)
+const _crDstOrders=p=>(S.products||[]).filter(q=>q.cust===p.cust&&String(q.id)!==String(p.id)&&!q.departedAt&&!q.isSample&&!(_cr?.joint||[]).some(j=>j.pid===String(q.id))).sort((a,b)=>_crNewK(b)-_crNewK(a)).slice(0,60);
 function _crLeftOf(o,x,R){if(o.fin)return 0;if(+o.m>0||x.meas)return x.left;const e=_crEst(o,x,R);return e?e.left:null;}
 function _crDstTxt(o){if(!o.dst||o.fin)return '';if(o.dst!=='ord')return CR_DST[o.dst].split(' · ')[0];
   const q=(S.products||[]).find(x=>String(x.id)===String(o.dstPid));return '↪ להזמנה '+(q?_crOrdLbl(q):'?');}
