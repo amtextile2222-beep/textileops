@@ -1354,7 +1354,7 @@ body{font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
     <div class="g4" style="margin-bottom:1rem">
       <div class="card"><div class="mlbl">עלות ייצור כוללת</div><div class="mval" id="cost-total">—</div><div class="msub">בטווח הנבחר</div><div id="cost-full"></div></div>
       <div class="card"><div class="mlbl">עלות שכר עובדים</div><div class="mval" id="cost-wages">—</div><div class="msub">בטווח הנבחר</div></div>
-      <div class="card"><div class="mlbl">עלות הוצאות</div><div class="mval" id="cost-overhead">—</div><div class="msub">קבועות + משתנות</div></div>
+      <div class="card"><div class="mlbl">עלות הוצאות</div><div class="mval" id="cost-overhead">—</div><div class="msub">קבועות + משתנות + הובלות</div></div>
       <div class="card"><div class="mlbl">עלות ממוצעת למשימה</div><div class="mval" id="cost-avg">—</div><div class="msub">בטווח הנבחר</div></div>
     </div>
 
@@ -17131,6 +17131,9 @@ function initCostsPage(){
   renderCostMonths();
   renderOverheadResult();
   calcCosts();
+  // 🚛 חודשים שממתינים לסגירה — ההובלות שלהם נטענות ואז הרשימה מתעדכנת
+  (async()=>{const l=(_partialCostMonths||[]).map(p=>p.month).filter(m=>m>=TR_COST_FROM);
+    if(!l.length)return;for(const m of l)await trLoadMonth(m);renderCostMonths();})();
 }
 
 function setCostRange(r){
@@ -18116,6 +18119,7 @@ function renderCostMonths(){
       <b style="font-size:12px">⏳ ${esc(p.month)} — ממתין לסגירה</b>
       <br>📄 הוצאות משתנות: <b>₪${Math.round(p.vars).toLocaleString()}</b>${p.shifted>0?` <span class="badge gray" style="font-size:10px">כולל ₪${Math.round(p.shifted).toLocaleString()} שנזקפו מחודש אחר</span>`:''}
       <br>💸 הוצאות יומיות: <b>₪${Math.round(p.wexp).toLocaleString()}</b>
+      ${!p.trOk?'<br>🚛 הובלות: ⏳ עוד לא נטענו':p.tr>0?`<br>🚛 הובלות (אוטומטי): <b>₪${Math.round(p.tr).toLocaleString()}</b>${p.trWait?` <span style="color:var(--amber-txt)">· ${p.trWait} תעודות עוד לא סומנו "יצא ללקוח"</span>`:''}${p.trBad?' <span style="color:var(--amber-txt)">· ⚠ יש הובלות בלי מוביל/מחיר</span>':''}`:''}
       <br>סה"כ נרשם: <b style="color:var(--blue-txt);font-size:12px">₪${Math.round(p.total).toLocaleString()}</b>
       ${p.low?`<br><span style="color:var(--red-txt)">🔴 נמוך מ-${Math.round(PARTIAL_MONTH_RATIO*100)}% מממוצע החודשים הסגורים (₪${Math.round(p.avg).toLocaleString()}) — בדוק שכל חשבוניות סוף החודש הוזנו.</span>`:''}
       <br><button class="btn success" style="font-size:11px;padding:4px 8px;margin-top:4px" onclick="approveCostMonth('${escj(p.month)}')">✅ אשר וסגור את ${esc(p.month)}</button>
@@ -18163,7 +18167,10 @@ function recordedExpenseSum(month){
     .reduce((s,e)=>s+Number(e.amount||0),0);
   const shifted=ve.filter(e=>e.month&&e.month!==String(e.date||'').slice(0,7))
     .reduce((s,e)=>s+Number(e.amount||0),0);
-  return {vars,wexp,shifted,total:vars+wexp};
+  // 🚛 הובלות אוטומטיות (מ-TR_COST_FROM): trOk=false ⇒ עוד לא נטענו ואסור לסגור את החודש
+  const need=month>=TR_COST_FROM&&!_trManual(month),mc=_trMoCache[month];
+  const tr=need&&mc?mc.total:0;
+  return {vars,wexp,shifted,tr,trOk:!need||!!mc,trWait:need&&mc?mc.waiting:0,trBad:!!(need&&mc&&(mc.noCar||mc.noPrice)),total:vars+wexp+tr};
 }
 // ממוצע החודשים שכבר אושרו — הבסיס להשוואה מול סכום שנאסף אוטומטית
 function knownMonthsAvg(exclude){
@@ -18174,9 +18181,13 @@ function knownMonthsAvg(exclude){
 // (שכר דירה, חשבונות, רו"ח ומיסים לא עוברים בלשונית) ⇒ סכום נמוך משמעותית
 // מהחודשים הידועים הוא סימן לאיסוף חלקי, לא לחודש זול.
 const PARTIAL_MONTH_RATIO=0.6;
-function autoFillCostMonth(){
+const _trCloseTxt=r=>(r.tr>0?'  🚛 הובלות (אוטומטי): ₪'+Math.round(r.tr).toLocaleString()+'\n':'')
+  +(r.trWait?'  ⏳ '+r.trWait+' תעודות עוד לא סומנו "🚚 יצא ללקוח" — ההובלה שלהן לא נכללת\n':'')
+  +(r.trBad?'  ⚠️ יש הובלות בלי מוביל או בלי מחיר — בדוק בחלון ההובלות\n':'');
+async function autoFillCostMonth(){
   const month=document.getElementById('cm-month')?.value;
   if(!month){alert('בחר חודש');return;}
+  if(!await trLoadMonth(month)){alert('⚠ לא ניתן לטעון את ההובלות של '+month+' — בדוק חיבור ונסה שוב. שום דבר לא נשמר.');return;}
   const r=recordedExpenseSum(month);
   if(!r.total){alert('לא נמצאו הוצאות רשומות בחודש '+month);return;}
   const ex=(S.costs.costMonths||[]).find(m=>m.month===month);
@@ -18184,7 +18195,7 @@ function autoFillCostMonth(){
   let msg='הוצאות שנרשמו במערכת בחודש '+month+':\n'
     +'  📄 הוצאות משתנות: ₪'+r.vars.toLocaleString()
     +(r.shifted>0?' (מהן ₪'+Math.round(r.shifted).toLocaleString()+' חשבוניות שנזקפו לחודש הזה)':'')+'\n'
-    +'  💸 הוצאות יומיות: ₪'+r.wexp.toLocaleString()+'\n'
+    +'  💸 הוצאות יומיות: ₪'+r.wexp.toLocaleString()+'\n'+_trCloseTxt(r)
     +'  ────────────────\n'
     +'  סה"כ: ₪'+r.total.toLocaleString()+'\n\n';
   if(ex)msg+='⚠️ החודש כבר מוזן: ₪'+Number(ex.variableTotal||0).toLocaleString()
@@ -18263,13 +18274,15 @@ function ensureAutoCostMonths(){
   }
 }
 // אישור המנהל — רק כאן החודש באמת נסגר ונכנס לתקורה
-function approveCostMonth(mo){
+async function approveCostMonth(mo){
+  if(!await trLoadMonth(mo)){alert('⚠ לא ניתן לטעון את ההובלות של '+mo+' — בדוק חיבור ונסה שוב. החודש לא נסגר.');return;}
+  ensureAutoCostMonths(); // הסכום אחרי טעינת ההובלות
   const p=(_partialCostMonths||[]).find(x=>x.month===mo);
   if(!p){alert('החודש כבר נסגר או שאין לו הוצאות רשומות');return;}
   let msg='לסגור את '+mo+' בסך ₪'+Math.round(p.total).toLocaleString()+'?\n\n'
     +'  📄 הוצאות משתנות: ₪'+Math.round(p.vars).toLocaleString()
     +(p.shifted>0?' (מהן ₪'+Math.round(p.shifted).toLocaleString()+' חשבוניות שנזקפו לחודש הזה)':'')+'\n'
-    +'  💸 הוצאות יומיות: ₪'+Math.round(p.wexp).toLocaleString()+'\n\n';
+    +'  💸 הוצאות יומיות: ₪'+Math.round(p.wexp).toLocaleString()+'\n'+_trCloseTxt(p)+'\n';
   if(p.low)msg+='🔴 הסכום נמוך מ-'+Math.round(PARTIAL_MONTH_RATIO*100)+'% מממוצע החודשים הסגורים (₪'
     +Math.round(p.avg).toLocaleString()+').\nבדוק שכל חשבוניות סוף החודש כבר הוזנו.\n\n';
   msg+='הסכום ייכנס לחישוב התקורה ולכל הדוחות.';
@@ -18380,8 +18393,18 @@ async function calcCosts(){
   (S.workerExpenses||[]).forEach(e=>{
     if(e.date>=from&&e.date<=to)_expItems.push({date:e.date,desc:e.desc||'',who:e.workerName||'',amount:Number(e.amount||0),src:'wrk',on:!!byDay[e.date]});
   });
+  // 🚛 הובלות (30/12/2026) — הסכום של הטווח מחלון ההובלות, על ימי העבודה של אותו חודש בטווח (לא לפי יום היציאה:
+  //    יציאה ביום בלי משימות הייתה נעלמת). חודש עם הובלה ידנית ⇒ לא נוסף
+  let _tr=[],_trErr=false;
+  try{_tr=await trCostRange(from,to);}catch(e){_trErr=true;}
+  _tr.forEach(x=>{
+    if(x.manual||!(x.total>0))return;
+    const ds=Object.keys(byDay).filter(d=>d.slice(0,7)===x.m);
+    ds.forEach(d=>{varByDay[d]=(varByDay[d]||0)+x.total/ds.length;});
+    x.by.forEach(b=>{if(b.cost>0)_expItems.push({date:ds.slice().sort().pop()||x.m+'-01',desc:'הובלות '+x.m+' · '+trCarName(b.c),amount:b.cost,src:'tr',on:ds.length>0});});
+  });
   _expItems.sort((a,b)=>a.date.localeCompare(b.date));
-  S._costExp={fixDaily:S.costs.fixedDaily||0,mFix:_mFix,
+  S._costExp={tr:_tr,trErr:_trErr,fixDaily:S.costs.fixedDaily||0,mFix:_mFix,
     months:Object.keys(_mDen).sort().map(m=>({m,..._mDen[m],tot:_mDen[m].days*dayFixedOf(m+'-01')})),items:_expItems};
 
   // ─── שעות נוכחות לכל עובד לפי יום ───
@@ -18751,11 +18774,14 @@ function renderCostTab(){
       +(X.fixDaily?`<br>כולל ₪${X.fixDaily} ליום`:'');
     const on=X.items.filter(i=>i.on), off=X.items.filter(i=>!i.on);
     const sum=a=>a.reduce((s,i)=>s+i.amount,0);
-    const varTot=sum(on.filter(i=>i.src==='var')), wrkTot=sum(on.filter(i=>i.src==='wrk'));
+    const varTot=sum(on.filter(i=>i.src==='var')), wrkTot=sum(on.filter(i=>i.src==='wrk')), trTot=sum(on.filter(i=>i.src==='tr'));
+    const trNote=(X.trErr?['⚠ ההובלות לא נטענו — הסכום כאן בלי הובלות. בדוק חיבור ולחץ "חשב" שוב.']:[]).concat((X.tr||[]).flatMap(x=>x.manual?(x.total>0?[`🚛 ${x.m}: רשומה הובלה ידנית (${fmt(x.manual)}) ⇒ הסכום האוטומטי (${fmt(x.total)}) לא נוסף. למעבר לאוטומטי — מחק את הרישום הידני.`]:[]):[
+      ...(x.waiting?[`⏳ ${x.m}: ${x.waiting} תעודות עוד לא סומנו "🚚 יצא ללקוח" — ההובלה שלהן תיכנס כשיסומנו.`]:[]),
+      ...(x.noCar?[`⚠ ${x.m}: ${x.noCar} הובלות בלי מוביל — לא נספרו.`]:[]),...(x.noPrice?[`⚠ ${x.m}: יש סוג הובלה בלי מחיר — לא נספר.`]:[])]));
     const th='padding:8px 6px', td='padding:7px 6px';
     const rowsOf=a=>a.map(i=>`<tr style="border-bottom:0.5px solid var(--b)">
         <td style="${td};white-space:nowrap">${i.date}</td>
-        <td style="${td}">${i.src==='wrk'?'🧾 עובד':'📄 משתנה'}</td>
+        <td style="${td}">${i.src==='wrk'?'🧾 עובד':i.src==='tr'?'🚛 הובלות':'📄 משתנה'}</td>
         <td style="${td}">${esc(i.desc)}${i.who?` <span style="color:var(--txt3);font-size:11px">· ${esc(i.who)}</span>`:''}</td>
         <td style="${td};font-weight:600">${fmt(i.amount)}</td></tr>`).join('');
     const tbl=(a,emp)=>a.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
@@ -18794,8 +18820,10 @@ function renderCostTab(){
         <div style="background:var(--bg2);border-radius:var(--r);padding:8px 10px"><div style="font-size:11px;color:var(--txt3)">⚙️ קבועות</div><div style="font-weight:700">${fmt(fixTot)}</div><div style="font-size:11px;color:var(--txt3)">${fixSub}</div></div>
         <div style="background:var(--bg2);border-radius:var(--r);padding:8px 10px"><div style="font-size:11px;color:var(--txt3)">📄 משתנות (ידני)</div><div style="font-weight:700">${fmt(varTot)}</div></div>
         <div style="background:var(--bg2);border-radius:var(--r);padding:8px 10px"><div style="font-size:11px;color:var(--txt3)">🧾 הוצאות עובדים</div><div style="font-weight:700">${fmt(wrkTot)}</div></div>
-        <div style="background:var(--bg2);border-radius:var(--r);padding:8px 10px"><div style="font-size:11px;color:var(--txt3)">סה"כ הוצאות</div><div style="font-weight:700;color:var(--blue-txt)">${fmt(fixTot+varTot+wrkTot)}</div></div>
+        <div style="background:var(--bg2);border-radius:var(--r);padding:8px 10px"><div style="font-size:11px;color:var(--txt3)">🚛 הובלות (אוטומטי)</div><div style="font-weight:700">${X.trErr?'⚠':fmt(trTot)}</div></div>
+        <div style="background:var(--bg2);border-radius:var(--r);padding:8px 10px"><div style="font-size:11px;color:var(--txt3)">סה"כ הוצאות</div><div style="font-weight:700;color:var(--blue-txt)">${fmt(fixTot+varTot+wrkTot+trTot)}</div></div>
       </div>
+      ${trNote.map(t=>`<div style="font-size:12px;color:var(--amber-txt);margin-bottom:6px">${esc(t)}</div>`).join('')}
       <div class="sec" style="font-size:13px">הוצאות שנזקפו (${on.length})</div>
       ${tbl(on,'אין הוצאות משתנות בטווח')}
       ${off.length?`<div class="sec" style="font-size:13px;margin-top:1rem;color:var(--amber-txt)">⚠️ לא נזקפו — יום בלי משימות (${fmt(sum(off))})</div>
@@ -24761,13 +24789,13 @@ async function _trLoadIntake(from,to,force){
   _trIntake=sn.docs.map(d=>d.data()).filter(x=>x&&x.id);_trIntakeKey=key;
 }
 // 🧮 (19/12/2026) החישוב לפי מוביל — משותף לחלון ההובלות וללשונית רואה החשבון (acLoad). דורש _trLoadIntake(from,to) לפני
-function _trCompute(from,to,cf){
+function _trCompute(from,to,cf,intake){
   const okCar=x=>{const l=trCarsOf(x);return !cf||(cf==='_none'?!l.length:l.includes(cf));};
   const allR=allDeliveryNotes().map(r=>({...r,day:trShipDay(r.p,r.s)}));
   const waiting=allR.filter(r=>!r.day&&String(r.s.date||'').slice(0,10)>=from&&String(r.s.date||'').slice(0,10)<=to).length; // תעודה בטווח שעוד לא יצאה
   const outs=allR.filter(r=>r.day&&r.day>=from&&r.day<=to&&okCar(r.s))
     .map(r=>({...r,q:trShipQty(r.s)})).sort((a,b)=>b.day.localeCompare(a.day)||(+b.s.no||0)-(+a.s.no||0));
-  const ins=_trIntake.filter(x=>okCar(x)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(+b.at||0)-(+a.at||0));
+  const ins=(intake||_trIntake).filter(x=>okCar(x)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(+b.at||0)-(+a.at||0));
   // סיכום לפי מוביל
   const by={};const g=c=>by[c]||(by[c]={out:_trZero(),in:_trZero(),nOut:0,nIn:0});
   // 🚛🚛 הובלה דרך שני מובילים ⇒ נספרת אצל כל אחד מהם (כל אחד לפי המחירון שלו). בסינון מוביל — רק הוא
@@ -24785,6 +24813,41 @@ function _trCompute(from,to,cf){
 }
 // לתשלום למוביל c: מחירון × כמויות (יצא+נכנס) + תוספות הגעה ללקוח
 function _trCarCost(c,x,vs){const all=_trSum(_trSum(_trZero(),x.out),x.in);return c?_trCost(c,all)+vs.reduce((s,v)=>s+v.n*v.a,0):0;}
+// 💰 (30/12/2026, בקשת המשתמש) ההובלות נכנסות לבד לדף העלויות (19-costs) — אותו סכום כמו "לתשלום" בחלון ההובלות.
+// מ-TR_COST_FROM; חודש שהמנהל רשם בו הובלה ב"הוצאות משתנות" (לפי חודש השיוך) ⇒ האוטומטי לא נוסף, שלא ייספר פעמיים.
+const TR_COST_FROM='2026-12';
+const _trManual=m=>(S.costs.variableExpenses||[]).filter(e=>vexpMonth(e)===m&&/הובל|מוביל|نقل/.test(e.desc||'')).reduce((s,e)=>s+Number(e.amount||0),0);
+var _trMoCache={}; // {חודש: תוצאת trCostRange לחודש שלם} — לסגירת חודש (recordedExpenseSum סינכרונית)
+// ⇒ [{m,total,by:[{c,cost}],waiting,noCar,noPrice,manual}] לכל חודש בטווח. כשל בקריאה ⇒ זורק (לא 0 בשקט)
+async function trCostRange(from,to){
+  if(from<TR_COST_FROM+'-01')from=TR_COST_FROM+'-01';
+  if(from>to)return [];
+  if(!db||!S.fbConnected)throw new Error('offline');
+  const d=await fbGet('adminSettings','transport');
+  if(d){_trPrices=d.p||{};_trTrips=Array.isArray(d.trip)?d.trip:[];_trNoTrip=Array.isArray(d.noTrip)?d.noTrip:[];}
+  const{collection,getDocs,query,where}=window._fb;
+  const sn=await getDocs(query(collection(db,'intake'),where('date','>=',from),where('date','<=',to)));
+  if(sn.metadata?.fromCache)throw new Error('offline'); // מהמטמון ⇒ אולי חלקי
+  const all=sn.docs.map(x=>x.data()).filter(x=>x&&x.id);
+  const res=[];
+  for(let[y,mo]=from.split('-').map(Number);;){
+    const m=y+'-'+pad2(mo);if(m>to.slice(0,7))break;
+    const a=from>m+'-01'?from:m+'-01',b=to<m+'-31'?to:m+'-31';
+    const r=_trCompute(a,b,'',all.filter(x=>x.date>=a&&x.date<=b));
+    const by=r.keys.filter(Boolean).map(c=>({c,cost:_trCarCost(c,r.by[c],r.visits(c))}));
+    const noPrice=r.keys.some(c=>c&&trK().some(([k])=>(r.by[c].out[k]||0)+(r.by[c].in[k]||0)>0&&!(+(_trPrices[c]||{})[k])));
+    const nc=r.by[''];
+    res.push({m,total:by.reduce((s,x)=>s+x.cost,0),by,waiting:r.waiting,noCar:nc?nc.nOut+nc.nIn:0,noPrice,manual:_trManual(m)});
+    if(++mo>12){mo=1;y++;}
+  }
+  return res;
+}
+// טוען את החודש השלם לסגירת חודש. false = הקריאה נכשלה ⇒ אסור לסגור (הסכום היה חסר בלי שרואים)
+async function trLoadMonth(m){
+  if(m<TR_COST_FROM||_trManual(m))return true;
+  try{_trMoCache[m]=(await trCostRange(m+'-01',m+'-31'))[0]||null;return !!_trMoCache[m];}
+  catch(e){delete _trMoCache[m];return false;}
+}
 async function renderTransport(force){
   const box=document.getElementById('tr-body');if(!box)return;
   const from=document.getElementById('tr-from')?.value||'0000',to=document.getElementById('tr-to')?.value||'9999',cf=document.getElementById('tr-car')?.value||'';

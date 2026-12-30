@@ -114,13 +114,13 @@ async function _trLoadIntake(from,to,force){
   _trIntake=sn.docs.map(d=>d.data()).filter(x=>x&&x.id);_trIntakeKey=key;
 }
 // 🧮 (19/12/2026) החישוב לפי מוביל — משותף לחלון ההובלות וללשונית רואה החשבון (acLoad). דורש _trLoadIntake(from,to) לפני
-function _trCompute(from,to,cf){
+function _trCompute(from,to,cf,intake){
   const okCar=x=>{const l=trCarsOf(x);return !cf||(cf==='_none'?!l.length:l.includes(cf));};
   const allR=allDeliveryNotes().map(r=>({...r,day:trShipDay(r.p,r.s)}));
   const waiting=allR.filter(r=>!r.day&&String(r.s.date||'').slice(0,10)>=from&&String(r.s.date||'').slice(0,10)<=to).length; // תעודה בטווח שעוד לא יצאה
   const outs=allR.filter(r=>r.day&&r.day>=from&&r.day<=to&&okCar(r.s))
     .map(r=>({...r,q:trShipQty(r.s)})).sort((a,b)=>b.day.localeCompare(a.day)||(+b.s.no||0)-(+a.s.no||0));
-  const ins=_trIntake.filter(x=>okCar(x)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(+b.at||0)-(+a.at||0));
+  const ins=(intake||_trIntake).filter(x=>okCar(x)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(+b.at||0)-(+a.at||0));
   // סיכום לפי מוביל
   const by={};const g=c=>by[c]||(by[c]={out:_trZero(),in:_trZero(),nOut:0,nIn:0});
   // 🚛🚛 הובלה דרך שני מובילים ⇒ נספרת אצל כל אחד מהם (כל אחד לפי המחירון שלו). בסינון מוביל — רק הוא
@@ -138,6 +138,41 @@ function _trCompute(from,to,cf){
 }
 // לתשלום למוביל c: מחירון × כמויות (יצא+נכנס) + תוספות הגעה ללקוח
 function _trCarCost(c,x,vs){const all=_trSum(_trSum(_trZero(),x.out),x.in);return c?_trCost(c,all)+vs.reduce((s,v)=>s+v.n*v.a,0):0;}
+// 💰 (30/12/2026, בקשת המשתמש) ההובלות נכנסות לבד לדף העלויות (19-costs) — אותו סכום כמו "לתשלום" בחלון ההובלות.
+// מ-TR_COST_FROM; חודש שהמנהל רשם בו הובלה ב"הוצאות משתנות" (לפי חודש השיוך) ⇒ האוטומטי לא נוסף, שלא ייספר פעמיים.
+const TR_COST_FROM='2026-12';
+const _trManual=m=>(S.costs.variableExpenses||[]).filter(e=>vexpMonth(e)===m&&/הובל|מוביל|نقل/.test(e.desc||'')).reduce((s,e)=>s+Number(e.amount||0),0);
+var _trMoCache={}; // {חודש: תוצאת trCostRange לחודש שלם} — לסגירת חודש (recordedExpenseSum סינכרונית)
+// ⇒ [{m,total,by:[{c,cost}],waiting,noCar,noPrice,manual}] לכל חודש בטווח. כשל בקריאה ⇒ זורק (לא 0 בשקט)
+async function trCostRange(from,to){
+  if(from<TR_COST_FROM+'-01')from=TR_COST_FROM+'-01';
+  if(from>to)return [];
+  if(!db||!S.fbConnected)throw new Error('offline');
+  const d=await fbGet('adminSettings','transport');
+  if(d){_trPrices=d.p||{};_trTrips=Array.isArray(d.trip)?d.trip:[];_trNoTrip=Array.isArray(d.noTrip)?d.noTrip:[];}
+  const{collection,getDocs,query,where}=window._fb;
+  const sn=await getDocs(query(collection(db,'intake'),where('date','>=',from),where('date','<=',to)));
+  if(sn.metadata?.fromCache)throw new Error('offline'); // מהמטמון ⇒ אולי חלקי
+  const all=sn.docs.map(x=>x.data()).filter(x=>x&&x.id);
+  const res=[];
+  for(let[y,mo]=from.split('-').map(Number);;){
+    const m=y+'-'+pad2(mo);if(m>to.slice(0,7))break;
+    const a=from>m+'-01'?from:m+'-01',b=to<m+'-31'?to:m+'-31';
+    const r=_trCompute(a,b,'',all.filter(x=>x.date>=a&&x.date<=b));
+    const by=r.keys.filter(Boolean).map(c=>({c,cost:_trCarCost(c,r.by[c],r.visits(c))}));
+    const noPrice=r.keys.some(c=>c&&trK().some(([k])=>(r.by[c].out[k]||0)+(r.by[c].in[k]||0)>0&&!(+(_trPrices[c]||{})[k])));
+    const nc=r.by[''];
+    res.push({m,total:by.reduce((s,x)=>s+x.cost,0),by,waiting:r.waiting,noCar:nc?nc.nOut+nc.nIn:0,noPrice,manual:_trManual(m)});
+    if(++mo>12){mo=1;y++;}
+  }
+  return res;
+}
+// טוען את החודש השלם לסגירת חודש. false = הקריאה נכשלה ⇒ אסור לסגור (הסכום היה חסר בלי שרואים)
+async function trLoadMonth(m){
+  if(m<TR_COST_FROM||_trManual(m))return true;
+  try{_trMoCache[m]=(await trCostRange(m+'-01',m+'-31'))[0]||null;return !!_trMoCache[m];}
+  catch(e){delete _trMoCache[m];return false;}
+}
 async function renderTransport(force){
   const box=document.getElementById('tr-body');if(!box)return;
   const from=document.getElementById('tr-from')?.value||'0000',to=document.getElementById('tr-to')?.value||'9999',cf=document.getElementById('tr-car')?.value||'';
