@@ -39,8 +39,10 @@ const CR_JBY={p:'לפי האחוז שנקבע',a:'לפי שטח החלקים (MR
 function _crShareHtml(c,pr){if(!_crJ().length)return'';const s=_crShare(c);if(!s.rows.some(r=>r.u))return'';
   if(pr)return`<h3>חלוקה בין ההזמנות (${CR_JBY[s.by]})</h3><table><tr><th>הזמנה</th><th>יח'</th><th>% מהבד</th><th>בד (מ')</th><th>מ' ליח'</th></tr>${s.rows.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td>${r.u}</td><td>${r.pc.toFixed(1)}%</td><td>${_crM(r.m)}</td><td>${r.u?_crM(r.m/r.u):''}</td></tr>`).join('')}</table>`;
   return`<div style="font-size:13px;margin-top:8px;border-top:1px solid var(--brd);padding-top:6px"><b>🔗 חלוקת הבד · توزيع القماش</b> <span style="font-size:12px;color:var(--txt3)">${CR_JBY[s.by]}</span>${s.rows.map(r=>`<div><b>${esc(r.n)}</b>: ${r.u} יח' · <b>${_crM(r.m)} מ'</b> (${r.pc.toFixed(1)}%)${r.u?' · '+_crM(r.m/r.u)+" מ' ליח'":''}</div>`).join('')}</div>`;}
+// ההזמנה כבר עברה את הגזירה ⇒ לא מוצעת לצירוף לציור
+const CR_PASTCUT=['sewing','buttons','clean','iron','pack'];
 // חלון הדוח: מי בציור, הוספה/הסרה, אחוז בד
-function _crJPanel(p,box,inp){const J=_crJ(),L=J.length<CR_JK.length?_crDstOrders(p).filter(q=>!_crHost(q)&&!(q.cutReport?.joint||[]).length):[];
+function _crJPanel(p,box,inp){const J=_crJ(),L=J.length<CR_JK.length?_crDstOrders(p).filter(q=>!_crHost(q)&&!(q.cutReport?.joint||[]).length&&!(q.cutReport?.rolls||[]).length&&!(q.stageLog||[]).some(e=>CR_PASTCUT.includes(e.id))):[];
   if(!J.length&&!L.length)return'';
   const add=L.length?`<select onchange="crJoin(this.value);this.value=''" style="${inp};width:100%;box-sizing:border-box"><option value="">🔗 ➕ הוסף הזמנה לאותו ציור · أضف طلبية لنفس الرسمة</option>${L.map(q=>`<option value="${esc(String(q.id))}">${esc(_crOrdLbl(q))}</option>`).join('')}</select>`:'';
   if(!J.length)return`<div style="margin-bottom:12px">${add}</div>`;

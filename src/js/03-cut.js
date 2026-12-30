@@ -519,7 +519,10 @@ function _crKgLine(o,x,RR){const R=RR.r,e=_crEst(o,x,R);
 const CR_DST={ord:'↪ ממשיך להזמנה אחרת · لطلبية أخرى',ret:'↩ מוחזר ללקוח · يرجع للزبون',stk:'🏭 נשאר במפעל — מלאי לקוח · مخزون الزبون'};
 const _crOrdLbl=q=>q?q.prod+((parseInt(q.orderNo,10)||0)?' #'+String(q.orderNo).padStart(3,'0'):'')+(q.name?' · '+q.name:''):'';
 const _crNewK=q=>+q.createdAt||+String(q.id).replace(/\D/g,'')||0; // החדשות קודם (המזהה מתחיל ב-p ⇒ לא מספר; קודם ההזמנות החדשות נחתכו מהרשימה)
-const _crDstOrders=p=>(S.products||[]).filter(q=>q.cust===p.cust&&String(q.id)!==String(p.id)&&!q.departedAt&&!q.isSample&&!(_cr?.joint||[]).some(j=>j.pid===String(q.id))).sort((a,b)=>_crNewK(b)-_crNewK(a)).slice(0,60);
+// 🚚 הזמנה פתוחה (30/12/2026, בקשת המשתמש): לא יצאה (כמו בלוח מצב הזמנות; משלוח חלקי = עדיין פתוחה), ולא נשכחה — נפתחה ב-120 הימים האחרונים או שיש לה משימה פעילה
+const _crOpenOrd=q=>{const h=pipeShipInfo(q,_prodQty(q));if(q.departedAt&&!h.partial||h.shipped&&!h.partial)return false;
+  return _crNewK(q)>Date.now()-120*864e5||(S.activeTasks||[]).some(t=>t.cust===q.cust&&t.prod===q.prod&&(!orderNoOf(taskBc(t))||orderNoOf(taskBc(t))===(parseInt(q.orderNo,10)||0)));};
+const _crDstOrders=(p,keep)=>(S.products||[]).filter(q=>q.cust===p.cust&&String(q.id)!==String(p.id)&&(_crOpenOrd(q)||(keep&&String(q.id)===String(keep)))&&!q.isSample&&!(_cr?.joint||[]).some(j=>j.pid===String(q.id))).sort((a,b)=>_crNewK(b)-_crNewK(a)).slice(0,60);
 function _crLeftOf(o,x,R){if(o.fin)return 0;if(+o.m>0||x.meas)return x.left;const e=_crEst(o,x,R);return e?e.left:null;}
 function _crDstTxt(o){if(!o.dst||o.fin)return '';if(o.dst!=='ord')return CR_DST[o.dst].split(' · ')[0];
   const q=(S.products||[]).find(x=>String(x.id)===String(o.dstPid));return '↪ להזמנה '+(q?_crOrdLbl(q):'?');}
@@ -585,7 +588,7 @@ function renderCutReport(){
     </div>
     ${o.fin?'':`<label style="${lbl};display:block;margin-bottom:6px">📏 נשאר בפועל (מ') — אם מדדו · الباقي بالقياس<input type="number" step="0.01" min="0" inputmode="decimal" value="${_crNum(o.act)}" placeholder="ריק = לפי החישוב" oninput="_cr.rolls[${ri}].act=this.value===''?'':Math.max(0,+this.value||0);crCalcView()" style="${fld}"/></label>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><select onchange="_cr.rolls[${ri}].dst=this.value;renderCutReport()" style="${inp};flex:1;min-width:150px"><option value="">-- מה עם השארית · الباقي --</option>${Object.entries(CR_DST).map(([k,v])=>`<option value="${k}"${o.dst===k?' selected':''}>${v}</option>`).join('')}</select>
-      ${o.dst==='ord'?`<select onchange="_cr.rolls[${ri}].dstPid=this.value;crCalcView()" style="${inp};flex:1;min-width:150px"><option value="">-- איזו הזמנה · أي طلبية --</option>${_crDstOrders(p).map(q=>`<option value="${esc(String(q.id))}"${String(o.dstPid)===String(q.id)?' selected':''}>${esc(_crOrdLbl(q))}</option>`).join('')}</select>`:''}</div>`}
+      ${o.dst==='ord'?`<select onchange="_cr.rolls[${ri}].dstPid=this.value;crCalcView()" style="${inp};flex:1;min-width:150px"><option value="">-- איזו הזמנה · أي طلبية --</option>${_crDstOrders(p,o.dstPid).map(q=>`<option value="${esc(String(q.id))}"${String(o.dstPid)===String(q.id)?' selected':''}>${esc(_crOrdLbl(q))}</option>`).join('')}</select>`:''}</div>`}
     <div style="font-size:12px;color:var(--txt3);margin-bottom:4px">כמה פרסות בכל אורך · عدد الطبقات لكل طول</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${_cr.markers.map((m,mi)=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--txt3)"><b style="color:var(--txt)" id="cr-ml-${ri}-${mi}"></b><bdi dir="ltr" style="font-size:11px">${_crSzTxt(m)||'—'}</bdi>
       <input type="number" min="0" inputmode="numeric" value="${_crLayN(o,m.id)||''}" placeholder="0" oninput="_crSetLay(${ri},'${m.id}',this.value)" style="${inp};width:60px;text-align:center"/></label>`).join('')}</div>
