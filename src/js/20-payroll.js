@@ -195,14 +195,19 @@ function printPayLabels(sel,mode,skip){
   const sal=r=>n(r.salary)+(r.addSum?'+'+n(r.addSum):'');
   // שם ארוך מוקטן כדי שלא יישבר לשתי שורות ברוחב 52.5 מ"מ
   const fs=(s,big)=>{const l=String(s).length;return big?(l>14?11:l>10?14:17):(l>16?9:l>12?11:13);};
+  // ימי עבודה · שעות · שכר יומי (31/12/2026, בקשת המשתמש) — רק למי שיש לו נוכחות
+  const wrk=r=>r.days&&r.hours?`<div class="ln sm">أيام <span dir="ltr" class="num">${esc(r.days)}</span> · ساعات <span dir="ltr" class="num">${esc(String(Math.round(r.hours*10)/10))}</span>${r.rate?` · يومية <span dir="ltr" class="num">${esc(n(r.rate))}</span>`:''}</div>`:'';
+  // מדבקה עמוסה (כמה תשלומים) מוקטנת כדי להיכנס ל-35 מ"מ: שורה רגילה ≈5.5 מ"מ, קטנה ≈4.4 (כולל רווח)
+  const zm=r=>{const h=6.5+5.5+(rng?4.4:0)+(wrk(r)?4.4:0)+(r.carA?4.4:0)+(r.adv||[]).length*4.4+((r.addSum||r.advSum||r.carA)?5.5:0);return h>31?(31/h).toFixed(3):0;};
   const cell=r=>mode==='name'
     ?`<div class="lb"><div class="nm" style="font-size:${fs(r.name,true)}pt">${esc(r.name)}</div></div>`
-    :`<div class="lb"><div class="nm" style="font-size:${fs(r.name,false)}pt">${esc(r.name)}</div>
+    :`<div class="lb"><div class="in"${zm(r)?` style="zoom:${zm(r)}"`:''}><div class="nm" style="font-size:${fs(r.name,false)}pt">${esc(r.name)}</div>
        <div class="ln">حساب <span dir="ltr" class="num">${esc(sal(r))}</span></div>
        ${rng?`<div class="ln sm">من <span dir="ltr">${esc(rng)}</span></div>`:''}
+       ${wrk(r)}
        ${r.carA?`<div class="ln sm">رصيد شهر سابق <span dir="ltr" class="num">${esc((r.carA>0?'+':'')+n(r.carA))}</span></div>`:''}
        ${(r.adv||[]).map(x=>`<div class="ln sm">دفعة <span dir="ltr" class="num">${esc(n(x.a))}</span> · <span dir="ltr">${esc(dmy(x.d))}</span></div>`).join('')}
-       ${(r.addSum||r.advSum||r.carA)?`<div class="ln">الباقي <span dir="ltr" class="num">${esc(n(r.remain))}</span></div>`:''}</div>`;
+       ${(r.addSum||r.advSum||r.carA)?`<div class="ln">الباقي <span dir="ltr" class="num">${esc(n(r.remain))}</span></div>`:''}</div></div>`;
   const cells=[...Array(skip).fill('<div class="lb"></div>'),...sel.map(cell)];
   const pages=[];for(let i=0;i<cells.length;i+=32)pages.push(cells.slice(i,i+32));
   printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>מדבקות משכורת ${esc(mon)}</title>
@@ -213,6 +218,7 @@ function printPayLabels(sel,mode,skip){
     .pg{display:grid;grid-template-columns:repeat(4,52.5mm);grid-auto-rows:35mm;width:210mm;padding-top:8.5mm;page-break-after:always;break-after:page}
     .pg:last-child{page-break-after:auto;break-after:auto}
     .lb{width:52.5mm;height:35mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2mm 2mm;gap:.8mm}
+    .in{display:flex;flex-direction:column;align-items:center;gap:.8mm;max-width:100%}
     .nm{font-weight:800;line-height:1.15;white-space:nowrap;max-width:100%;overflow:hidden}
     .ln{font-size:11pt;line-height:1.2;white-space:nowrap}
     .num{font-weight:700;font-size:11pt}

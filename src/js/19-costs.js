@@ -1888,7 +1888,7 @@ function renderCostTab(){
     const dm=d=>String(d).slice(8,10)+'/'+String(d).slice(5,7);
     const byDate={};rows.forEach(r=>r.adv.forEach(x=>{byDate[x.d]=(byDate[x.d]||0)+(+x.a||0);}));
     const multiMonth=from&&to&&from.slice(0,7)!==to.slice(0,7);
-    _payRowsCur=rows.map(r=>({key:r.key,name:r.name,salary:r.salary,addSum:r.addSum,advSum:r.advSum,remain:r.remain,adv:r.adv,car:r.car,carA:r.carA}));
+    _payRowsCur=rows.map(r=>({key:r.key,name:r.name,salary:r.salary,addSum:r.addSum,advSum:r.advSum,remain:r.remain,adv:r.adv,car:r.car,carA:r.carA,days:r.days,hours:r.hours,rate:r.dailyRate}));
     el.innerHTML=`<div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
         <div style="font-size:13px;font-weight:700;color:var(--txt)">💰 תשלום משכורות — ${from||'—'} עד ${to||'—'}</div>
