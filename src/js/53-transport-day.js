@@ -23,6 +23,7 @@ function trDayDlg(){
     <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:130px"><label>יום היציאה</label><input id="td-d" type="date" value="${todayStr()}" onchange="_tdLoad()" style="width:100%"/></div>
       <div class="field" style="flex:1;min-width:130px"><label>מוביל</label><select id="td-c" onchange="_tdLoad()" style="width:100%">${L.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div></div>
     <div id="td-list"></div><div id="td-sum"></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:10px;cursor:pointer"><input type="checkbox" id="td-in" checked onchange="_tdSum()" style="width:18px;height:18px;flex:none"/> בהדפסה: טבלה ריקה "מה נאסף מהלקוחות" — המוביל ממלא ביד ומחזיר למתפרה</label>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="td-wa" style="flex:1" onclick="trDayWa()">💬 וואטסאפ למוביל</button>
       <button class="btn" id="td-pr" style="flex:1" onclick="trDayPrint()">🖨 הדפסה לחתימה</button></div></div>`;
   document.body.appendChild(w);_tdLoad();
@@ -53,7 +54,7 @@ function _tdGroups(){
 }
 function _tdSum(){
   const G=_tdGroups(),bad=_tdRows.filter(r=>r.on&&_tdWarn(r.s,r.q)).length,el=document.getElementById('td-sum');
-  ['td-wa','td-pr'].forEach(i=>document.getElementById(i).disabled=!G.length);
+  document.getElementById('td-wa').disabled=!G.length;document.getElementById('td-pr').disabled=!G.length&&!document.getElementById('td-in').checked;
   el.innerHTML=G.length?`<div style="background:var(--bg);border-radius:10px;padding:10px;margin-top:10px;font-size:14px">${G.map(g=>`<div style="margin-bottom:5px"><b>${esc(S.customerNames?.[g.cust]||g.cust)}</b>: <b>${esc(_tdQ(g.q))||'—'}</b>${_tdAdr(g.cust)?`<div style="font-size:12px;color:var(--txt3)">📍 ${esc(_tdAdr(g.cust))}</div>`:'<div style="font-size:12px;color:var(--amber-txt)">אין כתובת בפרטי הלקוח</div>'}</div>`).join('')}</div>
     ${bad?`<div style="font-size:13px;color:var(--amber-txt);margin-top:6px">⚠ ב-${bad} תעודות מסומנות הכמות נראית לא נכונה — תקן אותן לפני השליחה.</div>`:''}`:'';
 }
@@ -69,19 +70,27 @@ function trDayWa(){
   if(!c?.phone)showToast('אין טלפון למוביל — בחר את השיחה בוואטסאפ','var(--amber-txt)',5000);
   window.open('https://wa.me/'+(c?.phone?_waPhone(c.phone):'')+'?text='+encodeURIComponent(_tdText()),'_blank','noopener');
 }
+// 📥 טבלה למילוי ביד: מה המוביל אסף מהלקוחות (לקוחות הדף רשומים מראש + שורות ריקות). חוזרת למתפרה ⇒ נרשמת ב"➕ קליטת סחורה"
+function _tdInHtml(G){
+  const K=trK(),cs=[...new Set(G.map(g=>g.cust))],rows=[...cs.map(c=>S.customerNames?.[c]||c),...Array(Math.max(2,6-cs.length)).fill('')];
+  return `<h2>מה נאסף מהלקוחות · بضاعة مستلمة من الزبائن</h2><div style="font-size:12.5px">המוביל ממלא ומחזיר את הדף למתפרה · يعبّئها الناقل بخط اليد ويعيد الورقة إلى المخيطة</div>
+<table class="in"><thead><tr><th style="width:24%">לקוח<br>الزبون</th><th style="width:11%">תאריך<br>التاريخ</th>${K.map(([k,l])=>`<th>${esc(l)}<br>${esc(_tdAr(k))}</th>`).join('')}<th style="width:19%">הערות<br>ملاحظات</th></tr></thead><tbody>
+${rows.map(n=>`<tr><td><b>${esc(n)}</b></td><td></td>${K.map(()=>'<td></td>').join('')}<td></td></tr>`).join('')}</tbody></table>
+<div class="sign"><div>מסר המוביל — שם וחתימה · سلّم الناقل</div><div>קיבל במתפרה · استلم في المخيطة</div><div>תאריך ושעה · التاريخ والساعة</div></div>`;
+}
 async function trDayPrint(){
-  const G=_tdGroups();if(!G.length)return;const d=document.getElementById('td-d').value,car=trCarName(document.getElementById('td-c').value),co=S.settings?.company||{};
+  const G=_tdGroups(),inT=document.getElementById('td-in').checked;if(!G.length&&!inT)return;const d=document.getElementById('td-d').value,car=trCarName(document.getElementById('td-c').value),co=S.settings?.company||{};
   const tot=G.reduce((a,g)=>_trSum(a,g.q),_trZero()),K=trK().filter(([k])=>tot[k]>0);
   const html=`<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"/><title>דף יציאה ${esc(car)} ${_tdD(d)}</title><style>
 @page{size:A4;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:15px;padding:14mm 12mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 h1{font-size:22px}.sub{font-size:14px;margin:4px 0 14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #888;padding:9px 8px;text-align:right;vertical-align:top}th{background:#eee;font-size:13px}
 .c{text-align:center;font-weight:800;font-size:20px;white-space:nowrap}.m{font-size:12.5px;color:#333;margin-top:3px}tfoot td{background:#eee;font-weight:800}tr{page-break-inside:avoid}
-.sign{display:flex;gap:20px;margin-top:60px}.sign div{flex:1;border-top:1px solid #000;padding-top:6px;font-size:13px}</style></head><body>
+.sign{display:flex;gap:20px;margin-top:${inT?42:60}px}h2{font-size:17px;margin:26px 0 2px;border-top:2px dashed #888;padding-top:16px}.in{table-layout:fixed;margin-top:8px}.in td{height:11mm}.in th{text-align:center;font-size:12px;padding:6px 3px}.sign div{flex:1;border-top:1px solid #000;padding-top:6px;font-size:13px}</style></head><body>
 <h1>דף יציאה למוביל · ورقة خروج بضاعة</h1><div class="sub"><b>${esc(co.name||'')}</b> · ${_tdD(d)} · מוביל / الناقل: <b>${esc(car)}</b></div>
-<table><thead><tr><th>למי נשלח · إلى</th>${K.map(([k,l])=>`<th style="text-align:center">${esc(l)}<br>${esc(_tdAr(k))}</th>`).join('')}<th>תעודות · إرساليات</th></tr></thead><tbody>
+${G.length?`<table><thead><tr><th>למי נשלח · إلى</th>${K.map(([k,l])=>`<th style="text-align:center">${esc(l)}<br>${esc(_tdAr(k))}</th>`).join('')}<th>תעודות · إرساليات</th></tr></thead><tbody>
 ${G.map(g=>`<tr><td><b>${esc(S.customerNames?.[g.cust]||g.cust)}</b>${_tdAdr(g.cust)?`<div class="m">${esc(_tdAdr(g.cust))}</div>`:''}${g.prev?`<div class="m">מתקבל מ / من: ${esc(trCarName(g.prev))}</div>`:''}${g.next?`<div class="m">נמסר ל / إلى: ${esc(trCarName(g.next))}</div>`:''}</td>${K.map(([k])=>`<td class="c">${g.q[k]||'—'}</td>`).join('')}<td>${g.nos.join(', ')}</td></tr>`).join('')}
-</tbody>${G.length>1?`<tfoot><tr><td>סה"כ · المجموع</td>${K.map(([k])=>`<td class="c">${tot[k]}</td>`).join('')}<td></td></tr></tfoot>`:''}</table>
-<div class="sign"><div>מסר מהמפעל · سلّم</div><div>קיבל המוביל — שם וחתימה · استلم الناقل</div><div>שעה · الساعة</div></div></body></html>`;
+</tbody>${G.length>1?`<tfoot><tr><td>סה"כ · المجموع</td>${K.map(([k])=>`<td class="c">${tot[k]}</td>`).join('')}<td></td></tr></tfoot>`:''}</table>`:''}
+<div class="sign"><div>מסר מהמפעל · سلّم</div><div>קיבל המוביל — שם וחתימה · استلم الناقل</div><div>שעה · الساعة</div></div>${inT?_tdInHtml(G):''}</body></html>`;
   if(!_isIOS()){printViaIframe(html);return;}
   showToast('⏳ מכין PDF…','var(--txt3)',4000);
   try{return _printPdfBlob(await _dnPdfBlob([html]),'carrier-'+d+'.pdf');}catch(e){showToast('⚠ הכנת ה-PDF נכשלה: '+(e?.message||e),'var(--red-txt)',6000);}
