@@ -103,7 +103,7 @@ async function openTransport(){
     </div>
     <div id="tr-body"><div style="color:var(--txt3);font-size:13px">⏳ טוען…</div></div></div>`;
   document.body.appendChild(w);
-  if(_trMgr()&&S.fbConnected)try{const d=await fbGet('adminSettings','transport');_trPrices=d?.p||{};_trTrips=Array.isArray(d?.trip)?d.trip:[];_trNoTrip=Array.isArray(d?.noTrip)?d.noTrip:[];}catch(e){}
+  if(_trMgr()&&S.fbConnected)try{const d=await fbGet('adminSettings','transport');_trPrices=d?.p||{};_trTrips=Array.isArray(d?.trip)?d.trip:[];_trNoTrip=Array.isArray(d?.noTrip)?d.noTrip:[];await trPayLoad();}catch(e){}
   renderTransport();
 }
 async function _trLoadIntake(from,to,force){
@@ -205,13 +205,14 @@ async function renderTransport(force){
     <table style="width:100%;border-collapse:collapse"><tr><th ${th}>תאריך</th><th ${th}>מוביל</th><th ${th}>לקוח</th><th ${th}>תוספת</th><th ${th}>הגיע</th></tr>
     ${tripRows.sort((a,b)=>b.day.localeCompare(a.day)).map(t=>`<tr${t.off?' style="opacity:.55"':''}><td ${td}>${_trDM(t.day)}</td><td ${td}>${esc(trCarName(t.c))}</td><td ${td}>${esc(custName(t.cust))}</td><td ${td}>${t.off?'—':dnMoney(t.a)}</td>
       <td ${td}><input type="checkbox" ${t.off?'':'checked'} style="width:18px;height:18px;cursor:pointer" onchange="trTripToggle('${escj(t.c)}','${escj(t.cust)}','${t.day}',this.checked)"></td></tr>`).join('')}</table></details>`:'';
-  box.innerHTML=sum+tripHtml
+  box.innerHTML=sum+(mg?'<div id="tr-pay"></div>':'')+tripHtml
     +(waiting?`<div style="font-size:12px;color:var(--amber-txt);margin-bottom:8px">⏳ ${waiting} תעודות בטווח עוד לא סומנו "🚚 יצא ללקוח" — הן ייכנסו להובלות ביום שיסומנו.</div>`:'')
     +`<details open style="margin-bottom:10px"><summary style="font-weight:700;cursor:pointer;font-size:14px">📤 יצא ללקוחות (${outs.length})</summary>
       ${outs.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><th ${th}>יצא</th><th ${th}>תעודה</th><th ${th}>לקוח / דגם</th><th ${th}>הובלה</th><th ${th}>מוביל</th></tr>${outHtml}</table></div>
       <div style="font-size:11px;color:var(--txt3);margin-top:4px">התאריך = היום שבו סומן "🚚 יצא ללקוח" בלוח מצב הזמנות (לא תאריך התעודה). קולבים — מחומר האריזה שנרשם בתעודה (כולל 👤 של הלקוח). שקים/קרטונים — מ"📦 אריזה" בחלון המשלוח.</div>`:'<div style="font-size:13px;color:var(--txt3)">אין.</div>'}</details>
     <details open><summary style="font-weight:700;cursor:pointer;font-size:14px">📥 נכנס למפעל (${ins.length})</summary>
       ${ins.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><th ${th}>תאריך</th><th ${th}>לקוח</th><th ${th}>מה נכנס</th><th ${th}>מוביל</th><th ${th}></th></tr>${inHtml}</table></div>`:'<div style="font-size:13px;color:var(--txt3)">אין — רשמו ב"➕ קליטת סחורה".</div>'}</details>`;
+  if(mg)trPayRender(from,to,cf); // 💳 52-transport-pay.js
 }
 async function trTripToggle(car,cust,day,arrived){
   if(!_trMgr())return;
@@ -436,7 +437,7 @@ async function trPrint(withPrice,mode){
       </tbody><tfoot><tr><td colspan="2">סה"כ</td>${kI.map(([k])=>`<td class="c">${qi[k]}</td>`).join('')}<td colspan="2"></td></tr></tfoot></table>`:'<div class="none">אין</div>'}
     <h2>סיכום</h2>
     <table class="sum"><thead><tr><th>פריט</th><th class="c">יצא</th><th class="c">נכנס</th><th class="c">סה"כ</th>${withPrice?'<th class="c">מחיר</th><th class="c">סכום</th>':''}</tr></thead><tbody>${priceRows}</tbody>
-      ${withPrice?`<tfoot><tr><td colspan="5">לתשלום</td><td class="n">${dnMoney(tot)}</td></tr></tfoot>`:''}</table>
+      ${withPrice?`<tfoot><tr><td colspan="5">לתשלום</td><td class="n">${dnMoney(tot)}</td></tr>${trPayRep(c,from,to,_tpR(tot))}</tfoot>`:''}</table>
     <div class="sign"><div><b>חתימת המפעל</b></div><div><b>חתימת המוביל</b></div></div>
     </section>`;});
   // 🖨 (16/11/2026) בלי כתובת/תאריך של הדפדפן בשולי הדף: @page בלי שוליים (הדפדפן מדפיס אותם בתוך השוליים) —

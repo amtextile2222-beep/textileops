@@ -520,6 +520,8 @@ async function _cashDelete(id){
     }
     try{renderExpenses();}catch(_){}
   }
+  // 🚛 לקיחה ששילמה למוביל ⇒ התשלום יורד גם בחלון ההובלות
+  if(rec?.trPay&&S.fbConnected&&db)try{await _trPayDrop(rec.trPay);}catch(e){showToast('⚠ התשלום למוביל לא בוטל — בטל אותו גם בחלון ההובלות','var(--red-txt)',8000);}
   if(rec)_cashTg(rec,true);
   renderCashbox();
 }
