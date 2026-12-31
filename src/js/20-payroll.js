@@ -1,5 +1,5 @@
 // ─── 💵 מפרעות ושורות ידניות בתשלום משכורות (11/10/2026) — מנהל בלבד ─────────
-// adminSettings/payroll_YYYY-MM = {adv:{key:[{id,d,a}]}, add:{key:[{id,a,note}]}, manual:[{id,name,a,note}]} — key = מזהה עובד
+// adminSettings/payroll_YYYY-MM = {adv:{key:[{id,d,a}]}, add:{key:[{id,a,note}]}, manual:[{id,name,a,note}], carry:{key:סכום}} — key = מזהה עובד
 // או 'm_'+id לשורה ידנית. החודש = חודש תאריך ה-"מ-" בדוח. נטען לפי דרישה (לא במאזין) וכל כתיבה
 // קוראת קודם מהשרת ⇒ שני מכשירי מנהל לא דורסים זה את זה. setDoc מלא — מחיקה אמיתית של מפרעה.
 let _payData={},_payRowsCur=[];
@@ -7,11 +7,11 @@ const _payKey=from=>String(from||'').slice(0,7);
 async function _payLoad(m,force){
   if(!m)return null;
   if(_payData[m]&&!force)return _payData[m];
-  const d={adv:{},add:{},manual:[]};
+  const d={adv:{},add:{},manual:[],carry:{}};
   if(db&&S.fbConnected){
     try{const{doc,getDoc}=window._fb;const s=await getDoc(doc(db,'adminSettings','payroll_'+m));
-      if(s.exists()){const x=s.data();d.adv=x.adv||{};d.add=x.add||{};d.manual=x.manual||[];}}
-    catch(e){showToast('⚠️ טעינת התשלומים נכשלה','var(--red-txt)');}
+      if(s.exists()){const x=s.data();d.adv=x.adv||{};d.add=x.add||{};d.manual=x.manual||[];d.carry=x.carry||{};}}
+    catch(e){d.err=true;showToast('⚠️ טעינת התשלומים נכשלה','var(--red-txt)');}
   }
   _payData[m]=d;return d;
 }
@@ -19,11 +19,70 @@ async function _payMutate(fn){
   if(S.user?.role!=='manager')return false;
   if(!db||!S.fbConnected){showToast('⚠️ אין חיבור לשרת','var(--red-txt)');return false;}
   const m=_payKey(document.getElementById('cost-from')?.value);if(!m)return false;
-  const d=await _payLoad(m,true);fn(d);
+  const d=await _payLoad(m,true);
+  if(d.err){delete _payData[m];return false;}   // 🛑 הקריאה נכשלה ⇒ לא שומרים (setDoc מלא היה מוחק את כל החודש)
+  fn(d);_payCar={};
   try{const{doc,setDoc}=window._fb;
-    await setDoc(doc(db,'adminSettings','payroll_'+m),{adv:d.adv,add:d.add||{},manual:d.manual,updatedAt:new Date().toISOString(),updatedBy:S.user?.name||''});}
+    await setDoc(doc(db,'adminSettings','payroll_'+m),{adv:d.adv,add:d.add||{},manual:d.manual,carry:d.carry||{},updatedAt:new Date().toISOString(),updatedBy:S.user?.name||''});}
   catch(e){showToast('⚠️ השמירה נכשלה: '+e.message,'var(--red-txt)',6000);delete _payData[m];renderCostTab();return false;}
   renderCostTab();return true;
+}
+// ↪ יתרה מחודש קודם (31/12/2026, בקשת המשתמש) — הפרשי העיגול בתשלום עוברים לחודש הבא, בשורה נפרדת מתחת לעובד.
+// חודש PAY_CARRY_BASE = סכומים שנשמרו ידנית (carry); אחריו מחושב חי: מה שנשאר לתשלום בחודש הקודם (כולל היתרה שלו).
+// carry[key] במסמך = קביעה ידנית שגוברת על החישוב (0 = ויתור). wait = עוד לא נרשם בחודש הקודם תשלום מתאריך שאחרי סופו.
+const PAY_CARRY_BASE='2026-12';
+let _payCar={},_payAttC={};
+const _payPrevM=m=>{let y=+m.slice(0,4),n=+m.slice(5,7)-1;if(!n){n=12;y--;}return y+'-'+pad2(n);};
+async function _payAtt(m){
+  const c=_payAttC[m];if(c&&Date.now()-c.ts<120000)return c.data;
+  const{collection,query,where,getDocs}=window._fb;
+  const s=await getDocs(query(collection(db,'attHistory'),where('date','>=',m+'-01'),where('date','<=',m+'-31')));
+  const data=s.docs.map(d=>_neutr(d.data()));_payAttC[m]={ts:Date.now(),data};return data;
+}
+async function _payCarry(m){
+  if(_payCar[m])return _payCar[m];
+  const out={by:{},wait:false,err:false,prev:_payPrevM(m)};
+  const cur=await _payLoad(m);if(cur.err)out.err=true;   // תמיד נטען — הדוח מחכה לנתוני החודש דרך הפונקציה הזאת
+  if(m<PAY_CARRY_BASE)return _payCar[m]=out;
+  if(m>PAY_CARRY_BASE){
+    try{
+      const pd=await _payLoad(out.prev);if(pd.err)throw new Error('payroll');
+      if(!Object.values(pd.adv).some(l=>l.some(x=>String(x.d)>=m+'-01')))out.wait=true;
+      else{
+        const pc=await _payCarry(out.prev);if(pc.err)throw new Error('carry');
+        const sal={},nm={};
+        (await _payAtt(out.prev)).forEach(r=>{const k=r.workerId;nm[k]=r.workerName||k;sal[k]=(sal[k]||0)+(wRate(k,r.date)/8)*((r.netMs||0)/3600000);});
+        const sum=l=>(l||[]).reduce((s,x)=>s+(+x.a||0),0);
+        new Set([...Object.keys(sal),...Object.keys(pd.adv),...Object.keys(pd.add),...Object.keys(pc.by)]).forEach(k=>{
+          if(k.startsWith('m_'))return;   // שורות ידניות (נהגים) — לכל חודש מזהה חדש, אין למי להעביר
+          const a=Math.round((Math.round(sal[k]||0)+sum(pd.add[k])-sum(pd.adv[k])+(pc.by[k]?.a||0))*100)/100;
+          if(a)out.by[k]={a,auto:a,name:nm[k]||pc.by[k]?.name||''};});
+      }
+    }catch(e){console.error('payCarry',e);out.err=true;}
+  }
+  Object.entries(cur.carry||{}).forEach(([k,a])=>{out.by[k]={...(out.by[k]||{}),a:+a||0,man:true};});
+  return _payCar[m]=out;
+}
+const _payCarTxt=c=>c.a<0?'קיבל יותר — יורד מהתשלום':c.a>0?'נשאר לו מהחודש הקודם — מתווסף':'ויתור — לא מועבר';
+function payCarryModal(i){
+  const r=_payRowsCur[i],c=r?.car;if(!c)return;
+  document.getElementById('pcar-wrap')?.remove();
+  const wrap=document.createElement('div');wrap.id='pcar-wrap';
+  wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px';
+  wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
+  wrap.innerHTML=`<div style="background:var(--card);border-radius:14px;padding:18px;max-width:360px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <div style="font-size:16px;font-weight:800;margin-bottom:4px">↪ יתרה מחודש קודם — ${esc(r.name)}</div>
+    <div style="font-size:12px;color:var(--txt3);line-height:1.6">מינוס = קיבל יותר, יורד מהתשלום. פלוס = מגיע לו עוד.${c.auto!=null?`<br>לפי החישוב: <b dir="ltr">${c.auto}</b>`:''}</div>
+    <input type="number" id="pcar-a" step="any" value="${c.a}" dir="ltr" style="width:100%;font-size:14px;padding:8px;margin-top:8px"/>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" style="flex:1" id="pcar-ok">💾 שמור</button>
+      <button class="btn" style="flex:1" id="pcar-0">ותר (0)</button>
+      ${c.man&&c.auto!=null?'<button class="btn" style="flex:1" id="pcar-auto">↺ לפי החישוב</button>':''}
+      <button class="btn" style="flex:1" onclick="document.getElementById('pcar-wrap').remove()">ביטול</button></div></div>`;
+  document.body.appendChild(wrap);
+  const save=async v=>{if(await _payMutate(pd=>{if(!pd.carry)pd.carry={};if(v==null)delete pd.carry[r.key];else pd.carry[r.key]=v;})){wrap.remove();showToast('✅ היתרה עודכנה');}};
+  document.getElementById('pcar-ok').onclick=()=>{const x=document.getElementById('pcar-a').value;if(x===''||isNaN(+x)){alert('הזן סכום');return;}save(Math.round(+x*100)/100);};
+  document.getElementById('pcar-0').onclick=()=>save(0);
+  const au=document.getElementById('pcar-auto');if(au)au.onclick=()=>save(null);
 }
 const _payId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 // i = אינדקס שורה בדוח שמוצג; '' = מפרעה לכולם באותו תאריך (כמו בעמודות ה-XL)
@@ -97,7 +156,7 @@ async function payAddDel(i,id){
 // "דלג על" = מדבקות שכבר נוצלו בדף — ההדפסה מתחילה מהמקום הפנוי הבא (מימין לשמאל, שורה אחרי שורה).
 // השם מודפס כפי שהוא שמור (שמות העובדים במערכת בערבית; בשורה ידנית — כפי שהוקלד).
 function payLabelsModal(){
-  const rows=_payRowsCur.filter(r=>r.salary||r.addSum||r.advSum);
+  const rows=_payRowsCur.filter(r=>r.salary||r.addSum||r.advSum||r.carA);
   if(!rows.length){showToast('אין עובדים להדפסה','var(--red-txt)');return;}
   document.getElementById('plbl-wrap')?.remove();
   const wrap=document.createElement('div');wrap.id='plbl-wrap';
@@ -141,8 +200,9 @@ function printPayLabels(sel,mode,skip){
     :`<div class="lb"><div class="nm" style="font-size:${fs(r.name,false)}pt">${esc(r.name)}</div>
        <div class="ln">حساب <span dir="ltr" class="num">${esc(sal(r))}</span></div>
        ${rng?`<div class="ln sm">من <span dir="ltr">${esc(rng)}</span></div>`:''}
+       ${r.carA?`<div class="ln sm">رصيد شهر سابق <span dir="ltr" class="num">${esc((r.carA>0?'+':'')+n(r.carA))}</span></div>`:''}
        ${(r.adv||[]).map(x=>`<div class="ln sm">دفعة <span dir="ltr" class="num">${esc(n(x.a))}</span> · <span dir="ltr">${esc(dmy(x.d))}</span></div>`).join('')}
-       ${(r.addSum||r.advSum)?`<div class="ln">الباقي <span dir="ltr" class="num">${esc(n(r.remain))}</span></div>`:''}</div>`;
+       ${(r.addSum||r.advSum||r.carA)?`<div class="ln">الباقي <span dir="ltr" class="num">${esc(n(r.remain))}</span></div>`:''}</div>`;
   const cells=[...Array(skip).fill('<div class="lb"></div>'),...sel.map(cell)];
   const pages=[];for(let i=0;i<cells.length;i+=32)pages.push(cells.slice(i,i+32));
   printViaIframe(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>מדבקות משכורת ${esc(mon)}</title>
