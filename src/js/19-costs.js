@@ -1879,7 +1879,7 @@ function renderCostTab(){
     rows.forEach(r=>{r.adv=advOf(r.key);r.advSum=r.adv.reduce((s,x)=>s+(+x.a||0),0);
       r.add=(pd?.add?.[r.key]||[]);r.addSum=r.add.reduce((s,x)=>s+(+x.a||0),0);
       r.car=r.manual?null:(car?.by[r.key]||null);r.carA=r.car?.a||0;
-      r.remain=Math.round((r.salary+r.addSum-r.advSum+r.carA)*100)/100;});
+      r.remain=Math.round((r.salary+r.addSum-r.advSum+r.carA)*100)/100;r.rnd=_payRnd(r,pd?.rnd?.[r.key]);});
     const totalCar=Math.round(rows.reduce((s,r)=>s+r.carA,0)*100)/100,carM=car?dmM(car.prev):'';
     const totalSalary=rows.reduce((s,r)=>s+r.salary,0);
     const totalAdd=rows.reduce((s,r)=>s+r.addSum,0);
@@ -1888,7 +1888,8 @@ function renderCostTab(){
     const dm=d=>String(d).slice(8,10)+'/'+String(d).slice(5,7);
     const byDate={};rows.forEach(r=>r.adv.forEach(x=>{byDate[x.d]=(byDate[x.d]||0)+(+x.a||0);}));
     const multiMonth=from&&to&&from.slice(0,7)!==to.slice(0,7);
-    _payRowsCur=rows.map(r=>({key:r.key,name:r.name,salary:r.salary,addSum:r.addSum,advSum:r.advSum,remain:r.remain,adv:r.adv,car:r.car,carA:r.carA,days:r.days,hours:r.hours,rate:r.dailyRate}));
+    _payRowsCur=rows.map(r=>({key:r.key,name:r.name,salary:r.salary,addSum:r.addSum,advSum:r.advSum,remain:r.remain,adv:r.adv,car:r.car,carA:r.carA,days:r.days,hours:r.hours,rate:r.dailyRate,rnd:r.rnd}));
+    const totalRnd=Math.round(rows.reduce((s,r)=>s+(r.rnd?.pay||Math.max(0,r.remain)),0)*100)/100;
     el.innerHTML=`<div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
         <div style="font-size:13px;font-weight:700;color:var(--txt)">💰 תשלום משכורות — ${from||'—'} עד ${to||'—'}</div>
@@ -1933,6 +1934,10 @@ function renderCostTab(){
         <td colspan="5" style="padding:5px 20px 5px 8px;color:var(--txt2)">↪ ${esc(r.name)} — יתרה מחודש ${carM}</td>
         <td style="padding:5px 8px;font-weight:700;color:${r.carA<0?'var(--red-txt)':r.carA>0?'var(--green-txt)':'var(--txt3)'}"><span dir="ltr">${r.carA>0?'+':''}${r.carA.toLocaleString()}</span> ₪</td>
         <td colspan="4" style="padding:5px 8px;color:var(--txt3)">${_payCarTxt(r.car)} <a href="#" class="np" title="שינוי / ויתור" onclick="payCarryModal(${i});return false">✏️</a></td>
+      </tr>`:''}${r.rnd?`<tr class="pay-rnd" style="border-bottom:0.5px solid var(--b);background:var(--bg2);font-size:12px">
+        <td colspan="5" style="padding:5px 20px 5px 8px;color:var(--txt2)">⟳ ${esc(r.name)} — עיגול${r.rnd.pay?' הסכום':' (שולם)'}</td>
+        <td style="padding:5px 8px;font-weight:700"><span dir="ltr">${r.rnd.d>0?'+':''}${r.rnd.d.toLocaleString()}</span> ₪</td>
+        <td colspan="4" style="padding:5px 8px;color:var(--txt3)">${r.rnd.pay?`<b style="color:var(--green-txt);font-size:14px">לתשלום ₪${r.rnd.pay.toLocaleString()}</b> · `:''}${r.rnd.d>0?'יורד בחודש הבא':'מתווסף בחודש הבא'}${r.rnd.pay?` <a href="#" class="np" title="סכום אחר" onclick="payRndModal(${i});return false">✏️</a>`:''}</td>
       </tr>`:''}`).join('')}
       ${totalCar?`<tr class="pay-car" style="border-top:1px solid var(--b)"><td colspan="5" style="padding:7px 8px">↪ סה"כ יתרות מחודש ${carM}</td><td style="padding:7px 8px;font-weight:700"><span dir="ltr">${totalCar>0?'+':''}${totalCar.toLocaleString()}</span> ₪</td><td colspan="4"></td></tr>`:''}
       <tr style="border-top:2px solid var(--b);background:var(--bg2)">
@@ -1942,7 +1947,8 @@ function renderCostTab(){
         <td style="padding:9px 8px;font-weight:700">₪${totalAdv.toLocaleString()}</td>
         <td style="padding:9px 8px;font-weight:700;color:var(--green-txt);font-size:16px">₪${totalRemain.toLocaleString()}</td>
         <td></td>
-      </tr></tbody>
+      </tr>
+      ${totalRnd!==totalRemain?`<tr class="pay-rnd" style="background:var(--bg2)"><td colspan="8" style="padding:7px 8px">⟳ סה"כ לתשלום אחרי עיגול (בלי מי שבמינוס)</td><td style="padding:7px 8px;font-weight:700">₪${totalRnd.toLocaleString()}</td><td></td></tr>`:''}</tbody>
       </table></div>
       <div style="font-size:11px;color:var(--txt3);margin-top:8px">⚡ שכר: שעות נוכחות נטו × (תעריף יומי ÷ 8) · נשאר לתשלום = שכר + תוספות − תשלומים ± יתרה מחודש קודם</div>
     </div>`;
