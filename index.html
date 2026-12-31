@@ -27984,23 +27984,35 @@ function hypOnOpen(d){
 // לא הוגדר ⇒ נפתח בלי נמען, ולא נשלח בטעות לאיש הקשר של התעודות.
 const _hypMsg=x=>(x.kind==='rcpt'?'קבלה':'חשבונית מס')+' מס\' '+x.no+' על סך '+dnMoney(x.total);
 const _hypNoAcc=k=>showToast('⚠ לא הוגדר '+k+' של הנהלת חשבונות ב"פרטי לקוח" — בחר נמען בעצמך','var(--amber-txt)',7000);
-function hypWa(pf,u){
+const _hypMob=()=>/Android|iPhone|iPad/i.test(navigator.userAgent)||_isIOS();
+const _hypFn=x=>(x.kind==='rcpt'?'Receipt_':'Tax_Invoice_')+x.no+'.pdf';
+async function _hypPdf(pf,x){ // הקובץ החתום כמו שהתקבל מ-Hyp (null = עוד לא צורף)
+  if(x.file!==1)return null;const f=await fbGet('checkImages',pf+'_'+x.id),b=(f?.imgs||[]).find(z=>/^data:application\/pdf;base64,/.test(z));
+  return b?new Blob([Uint8Array.from(atob(b.split(',')[1]),c=>c.charCodeAt(0))],{type:'application/pdf'}):null;
+}
+// 💬 הקובץ עצמו (31/12/2026, בקשת המשתמש): טלפון ⇒ חלון השיתוף עם ה-PDF · מחשב ⇒ השיחה נפתחת וה-PDF יורד לגרירה
+// (קישור של וואטסאפ לא יכול לצרף קובץ). אין PDF ⇒ קישור, כמו קודם.
+async function hypWa(pf,u){
   const d=_pfList.find(x=>x._id===pf),x=_hypFind(pf,u);if(!x)return;const ph=_waPhone((S.customerInfo||{})[d.cust]?.accPhone);
-  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent('שלום, מצורף קישור ל'+_hypMsg(x)+(x.alloc?' (הקצאה '+String(x.alloc).slice(-9)+')':'')+':\n'+x.url),'_blank','noopener');
-  if(!ph)_hypNoAcc('טלפון');
+  let pdf=null;try{pdf=await _hypPdf(pf,x);}catch(e){}
+  const al=x.alloc?' (הקצאה '+String(x.alloc).slice(-9)+')':'',text=pdf?'שלום, מצורפת '+_hypMsg(x)+al:'שלום, מצורף קישור ל'+_hypMsg(x)+al+':\n'+x.url;
+  if(pdf&&_hypMob()){if(!ph)_hypNoAcc('טלפון');return _waSharePdf(pdf,_hypFn(x),text,ph);}
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(text),'_blank','noopener');
+  if(pdf)await _dlFile(pdf,_hypFn(x));
+  if(!ph)_hypNoAcc('טלפון');else if(pdf)showToast('📎 ה-PDF ירד — גרור אותו לשיחת הוואטסאפ','var(--green-txt)',8000);
 }
 // ✉ מחשב ⇒ חלון כתיבה ב-Gmail + ה-PDF יורד לגרירה למייל · טלפון ⇒ אפליקציית המייל עם הקישור
 async function hypMail(pf,u){
   const d=_pfList.find(x=>x._id===pf),x=_hypFind(pf,u);if(!x)return;
-  const to=(S.customerInfo||{})[d.cust]?.accMail||'',co=S.settings?.company?.name||'',mob=/Android|iPhone|iPad/i.test(navigator.userAgent)||_isIOS(),pdf=!mob&&x.file===1,e=encodeURIComponent;
+  const to=(S.customerInfo||{})[d.cust]?.accMail||'',co=S.settings?.company?.name||'',mob=_hypMob(),e=encodeURIComponent;
   const su=(x.kind==='rcpt'?'קבלה ':'חשבונית מס ')+x.no+(co?' - '+co:''),chk=(d.checks||[]).filter(c=>x.kind==='rcpt'?c.id===x.chk:(x.chkIds||[]).includes(c.id)).map(c=>c.chk).filter(Boolean);
   const body='שלום רב,\nמצורפת '+_hypMsg(x)+(x.kind==='rcpt'?'':' כולל מע"מ')+(chk.length?', עבור '+(chk.length>1?'שיקים ':'שיק ')+chk.join(', '):'')+'.'+(x.alloc?'\nמספר הקצאה: '+String(x.alloc).slice(-9):'')
     +'\nהמסמך ממוחשב וחתום דיגיטלית: '+x.url+'\nנא לאשר קבלה.\nתודה'+(co?', '+co:'');
   if(mob)location.href='mailto:'+to+'?subject='+e(su)+'&body='+e(body);
   else window.open('https://mail.google.com/mail/?'+(_hypCfg.email?'authuser='+e(_hypCfg.email)+'&':'')+'view=cm&fs=1&to='+e(to)+'&su='+e(su)+'&body='+e(body),'_blank','noopener');
   if(!to)_hypNoAcc('מייל');
-  if(pdf)try{const f=await fbGet('checkImages',pf+'_'+x.id),b=(f?.imgs||[]).find(z=>/^data:application\/pdf;base64,/.test(z));if(!b)return;
-    await _dlFile(new Blob([Uint8Array.from(atob(b.split(',')[1]),c=>c.charCodeAt(0))],{type:'application/pdf'}),(x.kind==='rcpt'?'Receipt_':'Tax_Invoice_')+x.no+'.pdf');
+  if(!mob)try{const pdf=await _hypPdf(pf,x);if(!pdf)return;
+    await _dlFile(pdf,_hypFn(x));
     if(to)showToast('📎 ה-PDF ירד — גרור אותו למייל','var(--green-txt)',8000);
   }catch(err){showToast('⚠ ה-PDF לא ירד — במייל יש קישור','var(--amber-txt)',6000);}
 }
