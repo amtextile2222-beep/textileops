@@ -198,6 +198,7 @@ const _tkC=c=>esc((currentLang==='ar'&&COLORS_AR[c])||COLORS[c]||c||'');
 const _tkM=s=>Math.round(s/60)+' '+_tk('min');
 const _tkE=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' '+_tk('hr')+' '+m%60+' '+_tk('min'):m+' '+_tk('min');};
 function renderScanActive(){
+  _qiBtn(); // 📥 קליטה מהירה (54)
   const T=LANGS[currentLang];
   fillDeptSelects();
   const el=document.getElementById('scan-active');if(!el)return;

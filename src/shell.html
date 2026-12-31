@@ -345,6 +345,7 @@
             <button class="btn primary full" onclick="startCam()" id="cam-btn" style="font-size:14px;padding:12px">📷 <span data-i18n="scan_cam">סרוק עם מצלמה</span></button>
             <button class="btn primary nfc-only" onclick="nfcScanTo('bc')" style="display:none;font-size:14px;padding:12px;flex-shrink:0">📶 NFC</button>
           </div>
+          <button class="btn full" id="qi-btn" onclick="quickIntake()" style="display:none;width:100%;font-size:15px;font-weight:700;padding:12px;margin-bottom:1rem">📥 הגיעה סחורה</button>
           <div style="text-align:center;font-size:12px;color:var(--txt3);margin-bottom:.75rem">— <span data-i18n="scan_manual">הזן ידנית</span> / סורק USB —</div>
           <input class="bc-inp" id="bc-inp" maxlength="16" placeholder="הזן 13 או 16 ספרות..." data-i18n-ph="bc_inp_ph" oninput="parseBc(this.value)" onkeydown="if(event.key==='Enter')submitBc()"/>
           <input id="bc-part" type="number" min="1" max="999" inputmode="numeric" placeholder="🔢 כמות לעובד — ריק = כל מה שנותר" data-i18n-ph="part_ph" title="לתת לעובד רק חלק מהכמות שבברקוד. היתרה נשארת על אותו ברקוד לסריקה הבאה" style="margin-top:6px;width:100%;font-size:13px;padding:8px;border-radius:6px;border:1px solid var(--brd)"/>
