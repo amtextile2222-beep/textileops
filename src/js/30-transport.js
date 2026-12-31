@@ -92,6 +92,7 @@ async function openTransport(){
   w.innerHTML=`<div style="background:var(--card);border-radius:14px;padding:18px;max-width:860px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><div style="font-size:17px;font-weight:800;flex:1">🚛 הובלות — מה יצא ומה נכנס</div>
       <button class="btn primary" style="font-size:12px" onclick="trIntakeDlg()">➕ קליטת סחורה</button>
+      <button class="btn primary" style="font-size:12px" onclick="trDayDlg()">📋 דף יציאה למוביל</button>
       <button class="btn" style="font-size:12px" onclick="trPrintAsk()">🖨 הדפסה</button>
       <button class="btn" style="font-size:12px" onclick="trPrintAsk('wa')">💬 וואטסאפ</button>
       ${_trMgr()?'<button class="btn" style="font-size:12px" onclick="trCarriersDlg()">⚙ מובילים ומחירים</button>':''}
