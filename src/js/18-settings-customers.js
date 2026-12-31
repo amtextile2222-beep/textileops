@@ -421,6 +421,13 @@ function editCustomerInfo(code){
     ${fld('cinfo-phone','טלפון',ci.phone)}
     ${fld('cinfo-taxid','ח.פ. / ע.מ.',ci.taxId)}
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
+      <div style="font-size:13px;font-weight:700">🧾 הנהלת חשבונות</div>
+      ${fld('cinfo-accname','שם (לא חובה)',ci.accName)}
+      ${fld('cinfo-accphone','טלפון לוואטסאפ',ci.accPhone)}
+      ${fld('cinfo-accmail','מייל',ci.accMail)}
+      <div style="font-size:11px;color:var(--txt3);margin-top:4px">לכאן נשלחות חשבוניות המס והקבלות. תעודות משלוח וקישורי חתימה — לטלפון שלמעלה.</div>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--brd)">
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">👕 דגם לאישור</div>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="cinfo-smpreq" style="width:auto" ${ci.smpReq?'checked':''}/> חובה לשלוח דגם לאישור בתחילת העבודה</label>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-top:4px"><input type="checkbox" id="cinfo-smpser" style="width:auto" ${ci.smpSer?'checked':''}/> חובה לשלוח סדרת מידות לאישור — לפחות <input type="number" id="cinfo-smpsern" min="2" max="8" value="${+ci.smpSerN||3}" style="width:48px;font-size:13px;padding:2px 4px"/> מידות</label>
@@ -636,6 +643,11 @@ function custLinkCopy(){
 function saveCustomerInfo(code){
   const g=id=>(document.getElementById(id)?.value||'').trim();
   const ci={addr:g('cinfo-addr'),city:g('cinfo-city'),contact:g('cinfo-contact'),phone:g('cinfo-phone'),taxId:g('cinfo-taxid')};
+  // 🧾 (31/12/2026) הנהלת חשבונות — לשליחת חשבוניות מס וקבלות (45-hyp.js)
+  const _am=g('cinfo-accmail'),_ap=g('cinfo-accphone');
+  if(_am&&!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(_am)){alert('המייל של הנהלת החשבונות לא תקין');return;}
+  if(_ap&&!_waPhone(_ap)){alert('הטלפון של הנהלת החשבונות לא תקין');return;}
+  for(const[k,v]of[['accName',g('cinfo-accname')],['accPhone',_ap],['accMail',_am]])if(v)ci[k]=v;
   // 🚚 (02/12/2026) תצוגה בדף המעקב + רזרבה — רק בחלון של מנהל; אצל אחראי נשמרים הערכים הקיימים
   const old=(S.customerInfo||{})[code]||{},sd=document.getElementById('cinfo-showdue');
   if(sd){ci.showDue=sd.checked;ci.showEta=!!document.getElementById('cinfo-showeta')?.checked;ci.etaRes=Math.max(0,Math.min(30,parseInt(document.getElementById('cinfo-etares')?.value,10)||0));}

@@ -43,7 +43,7 @@ function _hypActs(d,x){ // כפתורי מסמך שהופק: פתיחה · וו�
   if(!x.uuid)return'';const wait=x.need&&!x.alloc,u=/^https:\/\//.test(x.url||'')?x.url:'';
   if(wait)return `<button ${_hypBtn} title="עדיין אין מספר הקצאה — לא לשלוח ללקוח" onclick="hypCheck('${escj(d._id)}','${escj(x.uuid)}')">⏳ הקצאה · 🔄</button>`;
   return (u?`<a ${_hypBtn} target="_blank" rel="noopener" href="${esc(u)}">📄 פתח</a>`:'')+(x.kind==='inv'&&!x.file?`<button ${_hypBtn} title="צרף את ה-PDF לחשבונית" onclick="hypCheck('${escj(d._id)}','${escj(x.uuid)}')">📎 PDF</button>`:'')
-    +(u&&_hypCfg.env==='live'?`<button ${_hypBtn} title="שלח ללקוח בוואטסאפ" onclick="hypWa('${escj(d._id)}','${escj(x.uuid)}')">💬</button>`:'');
+    +(u&&_hypCfg.env==='live'?`<button ${_hypBtn} title="שלח להנהלת החשבונות בוואטסאפ" onclick="hypWa('${escj(d._id)}','${escj(x.uuid)}')">💬</button><button ${_hypBtn} title="שלח במייל להנהלת החשבונות" onclick="hypMail('${escj(d._id)}','${escj(x.uuid)}')">✉</button>`:'');
 }
 const _hypTag=x=>x.hyp?`<div style="font-size:10px;color:var(--txt3)">Hyp${x.alloc?' · הקצאה '+esc(x.alloc):x.need?' · <span style="color:var(--amber-txt)">עוד אין מספר הקצאה</span>':''}</div>`:'';
 function hypRcCell(d,c){ // קבלה לשיק
@@ -138,9 +138,29 @@ function hypOnOpen(d){
   if(!_hypOn()||!S.fbConnected)return;
   (d.taxInvs||[]).filter(x=>x.uuid&&!x.file).slice(0,3).forEach(x=>{if(!_hypDemo())hypCheck(d._id,x.uuid,true);});
 }
+// (31/12/2026, בקשת המשתמש) חשבוניות וקבלות — להנהלת החשבונות של הלקוח (accPhone/accMail), לא לטלפון של המחסן.
+// לא הוגדר ⇒ נפתח בלי נמען, ולא נשלח בטעות לאיש הקשר של התעודות.
+const _hypMsg=x=>(x.kind==='rcpt'?'קבלה':'חשבונית מס')+' מס\' '+x.no+' על סך '+dnMoney(x.total);
+const _hypNoAcc=k=>showToast('⚠ לא הוגדר '+k+' של הנהלת חשבונות ב"פרטי לקוח" — בחר נמען בעצמך','var(--amber-txt)',7000);
 function hypWa(pf,u){
+  const d=_pfList.find(x=>x._id===pf),x=_hypFind(pf,u);if(!x)return;const ph=_waPhone((S.customerInfo||{})[d.cust]?.accPhone);
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent('שלום, מצורף קישור ל'+_hypMsg(x)+(x.alloc?' (הקצאה '+String(x.alloc).slice(-9)+')':'')+':\n'+x.url),'_blank','noopener');
+  if(!ph)_hypNoAcc('טלפון');
+}
+// ✉ מחשב ⇒ חלון כתיבה ב-Gmail + ה-PDF יורד לגרירה למייל · טלפון ⇒ אפליקציית המייל עם הקישור
+async function hypMail(pf,u){
   const d=_pfList.find(x=>x._id===pf),x=_hypFind(pf,u);if(!x)return;
-  window.open('https://wa.me/'+_waPhone((S.customerInfo||{})[d.cust]?.phone)+'?text='+encodeURIComponent('שלום, מצורף קישור ל'+(x.kind==='rcpt'?'קבלה':'חשבונית מס')+' מס\' '+x.no+' על סך '+dnMoney(x.total)+':\n'+x.url),'_blank','noopener');
+  const to=(S.customerInfo||{})[d.cust]?.accMail||'',co=S.settings?.company?.name||'',mob=/Android|iPhone|iPad/i.test(navigator.userAgent)||_isIOS(),pdf=!mob&&x.file===1,e=encodeURIComponent;
+  const su=(x.kind==='rcpt'?'קבלה ':'חשבונית מס ')+x.no+(co?' - '+co:''),chk=(d.checks||[]).filter(c=>x.kind==='rcpt'?c.id===x.chk:(x.chkIds||[]).includes(c.id)).map(c=>c.chk).filter(Boolean);
+  const body='שלום רב,\nמצורפת '+_hypMsg(x)+(x.kind==='rcpt'?'':' כולל מע"מ')+(chk.length?', עבור '+(chk.length>1?'שיקים ':'שיק ')+chk.join(', '):'')+'.'+(x.alloc?'\nמספר הקצאה: '+String(x.alloc).slice(-9):'')
+    +'\nהמסמך ממוחשב וחתום דיגיטלית: '+x.url+'\nנא לאשר קבלה.\nתודה'+(co?', '+co:'');
+  if(mob)location.href='mailto:'+to+'?subject='+e(su)+'&body='+e(body);
+  else window.open('https://mail.google.com/mail/?'+(_hypCfg.email?'authuser='+e(_hypCfg.email)+'&':'')+'view=cm&fs=1&to='+e(to)+'&su='+e(su)+'&body='+e(body),'_blank','noopener');
+  if(!to)_hypNoAcc('מייל');
+  if(pdf)try{const f=await fbGet('checkImages',pf+'_'+x.id),b=(f?.imgs||[]).find(z=>/^data:application\/pdf;base64,/.test(z));if(!b)return;
+    await _dlFile(new Blob([Uint8Array.from(atob(b.split(',')[1]),c=>c.charCodeAt(0))],{type:'application/pdf'}),(x.kind==='rcpt'?'Receipt_':'Tax_Invoice_')+x.no+'.pdf');
+    if(to)showToast('📎 ה-PDF ירד — גרור אותו למייל','var(--green-txt)',8000);
+  }catch(err){showToast('⚠ ה-PDF לא ירד — במייל יש קישור','var(--amber-txt)',6000);}
 }
 // ── ⚙ הגדרות: בכרטיס "פרטי העסק" ──
 function hypCard(){
