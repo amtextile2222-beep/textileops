@@ -17061,7 +17061,7 @@ function saveCustomerInfo(code){
   // 🧾 (31/12/2026) הנהלת חשבונות — לשליחת חשבוניות מס וקבלות (45-hyp.js)
   const _am=g('cinfo-accmail'),_ap=g('cinfo-accphone');
   if(_am&&!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(_am)){alert('המייל של הנהלת החשבונות לא תקין');return;}
-  if(_ap&&!_waPhone(_ap)){alert('הטלפון של הנהלת החשבונות לא תקין');return;}
+  if(_ap&&!/^(0|972)([57]\d{8}|[2-4689]\d{7})$/.test(_ap.replace(/\D/g,''))){alert('הטלפון של הנהלת החשבונות לא תקין. בנייד צריך 10 ספרות, למשל 052-1234567');return;}
   for(const[k,v]of[['accName',g('cinfo-accname')],['accPhone',_ap],['accMail',_am]])if(v)ci[k]=v;
   // 🚚 (02/12/2026) תצוגה בדף המעקב + רזרבה — רק בחלון של מנהל; אצל אחראי נשמרים הערכים הקיימים
   const old=(S.customerInfo||{})[code]||{},sd=document.getElementById('cinfo-showdue');
