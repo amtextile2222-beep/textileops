@@ -29082,7 +29082,7 @@ function trPayRep(c,from,to,tot){
 // ─── 📋 דף יציאה יומי למוביל (31/12/2026, בקשת המשתמש) ─────────────────────────────
 // ביום שהסחורה יוצאת: לכל לקוח — כמה בתלייה (קולבים), כמה שקים ולאן למסור. הודעת וואטסאפ בערבית למוביל, או דף להדפסה עם חתימה.
 // הכמויות מהתעודות (trShipQty) — אותם מספרים שבחשבון ההובלות. תצוגה בלבד, לא נשמר כלום ולא מסמן "יצא ללקוח".
-const _TD_AR={hang:'قطعة تعليق',sack:'كيس',carton:'كرتونة',roll:'رول'},_TD_ARN={'שק קטן':'كيس صغير','שקים קטנים':'كيس صغير'};
+const _TD_AR={hang:'قطعة تعليق',sack:'كيس كبير',carton:'كرتونة',roll:'رول'},_TD_ARN={'שק קטן':'كيس صغير','שקים קטנים':'كيس صغير'};
 const _tdAr=k=>_TD_AR[k]||_TD_ARN[trKName(k,1)]||_TD_ARN[trKName(k)]||trKName(k,1);
 const _tdQ=(q,ar)=>trK().filter(([k])=>q[k]>0).map(([k])=>q[k]+' '+(ar?_tdAr(k):trKName(k,1))).join(' · ');
 const _tdNo=s=>s.no?String(s.no).padStart(4,'0'):'—';
@@ -29214,7 +29214,7 @@ function _qiDraw(){
   const kw=x=>x[0]==='hang'?2:/^שק/.test(x[1])?0:1,K=trK().slice().sort((a,b)=>kw(a)-kw(b));
   box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><div style="font-size:18px;font-weight:800;flex:1">${T.t}</div><span style="font-size:13px;color:var(--txt3)">${T.day} ${_trDM(todayStr())}</span><button class="btn" aria-label="${T.close}" onclick="document.getElementById('qi-wrap').remove()">✕</button></div>
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">${T.who}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${show.map(c=>`<button class="btn${c===_qi.cust?' primary':''}" aria-pressed="${c===_qi.cust}" style="min-height:48px;font-size:14px;font-weight:700;white-space:normal" onclick="_qiPick('${escj(c)}')">${esc(S.customerNames[c]||c)}</button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${show.map(c=>`<button class="btn${c===_qi.cust?' primary':''}" aria-pressed="${c===_qi.cust}" style="min-height:48px;font-size:14px;font-weight:700;white-space:normal;justify-content:center;text-align:center" onclick="_qiPick('${escj(c)}')">${esc(S.customerNames[c]||c)}</button>`).join('')}</div>
     ${!_qi.all&&C.length>6?`<button class="btn" style="margin-top:8px;font-size:13px" onclick="_qi.all=true;_qiDraw()">${T.more} (${C.length-6})</button>`:''}
     ${was.length?`<div style="font-size:13px;color:var(--amber-txt);margin-top:8px">⚠ ${T.today}: ${was.map(x=>esc(_qiQ(x))+(x.byName?' ('+esc(x.byName)+')':'')).join(' | ')}</div>`:''}
     <div style="font-size:14px;font-weight:700;margin:14px 0 2px">${T.what}</div>
@@ -29225,7 +29225,7 @@ function _qiDraw(){
     <div style="display:flex;gap:8px;margin-top:12px"><label style="flex:1;min-width:0;font-size:12px">🚛 ${T.car}<select onchange="_qi.car=this.value;_qi.carEd=true" style="${fs}">${_trOpts(_qi.car||'',T.none)}</select></label>
       <label style="flex:1;min-width:0;font-size:12px">🚛 ${T.car2}<select onchange="_qi.car2=this.value;_qi.carEd=true" style="${fs}">${_trOpts(_qi.car2||'',T.none)}</select></label></div>
     <input id="qi-n" type="text" maxlength="140" placeholder="${T.note}" style="${fs};margin-top:10px"/>
-    <button class="btn primary" id="qi-save" style="width:100%;font-size:17px;font-weight:800;min-height:52px;margin-top:12px" onclick="_qiSave()">${T.save}</button>`;
+    <button class="btn primary" id="qi-save" style="width:100%;font-size:17px;font-weight:800;min-height:52px;margin-top:12px;justify-content:center" onclick="_qiSave()">${T.save}</button>`;
   document.getElementById('qi-n').value=nt;_qiSt();
 }
 async function _qiSave(){
@@ -29251,8 +29251,8 @@ function _qiDone(r){
   const T=_qiT(),box=document.getElementById('qi-box');if(!box)return;
   box.innerHTML=`<div style="text-align:center;padding:8px 0 14px"><div style="font-size:22px;font-weight:800;color:var(--green-txt)">${T.ok}</div>
     <div style="font-size:16px;font-weight:700;margin-top:6px">${esc(S.customerNames?.[r.cust]||r.cust)}</div><div style="font-size:16px;margin-top:2px">${esc(_qiQ(r))}</div></div>
-    ${trCarsOf(r).map(c=>`<button class="btn primary" style="width:100%;min-height:50px;font-size:16px;margin-bottom:8px" onclick="_qiWa('${escj(r.id)}','${escj(c)}')">${T.wa}${esc(trCarName(c))}</button>`).join('')}
-    <div style="display:flex;gap:8px"><button class="btn" style="flex:1;min-height:46px" onclick="quickIntake()">${T.again}</button><button class="btn" style="flex:1;min-height:46px" onclick="document.getElementById('qi-wrap').remove()">${T.close}</button></div>`;
+    ${trCarsOf(r).map(c=>`<button class="btn primary" style="width:100%;min-height:50px;font-size:16px;margin-bottom:8px;justify-content:center" onclick="_qiWa('${escj(r.id)}','${escj(c)}')">${T.wa}${esc(trCarName(c))}</button>`).join('')}
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1;min-height:46px;justify-content:center" onclick="quickIntake()">${T.again}</button><button class="btn" style="flex:1;min-height:46px;justify-content:center" onclick="document.getElementById('qi-wrap').remove()">${T.close}</button></div>`;
 }
 function _qiWa(id,c){const r=_qiPast.find(x=>x.id===id),k=trCarriers().find(x=>x.id===c);if(!r)return;const ph=k?.phone?_waPhone(k.phone):'';
   if(!ph)showToast(_qiT().noPh,'var(--amber-txt)',5000);
