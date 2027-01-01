@@ -49,7 +49,7 @@ function renderAdmin(){
       <button class="btn" style="font-size:11px;padding:4px 8px" onclick="openModal('edit-worker','${escj(w.id)}')">✏</button>
       <button class="btn warn" style="font-size:11px;padding:4px 8px" onclick="resetPass('${escj(w.id)}')">🔑</button>
       <button class="btn danger" style="font-size:11px;padding:4px 8px" onclick="delWorker('${escj(w.id)}')">🗑</button>
-    </div>`).join('');
+    </div>`).join('')+_wtHtml();
   document.getElementById('adm-depts').innerHTML=S.depts.map(d=>{
     const sts=S.deptStations?.[d]||[];
     return`
@@ -825,15 +825,7 @@ async function confirmModal(){
   }
   saveLS();closeModal();renderAdmin();
 }
-async function delWorker(id){
-  const hasActive=S.activeTasks.some(t=>t.workerId===id);
-  if(hasActive){alert('לא ניתן למחוק עובד עם משימה פעילה — סיים את המשימה תחילה');return;}
-  const w=S.workers.find(x=>x.id===id);
-  if(!confirm(`למחוק את ${w?.name||'העובד'}? פעולה זו אינה הפיכה.`))return;
-  S.workers=S.workers.filter(w=>w.id!==id);
-  if(S.fbConnected)await fbDel('workers',id);
-  saveLS();renderAdmin();
-}
+// delWorker — סל מחזור: 55-worker-trash.js
 function saveDepts(){
   saveLS();
   // setDoc בלי merge: fbSet (merge) משאיר מפתחות מחלקה ישנים בתוך המפות stations/stageMap אחרי שינוי שם

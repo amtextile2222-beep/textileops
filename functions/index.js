@@ -13,6 +13,7 @@ const { hypRun } = require('./hyp'); // 🧾 חשבונית מס / קבלה דר
 admin.initializeApp();
 const db = admin.firestore();
 const FieldValue = admin.firestore.FieldValue;
+const workerTrash = require('./worker-trash').make({ db, admin }); // 🗑 סל מחזור לעובדים (01/01/2027)
 
 function hashPass(p) { return '$h:' + crypto.createHash('sha256').update(String(p), 'utf8').digest('hex'); }
 // 🔒 (12/11/2026) סיסמאות עובדים: scrypt עם salt אקראי לכל סיסמה — '$s:<salt>:<hash>' (hex).
@@ -776,6 +777,20 @@ exports.updateCredentials = functions.https.onCall(async (data, context) => {
     await cr.update({ passkeys: all, pkRegChal: FieldValue.delete() }); // update = החלפה מלאה של המפה (הרביעי מוציא את הוותיק)
     await db.collection('workers').doc(targetId).set({ pkN: Object.keys(all).length }, { merge: true });
     return { ok: true, id: rec.id };
+  }
+  // 🗑 (01/01/2027) מחיקת עובד לסל המחזור / שחזור — worker-trash.js
+  if (d.action === 'trashWorker' || d.action === 'restoreWorker') {
+    if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
+    if (!/^[\w-]{1,128}$/.test(targetId)) throw new functions.https.HttpsError('invalid-argument', 'עובד לא תקין');
+    try {
+      if (d.action === 'restoreWorker') return { ok: true, name: await workerTrash.restore(targetId) };
+      const uid = context.auth.uid, me = await db.collection('workers').doc(uid).get();
+      await workerTrash.trash(targetId, { uid, name: (me.exists && me.data().name) || '' });
+      return { ok: true };
+    } catch (e) {
+      if (e.trash) throw new functions.https.HttpsError('failed-precondition', 'trash-' + e.trash);
+      throw e;
+    }
   }
   if (d.action === 'registerFace') {
     if (role !== 'manager' && context.auth.uid !== targetId) throw new functions.https.HttpsError('permission-denied', 'אין הרשאה');
@@ -2512,6 +2527,8 @@ exports.voicePush = functions.firestore.document('voiceMsgs/{id}').onCreate(asyn
 
 // 🧹 הודעות קוליות נמחקות אחרי 3 ימים (המאזין קורא את כל התיבה בכל כניסה — שומרים אותה קטנה)
 exports.voiceCleanup = functions.pubsub.schedule('15 3 * * *').timeZone('Asia/Jerusalem').onRun(async () => {
+  // 🗑 אותה ריצה לילית: עובדים שבסל המחזור מעל 30 יום — מחיקה סופית
+  try { const n = await workerTrash.purge(); if (n) console.log('workerTrash: purged', n); } catch (e) { console.error('workerTrash purge:', e); }
   const cut = Date.now() - 3 * 24 * 3600 * 1000;
   const old = await db.collection('voiceMsgs').where('at', '<', cut).limit(400).get();
   if (old.empty) return null;
@@ -2541,6 +2558,8 @@ exports.sessionGuard = functions.firestore.document('workers/{id}').onWrite(asyn
     // עובד שמעולם לא נכנס — אין לו משתמש ב-Auth ואין מה לבטל
     if (e.code !== 'auth/user-not-found') console.error('sessionGuard:', context.params.id, why, e.code || e.message);
   }
+  // 🗑 נמחק ישירות (גרסה ישנה של האפליקציה) ⇒ בכל זאת לסל המחזור
+  if (!a) try { await workerTrash.caught(context.params.id, b); } catch (e) { console.error('workerTrash caught:', e); }
   return null;
 });
 
