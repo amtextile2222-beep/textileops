@@ -27047,7 +27047,7 @@ async function _acOut(id,fn){
   }catch(e){showToast('⚠ ההכנה נכשלה: '+(e.message||''),'var(--red-txt)',6000);}
   finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
 }
-const _acPdfName=()=>'דוח_רואה_חשבון_'+_acPer()+'.pdf';
+const _acPdfName=()=>'accountant-report-'+_acPer()+'.pdf'; // באנגלית — שם בעברית מגיע משובש בוואטסאפ למחשב (01/01/2027)
 const _acPdfMake=(sc,rep)=>_dnPdfBlob([rep,...sc.map(x=>'<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#111}</style></head><body>'+_acScanDiv(x,'980px')+'</body></html>')]);
 function acPdf(){return _acOut('ac-pdf',async(sc,rep)=>_dlFile(await _acPdfMake(sc,rep),_acPdfName()));}
 function acPrint(){return _acOut('ac-print',async(sc,rep)=>{
