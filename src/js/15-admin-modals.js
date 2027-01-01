@@ -241,7 +241,7 @@ function openEditTask(taskId, isHist){
   const stLocal=st.getFullYear()+'-'+pad2(st.getMonth()+1)+'-'+pad2(st.getDate())+'T'+pad2(st.getHours())+':'+pad2(st.getMinutes());
   const et=t.endTime?new Date(t.endTime):null;
   const etLocal=et?et.getFullYear()+'-'+pad2(et.getMonth()+1)+'-'+pad2(et.getDate())+'T'+pad2(et.getHours())+':'+pad2(et.getMinutes()):'';
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${t.col===k?'selected':''}>${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${t.col===k?'selected':''}>${esc(v)}</option>`).join('');
   document.getElementById('modal-body').innerHTML=`
     <div class="field"><label>לקוח (2 ספרות)</label><input id="mf-t-cust" value="${esc(t.cust)}" maxlength="2" style="font-size:13px"/></div>
     <div class="field"><label>מוצר (5 ספרות)</label><input id="mf-t-prod" value="${esc(t.prod)}" maxlength="5" style="font-size:13px"/></div>

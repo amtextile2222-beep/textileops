@@ -18,7 +18,7 @@ function parseBc(v){
         <span class="bc-seg bc-p">מוצר: ${p.padEnd(5,'_')}</span>${bcOrderChip(v)}
         <span class="bc-seg" style="background:var(--amber-bg);color:var(--amber-txt)">מידה: ${sz?esc(szLblT(c,p,sz)):'_'}</span>
         <span class="bc-seg bc-q">כמות: ${q.padEnd(3,'_')}</span>
-        <span class="bc-seg bc-col">צבע: ${COLORS[col]||col||'__'}</span>
+        <span class="bc-seg bc-col">צבע: ${esc(COLORS[col]||col||'__')}</span>
       </div>`;
   if(isBcLen(v.length))el.innerHTML+=bcRetiredHtml(v); // 🔒 ברקוד שסיים את תפקידו
   if(isBcLen(v.length)&&isTotalBc(v))el.innerHTML+=countEntryBtnHtml(v)+cutReportBtnHtml(v); // 📝 כמויות ושלבים + ✂️ דוח גזירה מהסורק
@@ -703,7 +703,7 @@ function renderKiosk(){
     const cls=allPaused?'':_tmrClass(elapsedSec,expSec,thresh);
     const kcls=allPaused?'k-paused':_kioskCls(cls);
     const ids=tasks.map(t=>t.id).join(',');
-    const chips=`<span class="k-chip">${_tk('cust')} ${lead.cust}</span><span class="k-chip k-p">${esc(lead.prod)}</span>${taskOrderLbl(lead)?`<span class="k-chip">${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="k-chip k-s">${_tk('size')} ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="k-chip k-q">${lead.qty} ${_tk('u')}</span><span class="k-chip k-col">${COLORS[lead.col]||esc(lead.col)}</span>`;
+    const chips=`<span class="k-chip">${_tk('cust')} ${lead.cust}</span><span class="k-chip k-p">${esc(lead.prod)}</span>${taskOrderLbl(lead)?`<span class="k-chip">${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="k-chip k-s">${_tk('size')} ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="k-chip k-q">${lead.qty} ${_tk('u')}</span><span class="k-chip k-col">${esc(COLORS[lead.col]||lead.col)}</span>`;
     const stepTasks=multi?tasks:(lead.taskType?[lead]:[]);
     const steps=stepTasks.length?`<div class="k-steps">${stepTasks.map(t=>_kStepRow(t,dm)).join('')}</div>`:'';
     const exp=hasExp?`<div class="k-exp">🎯 ${_tk('exp')} ${_tkE(expSec/60)}</div>`:'';

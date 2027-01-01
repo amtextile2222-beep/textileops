@@ -637,7 +637,7 @@ function renderDash(){
     <div class="row">
       <div style="flex:1"><span style="font-size:13px;font-weight:500">${esc(t.workerName)}</span>
       <span class="badge ${t.endTime?'green':'blue'}" style="margin-right:6px">${t.endTime?T.completed:T.active}</span>
-      <div style="font-size:11px;color:var(--txt3)">לקוח ${t.cust} · מוצר ${t.prod}${taskOrderLbl(t)?' '+taskOrderLbl(t):''}${t.size?' · מידה '+t.size:''} · ${t.qty===0?'<span style="color:#d97706;font-weight:700">⏳ כמות פתוחה</span>':t.qty+' יח\''}${t.isTotal?' · <span style="color:#059669;font-weight:700">📦 כל הכמות</span>':' · '+(COLORS[t.col]||t.col)}</div></div>
+      <div style="font-size:11px;color:var(--txt3)">לקוח ${t.cust} · מוצר ${t.prod}${taskOrderLbl(t)?' '+taskOrderLbl(t):''}${t.size?' · מידה '+t.size:''} · ${t.qty===0?'<span style="color:#d97706;font-weight:700">⏳ כמות פתוחה</span>':t.qty+' יח\''}${t.isTotal?' · <span style="color:#059669;font-weight:700">📦 כל הכמות</span>':' · '+esc(COLORS[t.col]||t.col)}</div></div>
       <span style="font-size:12px;color:var(--txt2)">${t.endTime?fmtM(t.duration||0):fmtS(t.elapsed||0)}</span>
     </div>`).join(''):`<div style="color:var(--txt3);font-size:13px;padding:.5rem 0">${T.dash_no_activity}</div>`;
 }

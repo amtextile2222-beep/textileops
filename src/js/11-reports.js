@@ -338,7 +338,7 @@ async function buildRep(){
     <td><span class="bc-seg bc-c">${t.cust}</span></td>
     <td><span class="bc-seg bc-p">${t.prod}</span></td>
     <td>${t.size?`<span class="bc-seg bc-s">${t.size}</span>`:'—'}</td>
-    <td>${t.qty}</td><td>${COLORS[t.col]||t.col}</td>
+    <td>${t.qty}</td><td>${esc(COLORS[t.col]||t.col)}</td>
     <td>${stStr}</td><td>${etStr}</td>
     <td>${t.done?`<span class="badge ${over?'red':'blue'}">${over?'⚠ ':''}${fmtM(t.duration||0)}</span>${_expDeltaBadge(t.duration||0,expSec,true,_ded)}`:`<span class="badge ${over?'red':'amber'}"${over?` title="חריגה מהצפי (${fmtM(expSec)})"`:''}>${over?'⚠ ':''}${fmtS(t.elapsed||0)}</span>`}</td>
     <td><span class="badge ${t.done?'green':'blue'}">${t.done?T.completed:T.active}</span></td></tr>`;

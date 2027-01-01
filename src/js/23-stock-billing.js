@@ -1047,7 +1047,7 @@ function bcPrint(mode){
     [...byColor.entries()].forEach(([col,cards])=>{
       const colName=(COLORS_AR[col]||COLORS[col]||col);
       const wide=col==='total'||col==='sample'||col==='repair'||col==='appr'; // "כל הכמות" / 👕 דגם / 🔧 תיקון — בלי כותרת צבע, שורה שלמה
-      const hdr=wide?'':`<div class="colhdr">צבע: ${col} · ${colName} — ${cards.length} יחידות</div>`;
+      const hdr=wide?'':`<div class="colhdr">צבע: ${esc(col)} · ${esc(colName)} — ${cards.length} יחידות</div>`;
       const per=wide?1:2; // כרטיס "כל הכמות" תופס שורה שלמה
       for(let i=0;i<cards.length;i+=per){
         const row=`<div class="grid">${cards.slice(i,i+per).join('')}</div>`;

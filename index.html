@@ -5491,7 +5491,7 @@ function loadLS(){
     // עותק בפורמט הישן (workers מלא) ⇒ גוזרים ממנו רמזים בלבד, ושאר השדות (שכר, נוכחות...) נמחקים מיד למטה
     _lsHints=_hintsOf(d.hints||d.workers).filter(w=>!DEMO_USERS.includes(w.user));
     if(d.nextTId)S.nextTId=d.nextTId;
-    if(d.customColors){S.customColors=d.customColors;Object.assign(COLORS,d.customColors);}
+    if(d.customColors)_setColors(d.customColors);
     if(d.tgSentAlerts)S.tgSentAlerts=d.tgSentAlerts;
     if(d.tgAbsentSig)S.tgAbsentSig=d.tgAbsentSig;
     if(d.workers||d.costs||d.products||d.attHistory)saveLS(); // דורס את העותק הישן בגרסה המצומצמת
@@ -5608,6 +5608,12 @@ const _liveReg={};
 // ＂ (U+FF02) = שארית מכמה שעות ב-26/12 שבהן ההחלפה הייתה גורפת ⇒ חוזר ל-" בקריאה.
 // זו שכבה שנייה בלבד — שדה בתוך אטריביוט חייב esc/escj. מסמך עם מזהה שבור (_badId) לא מוצג בכלל.
 const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
+// 🔒 (01/01/2027) שמות הצבעים: נכתבים גם ע"י אחראי/מפיק תעודות ומוצגים בעשרות מקומות (טבלאות, <option>, הדפסות) ⇒
+// השער היחיד ל-COLORS מהענן ומהעותק המקומי: קוד = 1–2 ספרות, שם = טקסט בלי תגיות. התצוגה עדיין עם esc.
+function _setColors(d){
+  const o={};for(const k in d||{})if(/^\d{1,2}$/.test(k)&&typeof d[k]==='string')o[k]=_neutr(d[k]);
+  S.customColors=o;Object.assign(COLORS,o);
+}
 function _neutr(v){
   if(typeof v==='string'){
     if(!/[<>"＂]/.test(v))return v;
@@ -6057,7 +6063,7 @@ function listenFb(){
       // שמסתכל במסך הגדול, חייבים לראות את אותו חור עם אותו הסבר.
       if(d.id==='deliveryVoids'){S.settings.dnVoids=Array.isArray(data.list)?data.list:[];saveLS();
         if(document.querySelector('.page.active')?.id==='page-dnotes')try{renderDNotes();}catch(e){}}
-      if(d.id==='customColors'){S.customColors=data;Object.assign(COLORS,data);saveLS();}
+      if(d.id==='customColors'){_setColors(data);saveLS();}
       if(d.id==='depts'&&data.list&&data.list.length){S.depts=data.list;S.deptStations=data.stations||S.deptStations||{};S.deptStageMap=data.stageMap||S.deptStageMap||{};saveLS();fillDeptSelects();}
       if(d.id==='telegramSettings'){
         S.settings.factoryIP=data.factoryIP||S.settings.factoryIP;
@@ -8163,7 +8169,7 @@ function renderBcBatchQueue(){
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--brd);border-radius:8px;padding:8px;font-size:12px">
     <div style="font-weight:600;margin-bottom:6px;color:var(--txt)">${T.scan_cart} (${_bcBatch.length} ${T.bc_tasks_in_cart||'משימות בסל'})${totExp>0?` · <span style="font-weight:400;color:var(--txt3)">${T.bc_total_exp||'🎯 צפי כולל'}: ${fmtExpMin(totExp)}</span>`:''}</div>
     ${_bcBatch.map((b,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--brd)">
-      <span style="color:var(--txt)">${b.prod}${b.size?' · מידה '+esc(b.size):''} · ${b.qty} יח'${_partLbl(b)} · ${COLORS[b.col]||b.col}${b.taskType?' · '+esc(b.taskType):''}${b.expMin?` · 🎯 ${fmtExpMin(+b.expMin)}`:''}</span>
+      <span style="color:var(--txt)">${b.prod}${b.size?' · מידה '+esc(b.size):''} · ${b.qty} יח'${_partLbl(b)} · ${esc(COLORS[b.col]||b.col)}${b.taskType?' · '+esc(b.taskType):''}${b.expMin?` · 🎯 ${fmtExpMin(+b.expMin)}`:''}</span>
       <button onclick="_bcBatch.splice(${i},1);renderBcBatchQueue()" style="background:none;border:none;cursor:pointer;color:var(--red-txt);font-size:14px;padding:0 4px">✕</button>
     </div>`).join('')}
     <button class="btn primary full" style="margin-top:8px" onclick="bcStartBatch()">${T.bc_start_all||'▶ התחל את כל המשימות'}</button>
@@ -8826,7 +8832,7 @@ function parseBc(v){
         <span class="bc-seg bc-p">מוצר: ${p.padEnd(5,'_')}</span>${bcOrderChip(v)}
         <span class="bc-seg" style="background:var(--amber-bg);color:var(--amber-txt)">מידה: ${sz?esc(szLblT(c,p,sz)):'_'}</span>
         <span class="bc-seg bc-q">כמות: ${q.padEnd(3,'_')}</span>
-        <span class="bc-seg bc-col">צבע: ${COLORS[col]||col||'__'}</span>
+        <span class="bc-seg bc-col">צבע: ${esc(COLORS[col]||col||'__')}</span>
       </div>`;
   if(isBcLen(v.length))el.innerHTML+=bcRetiredHtml(v); // 🔒 ברקוד שסיים את תפקידו
   if(isBcLen(v.length)&&isTotalBc(v))el.innerHTML+=countEntryBtnHtml(v)+cutReportBtnHtml(v); // 📝 כמויות ושלבים + ✂️ דוח גזירה מהסורק
@@ -9511,7 +9517,7 @@ function renderKiosk(){
     const cls=allPaused?'':_tmrClass(elapsedSec,expSec,thresh);
     const kcls=allPaused?'k-paused':_kioskCls(cls);
     const ids=tasks.map(t=>t.id).join(',');
-    const chips=`<span class="k-chip">${_tk('cust')} ${lead.cust}</span><span class="k-chip k-p">${esc(lead.prod)}</span>${taskOrderLbl(lead)?`<span class="k-chip">${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="k-chip k-s">${_tk('size')} ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="k-chip k-q">${lead.qty} ${_tk('u')}</span><span class="k-chip k-col">${COLORS[lead.col]||esc(lead.col)}</span>`;
+    const chips=`<span class="k-chip">${_tk('cust')} ${lead.cust}</span><span class="k-chip k-p">${esc(lead.prod)}</span>${taskOrderLbl(lead)?`<span class="k-chip">${taskOrderLbl(lead)}</span>`:''}${lead.size?`<span class="k-chip k-s">${_tk('size')} ${esc(szLblT(lead.cust,lead.prod,lead.size))}</span>`:''}<span class="k-chip k-q">${lead.qty} ${_tk('u')}</span><span class="k-chip k-col">${esc(COLORS[lead.col]||lead.col)}</span>`;
     const stepTasks=multi?tasks:(lead.taskType?[lead]:[]);
     const steps=stepTasks.length?`<div class="k-steps">${stepTasks.map(t=>_kStepRow(t,dm)).join('')}</div>`:'';
     const exp=hasExp?`<div class="k-exp">🎯 ${_tk('exp')} ${_tkE(expSec/60)}</div>`:'';
@@ -10125,7 +10131,7 @@ async function buildRep(){
     <td><span class="bc-seg bc-c">${t.cust}</span></td>
     <td><span class="bc-seg bc-p">${t.prod}</span></td>
     <td>${t.size?`<span class="bc-seg bc-s">${t.size}</span>`:'—'}</td>
-    <td>${t.qty}</td><td>${COLORS[t.col]||t.col}</td>
+    <td>${t.qty}</td><td>${esc(COLORS[t.col]||t.col)}</td>
     <td>${stStr}</td><td>${etStr}</td>
     <td>${t.done?`<span class="badge ${over?'red':'blue'}">${over?'⚠ ':''}${fmtM(t.duration||0)}</span>${_expDeltaBadge(t.duration||0,expSec,true,_ded)}`:`<span class="badge ${over?'red':'amber'}"${over?` title="חריגה מהצפי (${fmtM(expSec)})"`:''}>${over?'⚠ ':''}${fmtS(t.elapsed||0)}</span>`}</td>
     <td><span class="badge ${t.done?'green':'blue'}">${t.done?T.completed:T.active}</span></td></tr>`;
@@ -12038,7 +12044,7 @@ function renderDash(){
     <div class="row">
       <div style="flex:1"><span style="font-size:13px;font-weight:500">${esc(t.workerName)}</span>
       <span class="badge ${t.endTime?'green':'blue'}" style="margin-right:6px">${t.endTime?T.completed:T.active}</span>
-      <div style="font-size:11px;color:var(--txt3)">לקוח ${t.cust} · מוצר ${t.prod}${taskOrderLbl(t)?' '+taskOrderLbl(t):''}${t.size?' · מידה '+t.size:''} · ${t.qty===0?'<span style="color:#d97706;font-weight:700">⏳ כמות פתוחה</span>':t.qty+' יח\''}${t.isTotal?' · <span style="color:#059669;font-weight:700">📦 כל הכמות</span>':' · '+(COLORS[t.col]||t.col)}</div></div>
+      <div style="font-size:11px;color:var(--txt3)">לקוח ${t.cust} · מוצר ${t.prod}${taskOrderLbl(t)?' '+taskOrderLbl(t):''}${t.size?' · מידה '+t.size:''} · ${t.qty===0?'<span style="color:#d97706;font-weight:700">⏳ כמות פתוחה</span>':t.qty+' יח\''}${t.isTotal?' · <span style="color:#059669;font-weight:700">📦 כל הכמות</span>':' · '+esc(COLORS[t.col]||t.col)}</div></div>
       <span style="font-size:12px;color:var(--txt2)">${t.endTime?fmtM(t.duration||0):fmtS(t.elapsed||0)}</span>
     </div>`).join(''):`<div style="color:var(--txt3);font-size:13px;padding:.5rem 0">${T.dash_no_activity}</div>`;
 }
@@ -12139,7 +12145,7 @@ function parseMgrBc(v){
     :`<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px;background:var(--bg2);border-radius:var(--r)">
         <span class="bc-seg bc-c">לקוח: ${c||'__'}</span><span class="bc-seg bc-p">מוצר: ${p.padEnd(5,'_')}</span>${bcOrderChip(v)}
         <span class="bc-seg" style="background:var(--amber-bg);color:var(--amber-txt)">מידה: ${sz?esc(szLblT(c,p,sz)):'_'}</span>
-        <span class="bc-seg bc-q">כמות: ${q.padEnd(3,'_')}</span><span class="bc-seg bc-col">צבע: ${COLORS[col]||col||'__'}</span></div>`;
+        <span class="bc-seg bc-q">כמות: ${q.padEnd(3,'_')}</span><span class="bc-seg bc-col">צבע: ${esc(COLORS[col]||col||'__')}</span></div>`;
   if(isBcLen(v.length))el.innerHTML+=bcRetiredHtml(v); // 🔒 ברקוד שסיים את תפקידו
   if(isBcLen(v.length)&&isTotalBc(v))el.innerHTML+=countEntryBtnHtml(v)+cutReportBtnHtml(v); // 📝 כמויות ושלבים + ✂️ דוח גזירה מהסורק
   if(isBcLen(v.length)){
@@ -13046,7 +13052,7 @@ function tsParseBc(v){
     :`<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px;background:var(--bg2);border-radius:var(--r)">
         <span class="bc-seg bc-c">לקוח: ${c||'__'}</span><span class="bc-seg bc-p">מוצר: ${p.padEnd(5,'_')}</span>${bcOrderChip(v)}
         <span class="bc-seg" style="background:var(--amber-bg);color:var(--amber-txt)">מידה: ${sz?esc(szLblT(c,p,sz)):'_'}</span>
-        <span class="bc-seg bc-q">כמות: ${q.padEnd(3,'_')}</span><span class="bc-seg bc-col">צבע: ${COLORS[col]||col||'__'}</span></div>`;
+        <span class="bc-seg bc-q">כמות: ${q.padEnd(3,'_')}</span><span class="bc-seg bc-col">צבע: ${esc(COLORS[col]||col||'__')}</span></div>`;
   if(isBcLen(v.length))el.innerHTML+=bcRetiredHtml(v); // 🔒 ברקוד שסיים את תפקידו
   if(isBcLen(v.length)&&isTotalBc(v))el.innerHTML+=countEntryBtnHtml(v)+cutReportBtnHtml(v); // 📝 כמויות ושלבים + ✂️ דוח גזירה מהסורק
   // אם המוצר מוגדר עם שלבי עבודה — הצג checkboxes
@@ -14208,7 +14214,7 @@ function openEditTask(taskId, isHist){
   const stLocal=st.getFullYear()+'-'+pad2(st.getMonth()+1)+'-'+pad2(st.getDate())+'T'+pad2(st.getHours())+':'+pad2(st.getMinutes());
   const et=t.endTime?new Date(t.endTime):null;
   const etLocal=et?et.getFullYear()+'-'+pad2(et.getMonth()+1)+'-'+pad2(et.getDate())+'T'+pad2(et.getHours())+':'+pad2(et.getMinutes()):'';
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${t.col===k?'selected':''}>${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${t.col===k?'selected':''}>${esc(v)}</option>`).join('');
   document.getElementById('modal-body').innerHTML=`
     <div class="field"><label>לקוח (2 ספרות)</label><input id="mf-t-cust" value="${esc(t.cust)}" maxlength="2" style="font-size:13px"/></div>
     <div class="field"><label>מוצר (5 ספרות)</label><input id="mf-t-prod" value="${esc(t.prod)}" maxlength="5" style="font-size:13px"/></div>
@@ -17095,8 +17101,9 @@ function saveCustomerInfo(code){
 function addCustomColor(){
   let code=(document.getElementById('col-code').value||'').trim();
   if(code.length===1)code='0'+code;
-  const name=(document.getElementById('col-name').value||'').trim();
+  const name=_neutr((document.getElementById('col-name').value||'').trim());
   if(!code||!name){alert('הזן קוד ושם צבע');return;}
+  if(!/^\d{2}$/.test(code)){alert('קוד צבע = ספרות בלבד (למשל 21)');return;}
   // קודים שמורים בברקוד: 00 כל-הכמות · 77 🔧 תיקון · 88 👕 דגם · 99 יצא ללקוח
   if(['00','77','88','99'].includes(code)){alert('הקוד '+code+' שמור במערכת (00 כל הכמות · 77 תיקון · 88 דגם · 99 יצא ללקוח) — בחר קוד אחר');return;}
   COLORS[code]=name;
@@ -19558,7 +19565,7 @@ function bcLoadFromProduct(){
 function bcAddRow(){
   const container=document.getElementById('bc-gen-rows');
   if(!container)return;
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${COLORS_AR[k]||v} — ${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(COLORS_AR[k]||v)} — ${esc(v)}</option>`).join('');
   const div=document.createElement('div');
   div.className='bc-row';
   div.style.cssText='display:grid;grid-template-columns:80px 80px 1fr 36px;gap:8px;align-items:end;margin-bottom:8px;background:var(--bg2);padding:8px;border-radius:8px';
@@ -19780,7 +19787,7 @@ function bcGenerate(){
       ${bcOrderLbl(code)}
       <div style="font-size:13px;font-weight:700;color:#000">מידה: ${esc(it.lbl||it.size)}</div>
       <div style="font-size:13px;font-weight:700;color:#000">כמות: ${parseInt(it.qty)}</div>
-      <div style="font-size:13px;font-weight:700;color:#000">צבע: ${it.col} · ${colName}</div>
+      <div style="font-size:13px;font-weight:700;color:#000">צבע: ${esc(it.col)} · ${esc(colName)}</div>
       <div style="font-size:11px;color:#555;margin-top:4px">${code}</div>`;
     div.appendChild(qrWrap);
     div.appendChild(infoDiv);
@@ -22036,7 +22043,7 @@ function bcPrint(mode){
     [...byColor.entries()].forEach(([col,cards])=>{
       const colName=(COLORS_AR[col]||COLORS[col]||col);
       const wide=col==='total'||col==='sample'||col==='repair'||col==='appr'; // "כל הכמות" / 👕 דגם / 🔧 תיקון — בלי כותרת צבע, שורה שלמה
-      const hdr=wide?'':`<div class="colhdr">צבע: ${col} · ${colName} — ${cards.length} יחידות</div>`;
+      const hdr=wide?'':`<div class="colhdr">צבע: ${esc(col)} · ${esc(colName)} — ${cards.length} יחידות</div>`;
       const per=wide?1:2; // כרטיס "כל הכמות" תופס שורה שלמה
       for(let i=0;i<cards.length;i+=per){
         const row=`<div class="grid">${cards.slice(i,i+per).join('')}</div>`;
@@ -22389,11 +22396,11 @@ function openProductModal(id){
   _editProdId=id||null;
   const p=id?S.products.find(x=>x.id===id):null;
   document.getElementById('prod-modal-title').textContent=p?`עריכת מוצר ${p.prod}`:'הוספת מוצר';
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
   const qRows=p&&p.quantities&&p.quantities.length
     ?p.quantities.map((q,i)=>`<tr>
       <td><input type="text" value="${esc(szLbl(q.size,p))}" maxlength="4" style="width:50px;font-size:12px" data-qi="${i}" data-qf="size"></td>
-      <td><select data-qi="${i}" data-qf="color" style="font-size:12px"><option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><select data-qi="${i}" data-qf="color" style="font-size:12px"><option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${esc(v)}</option>`).join('')}</select></td>
       <td><input type="number" value="${esc(q.qty)}" min="0" style="width:70px;font-size:12px" data-qi="${i}" data-qf="qty"></td>
       <td><button type="button" onclick="this.closest('tr').remove();renderProductPricing()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px">✕</button></td>
     </tr>`).join(''):'';
@@ -22469,7 +22476,7 @@ function openProductModal(id){
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
         <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">צבע</div>
           <select id="pm-bulk-color" style="font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
-            <option value="">בחר...</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+            <option value="">בחר...</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}
           </select></div>
         <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">כמות</div>
           <input id="pm-bulk-qty" type="number" min="0" value="0" style="width:70px;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)"></div>
@@ -22544,7 +22551,7 @@ function addQtyBulk(){
   const to=toVal===''||toVal==null?6:parseInt(toVal);
   if(!color){alert('בחר צבע');return;}
   if(from>to){alert('מידה "מ" חייבת להיות קטנה מ"עד"');return;}
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}"${k===color?' selected':''}>${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}"${k===color?' selected':''}>${esc(v)}</option>`).join('');
   for(let s=from;s<=to;s++){
     const i=Date.now()+s;
     const tr=document.createElement('tr');
@@ -23074,7 +23081,7 @@ async function _printQuote(share){
 // שינוי כמות בטבלה מעדכן את הבלוק מיד (הטבלה נבנית מחדש בכל פתיחה — האזנה אחת על המסמך)
 document.addEventListener("input",e=>{if(e.target?.matches?.("#pm-qty-body [data-qf=\"qty\"]"))try{renderProductPricing();}catch(_){}});
 function addQtyRow(){
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
   const i=Date.now();
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input type="text" maxlength="4" style="width:50px;font-size:12px" data-qi="${i}" data-qf="size" placeholder="1"></td>
@@ -24194,7 +24201,7 @@ function raumaParseText(text){
     <div style="display:flex;gap:6px;margin-bottom:4px;align-items:center">
       <input type="text" value="${esc(q.size)}" maxlength="2" placeholder="מידה" style="width:45px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
       <select style="flex:1;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
-        <option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}
+        <option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${esc(v)}</option>`).join('')}
       </select>
       <input type="number" value="${esc(q.qty)}" min="0" style="width:65px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
       <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--red);font-size:16px;cursor:pointer;padding:0 4px">✕</button>
@@ -24212,7 +24219,7 @@ function raumaAddQtyRow(){
   div.innerHTML=`
     <input type="text" maxlength="2" placeholder="מידה" style="width:45px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
     <select style="flex:1;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
-      <option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+      <option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}
     </select>
     <input type="number" min="0" value="0" style="width:65px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
     <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--red);font-size:16px;cursor:pointer;padding:0 4px">✕</button>`;

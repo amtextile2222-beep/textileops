@@ -150,7 +150,7 @@ function bcLoadFromProduct(){
 function bcAddRow(){
   const container=document.getElementById('bc-gen-rows');
   if(!container)return;
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${COLORS_AR[k]||v} — ${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(COLORS_AR[k]||v)} — ${esc(v)}</option>`).join('');
   const div=document.createElement('div');
   div.className='bc-row';
   div.style.cssText='display:grid;grid-template-columns:80px 80px 1fr 36px;gap:8px;align-items:end;margin-bottom:8px;background:var(--bg2);padding:8px;border-radius:8px';
@@ -372,7 +372,7 @@ function bcGenerate(){
       ${bcOrderLbl(code)}
       <div style="font-size:13px;font-weight:700;color:#000">מידה: ${esc(it.lbl||it.size)}</div>
       <div style="font-size:13px;font-weight:700;color:#000">כמות: ${parseInt(it.qty)}</div>
-      <div style="font-size:13px;font-weight:700;color:#000">צבע: ${it.col} · ${colName}</div>
+      <div style="font-size:13px;font-weight:700;color:#000">צבע: ${esc(it.col)} · ${esc(colName)}</div>
       <div style="font-size:11px;color:#555;margin-top:4px">${code}</div>`;
     div.appendChild(qrWrap);
     div.appendChild(infoDiv);

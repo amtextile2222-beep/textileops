@@ -182,11 +182,11 @@ function openProductModal(id){
   _editProdId=id||null;
   const p=id?S.products.find(x=>x.id===id):null;
   document.getElementById('prod-modal-title').textContent=p?`עריכת מוצר ${p.prod}`:'הוספת מוצר';
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
   const qRows=p&&p.quantities&&p.quantities.length
     ?p.quantities.map((q,i)=>`<tr>
       <td><input type="text" value="${esc(szLbl(q.size,p))}" maxlength="4" style="width:50px;font-size:12px" data-qi="${i}" data-qf="size"></td>
-      <td><select data-qi="${i}" data-qf="color" style="font-size:12px"><option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><select data-qi="${i}" data-qf="color" style="font-size:12px"><option value="">--</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}" ${q.color===k?'selected':''}>${esc(v)}</option>`).join('')}</select></td>
       <td><input type="number" value="${esc(q.qty)}" min="0" style="width:70px;font-size:12px" data-qi="${i}" data-qf="qty"></td>
       <td><button type="button" onclick="this.closest('tr').remove();renderProductPricing()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px">✕</button></td>
     </tr>`).join(''):'';
@@ -262,7 +262,7 @@ function openProductModal(id){
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
         <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">צבע</div>
           <select id="pm-bulk-color" style="font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)">
-            <option value="">בחר...</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+            <option value="">בחר...</option>${Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}
           </select></div>
         <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">כמות</div>
           <input id="pm-bulk-qty" type="number" min="0" value="0" style="width:70px;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--brd);background:var(--card);color:var(--txt)"></div>
@@ -337,7 +337,7 @@ function addQtyBulk(){
   const to=toVal===''||toVal==null?6:parseInt(toVal);
   if(!color){alert('בחר צבע');return;}
   if(from>to){alert('מידה "מ" חייבת להיות קטנה מ"עד"');return;}
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}"${k===color?' selected':''}>${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}"${k===color?' selected':''}>${esc(v)}</option>`).join('');
   for(let s=from;s<=to;s++){
     const i=Date.now()+s;
     const tr=document.createElement('tr');
@@ -867,7 +867,7 @@ async function _printQuote(share){
 // שינוי כמות בטבלה מעדכן את הבלוק מיד (הטבלה נבנית מחדש בכל פתיחה — האזנה אחת על המסמך)
 document.addEventListener("input",e=>{if(e.target?.matches?.("#pm-qty-body [data-qf=\"qty\"]"))try{renderProductPricing();}catch(_){}});
 function addQtyRow(){
-  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  const colorOpts=Object.entries(COLORS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
   const i=Date.now();
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input type="text" maxlength="4" style="width:50px;font-size:12px" data-qi="${i}" data-qf="size" placeholder="1"></td>

@@ -29,7 +29,7 @@ function loadLS(){
     // עותק בפורמט הישן (workers מלא) ⇒ גוזרים ממנו רמזים בלבד, ושאר השדות (שכר, נוכחות...) נמחקים מיד למטה
     _lsHints=_hintsOf(d.hints||d.workers).filter(w=>!DEMO_USERS.includes(w.user));
     if(d.nextTId)S.nextTId=d.nextTId;
-    if(d.customColors){S.customColors=d.customColors;Object.assign(COLORS,d.customColors);}
+    if(d.customColors)_setColors(d.customColors);
     if(d.tgSentAlerts)S.tgSentAlerts=d.tgSentAlerts;
     if(d.tgAbsentSig)S.tgAbsentSig=d.tgAbsentSig;
     if(d.workers||d.costs||d.products||d.attHistory)saveLS(); // דורס את העותק הישן בגרסה המצומצמת
@@ -146,6 +146,12 @@ const _liveReg={};
 // ＂ (U+FF02) = שארית מכמה שעות ב-26/12 שבהן ההחלפה הייתה גורפת ⇒ חוזר ל-" בקריאה.
 // זו שכבה שנייה בלבד — שדה בתוך אטריביוט חייב esc/escj. מסמך עם מזהה שבור (_badId) לא מוצג בכלל.
 const _LIVE_NEUTR=new Set(['workers','activeTasks','histTasks','products','attHistory','workerExpenses','cashbox','workerMessages','mgrInbox','stations']);
+// 🔒 (01/01/2027) שמות הצבעים: נכתבים גם ע"י אחראי/מפיק תעודות ומוצגים בעשרות מקומות (טבלאות, <option>, הדפסות) ⇒
+// השער היחיד ל-COLORS מהענן ומהעותק המקומי: קוד = 1–2 ספרות, שם = טקסט בלי תגיות. התצוגה עדיין עם esc.
+function _setColors(d){
+  const o={};for(const k in d||{})if(/^\d{1,2}$/.test(k)&&typeof d[k]==='string')o[k]=_neutr(d[k]);
+  S.customColors=o;Object.assign(COLORS,o);
+}
 function _neutr(v){
   if(typeof v==='string'){
     if(!/[<>"＂]/.test(v))return v;
@@ -595,7 +601,7 @@ function listenFb(){
       // שמסתכל במסך הגדול, חייבים לראות את אותו חור עם אותו הסבר.
       if(d.id==='deliveryVoids'){S.settings.dnVoids=Array.isArray(data.list)?data.list:[];saveLS();
         if(document.querySelector('.page.active')?.id==='page-dnotes')try{renderDNotes();}catch(e){}}
-      if(d.id==='customColors'){S.customColors=data;Object.assign(COLORS,data);saveLS();}
+      if(d.id==='customColors'){_setColors(data);saveLS();}
       if(d.id==='depts'&&data.list&&data.list.length){S.depts=data.list;S.deptStations=data.stations||S.deptStations||{};S.deptStageMap=data.stageMap||S.deptStageMap||{};saveLS();fillDeptSelects();}
       if(d.id==='telegramSettings'){
         S.settings.factoryIP=data.factoryIP||S.settings.factoryIP;

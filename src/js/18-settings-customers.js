@@ -685,8 +685,9 @@ function saveCustomerInfo(code){
 function addCustomColor(){
   let code=(document.getElementById('col-code').value||'').trim();
   if(code.length===1)code='0'+code;
-  const name=(document.getElementById('col-name').value||'').trim();
+  const name=_neutr((document.getElementById('col-name').value||'').trim());
   if(!code||!name){alert('הזן קוד ושם צבע');return;}
+  if(!/^\d{2}$/.test(code)){alert('קוד צבע = ספרות בלבד (למשל 21)');return;}
   // קודים שמורים בברקוד: 00 כל-הכמות · 77 🔧 תיקון · 88 👕 דגם · 99 יצא ללקוח
   if(['00','77','88','99'].includes(code)){alert('הקוד '+code+' שמור במערכת (00 כל הכמות · 77 תיקון · 88 דגם · 99 יצא ללקוח) — בחר קוד אחר');return;}
   COLORS[code]=name;
