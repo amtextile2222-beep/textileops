@@ -18,7 +18,7 @@ function hashPass(p) { return '$h:' + crypto.createHash('sha256').update(String(
 // 🔒 (12/11/2026) סיסמאות עובדים: scrypt עם salt אקראי לכל סיסמה — '$s:<salt>:<hash>' (hex).
 // עד היום SHA-256 בלי salt: מי שהשיג את אוסף credentials (גיבוי, ייצוא) פענח סיסמאות קצרות בשניות מטבלה מוכנה.
 // ישנות ('$h:' / טקסט רגיל) ממשיכות להתקבל ומשודרגות בכניסה המוצלחת הבאה (passOk ⇒ up). hashPass נשאר
-// לקוד החירום בלבד — ה-hash שלו יושב ב-functions:config ולא משתנה מכאן.
+// לקוד החירום בלבד — ה-hash שלו יושב ב-RUNTIME_CONFIG ולא משתנה מכאן.
 function hashPassS(p) {
   const salt = crypto.randomBytes(16);
   return '$s:' + salt.toString('hex') + ':' + crypto.scryptSync(String(p), salt, 32).toString('hex');
@@ -114,7 +114,7 @@ function cfgVal(section, key, envName) {
   return e ? String(e) : '';
 }
 
-// הגדרות טלגרם — מ-functions:config:set telegram.token/chatid (לא ב-Firestore, לא בקוד לקוח)
+// הגדרות טלגרם — מ-RUNTIME_CONFIG telegram.token/chatid (לא ב-Firestore, לא בקוד לקוח)
 function tgCfg() {
   return { token: cfgVal('telegram', 'token', 'TELEGRAM_TOKEN'), chatId: cfgVal('telegram', 'chatid', 'TELEGRAM_CHATID') };
 }
@@ -1061,7 +1061,7 @@ exports.tgSend = withCfg().https.onCall(async (data, context) => {
 });
 
 // 🤖 עוזר AI — proxy מאובטח ל-AnythingLLM (שרת Railway). מנהל בלבד (הוחזר 11/11/2026; לפני 22/10 — גם אחראי באישור).
-// כתובת/מפתח/slug מגיעים מ-`firebase functions:config:set anythingllm.*` — לא מקודדים בקובץ הזה
+// כתובת/מפתח/slug מגיעים מ-RUNTIME_CONFIG anythingllm.* — לא מקודדים בקובץ הזה
 exports.aiChat = withCfg().https.onCall(async (data, context) => {
   const role = callerRole(context);
   if (!role) throw new functions.https.HttpsError('unauthenticated', 'יש להתחבר תחילה');

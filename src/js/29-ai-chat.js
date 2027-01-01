@@ -1,6 +1,6 @@
 // ─── 🤖 עוזר AI — מנהל בלבד (הוחזר 11/11/2026 אחרי הסרה ב-22/10) ───
 // הכפתור בסרגל (ai-chat-btn) מוצג ב-applyPerms רק למנהל. השאלה + תמונת מצב של המפעל נשלחות
-// ל-Cloud Function aiChat, שאוכפת role=manager וקוראת ל-AnythingLLM ב-Railway (כתובת/מפתח ב-functions:config).
+// ל-Cloud Function aiChat, שאוכפת role=manager וקוראת ל-AnythingLLM ב-Railway (כתובת/מפתח ב-Secret Manager).
 function openAIChat(){
   if(S.user?.role!=='manager')return;
   const p=document.getElementById('ai-chat-panel');if(!p)return;
