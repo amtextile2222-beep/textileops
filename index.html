@@ -27052,7 +27052,12 @@ const _acPdfMake=(sc,rep)=>_dnPdfBlob([rep,...sc.map(x=>'<!DOCTYPE html><html di
 function acPdf(){return _acOut('ac-pdf',async(sc,rep)=>_dlFile(await _acPdfMake(sc,rep),_acPdfName()));}
 function acPrint(){return _acOut('ac-print',async(sc,rep)=>{
   if(_isIOS()){await _printPdfBlob(await _acPdfMake(sc,rep),_acPdfName());return;}
-  _printViaIframe(rep.replace('</style>','@page{size:A4;margin:10mm}tr{break-inside:avoid}.scan{break-before:page}</style>').replace('</body>',()=>sc.map(x=>_acScanDiv(x,'245mm')).join('')+'</body>'));});}
+  _printViaIframe(_acPrintHtml(sc,rep));});}
+// margin:0 ⇒ הדפדפן לא מדפיס את כתובת האתר בתחתית הדף (01/01/2027); השוליים = שורות ריקות שחוזרות בכל עמוד (thead/tfoot)
+function _acPrintHtml(sc,rep){
+  return rep.replace('</style>','@page{size:A4;margin:0}tr{break-inside:avoid}.pw>tbody>tr{break-inside:auto}.pw>*>tr>td{padding:0 10mm}.pw>thead td,.pw>tfoot td{height:10mm}.scan{break-before:page;padding:10mm}</style>')
+    .replace('<body>',()=>'<body><table class="pw"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>')
+    .replace('</body>',()=>'</td></tr></tbody></table>'+sc.map(x=>_acScanDiv(x,'245mm')).join('')+'</body>');}
 function acWa(){return _acOut('ac-wa',async(sc,rep)=>_waSharePdf(await _acPdfMake(sc,rep),_acPdfName(),'שלום, מצורף דוח הכנסות והוצאות לתקופה '+_acPerTxt()+(sc.length?', כולל צילומי החשבוניות.':'.'),''));}
 // ── ZIP בלי ספרייה (שיטת store — הצילומים כבר דחוסים) ──
 let _crcT=null;
