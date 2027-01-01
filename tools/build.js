@@ -37,10 +37,25 @@ function syntax({out,js,js0,map}){
   if(mod){const f=path.join(os.tmpdir(),'txops_mod_'+process.pid+'.mjs');fs.writeFileSync(f,mod[1]);
     try{cp.execFileSync(process.execPath,['--check',f],{stdio:'pipe'});}catch(e){throw new Error('שגיאת תחביר בבלוק ה-module: '+e.stderr);}finally{fs.unlinkSync(f);}}
 }
+// 🧱 (01/01/2027) </div> שנמחק ב-shell.html ⇒ כל העמודים שאחריו נבלעים בעמוד אחד ונפתחים ריקים (כך עלה לאתר af55990).
+// כל .page חייב לשבת באותו עומק, והעומק חוזר ל-0 בסוף.
+function pages(){
+  const h=rd(path.join(SRC,'shell.html')).replace(/<!--[\s\S]*?-->|<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g,'');
+  let d=0,base=null,prev='',n=0;
+  for(const m of h.matchAll(/<(\/?)div\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)){
+    if(m[1]){d--;continue;}
+    const id=(/\bid="(page-[^"]+)"/.exec(m[2])||[])[1];
+    if(id&&/\bclass="page\b/.test(m[2])){n++;if(base===null)base=d;else if(d!==base)throw new Error('src/shell.html: '+id+' לא באותה רמה כמו שאר העמודים — <div> לא סגור/מיותר ב-'+prev);prev=id;}
+    d++;
+  }
+  if(!n)throw new Error('src/shell.html: לא נמצאו עמודים (.page)');
+  if(d)throw new Error('src/shell.html: '+Math.abs(d)+(d>0?' <div> לא סגורים':' </div> מיותרים'));
+}
 const arg=process.argv[2];
 try{
   const r=build();
   if(arg==='--where'){console.log(where(r.map,+process.argv[3]));process.exit(0);}
+  pages();
   const cur=fs.existsSync(OUT)?rd(OUT):'';
   if(arg==='--check'){
     if(cur!==r.out){console.error('✗ index.html לא תואם ל-src/ — לערוך רק ב-src/ ולהריץ: node tools/build.js');process.exit(1);}
