@@ -1,5 +1,5 @@
 // firebase-functions 6: הייבוא הרגיל מפנה ל-API של הדור השני — כל הפונקציות כאן דור ראשון.
-// ⚠️ לא לשדרג ל-7: הוא מסיר את functions.config() שבו יושבים כל הסודות (טלגרם/חירום/AI).
+// ⚠️ לא לשדרג ל-7 לפני שמסירים את הנפילה ל-functions.config() ב-cfgSection (הסודות עברו ל-Secret Manager, 01/2027).
 const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
 const https = require('https');
@@ -85,7 +85,25 @@ function storedDescriptors(src) {
 // בשורה הראשונה של login (הגדרות טלגרם), ולכן כשל שלה הפיל את *כל* הכניסות
 // למערכת עם INTERNAL — והלקוח הציג "שגיאת חיבור לשרת" כאילו אין אינטרנט.
 // הגדרות טלגרם/AI הן נלוות לאימות ואסור להן לחסום אותו: כשל = {} וממשיכים.
+// 🔐 (01/01/2027) הסודות עברו ל-Secret Manager: סוד אחד RUNTIME_CONFIG = JSON של כל ה-config הישן
+// (firebase functions:config:export --secret RUNTIME_CONFIG). Google סוגרת את functions.config() במרץ 2027.
+// פונקציה רואה את הסוד רק אם הוגדרה דרך withCfg() — פונקציה חדשה ששולחת טלגרם / קוראת cfgVal חייבת אותו
+// (בדיקה: node tools/secrets-test.js). הנפילה ל-functions.config() זמנית — להסיר לפני מרץ 2027, אחרי שאומת שהסוד עובד.
+const CFG_SECRET = 'RUNTIME_CONFIG';
+const withCfg = (opts = {}) => functions.runWith({ ...opts, secrets: [...(opts.secrets || []), CFG_SECRET] });
+let _cfgRaw, _cfgObj = {};
+function cfgSecret() {
+  const raw = process.env[CFG_SECRET] || '';
+  if (raw !== _cfgRaw) {
+    _cfgRaw = raw; _cfgObj = {};
+    // בלי e.message: שגיאת JSON.parse מצטטת חלק מהטקסט, והוא סוד
+    if (raw) try { _cfgObj = JSON.parse(raw) || {}; } catch (e) { console.error('RUNTIME_CONFIG: JSON לא תקין'); }
+  }
+  return _cfgObj;
+}
 function cfgSection(name) {
+  const sec = cfgSecret()[name];
+  if (sec && typeof sec === 'object') return sec;
   try { return functions.config()[name] || {}; } catch (e) { console.error('functions.config() unavailable:', e && e.message); return {}; }
 }
 // ערך יחיד, עם נפילה למשתנה סביבה (הסוד עצמו לעולם לא בקוד)
@@ -549,7 +567,7 @@ const loginImpl = async (data, context) => {
   const token = await admin.auth().createCustomToken(w.id, { role, sat: Date.now() });
   return { token, worker: sanitizeWorker(w), needFaceRegister };
 };
-exports.login = functions.https.onCall(async (data, context) => {
+exports.login = withCfg().https.onCall(async (data, context) => {
   try {
     return await loginImpl(data, context);
   } catch (e) {
@@ -573,7 +591,7 @@ exports.login = functions.https.onCall(async (data, context) => {
 // מנפיק טוקן חדש במקום להישען על הישן: התפקיד נלקח מכרטיס העובד בכל שחזור
 // (מנהל שהוריד אחראית לעובדת מתעדכן כבר בשחזור הבא), ואין תלות בשאלה אם ה-claim
 // שרד את רענון הטוקן בדפדפן.
-exports.resumeSession = functions.https.onCall(async (data, context) => {
+exports.resumeSession = withCfg().https.onCall(async (data, context) => {
   const d = data || {};
   const { token: tgToken, chatId: tgChatId } = tgCfg();
   const tg = text => (tgToken && tgChatId) ? sendTelegram(tgToken, tgChatId, text).catch(() => {}) : Promise.resolve();
@@ -1005,7 +1023,7 @@ exports.sendPushToWorker = functions.https.onCall(async (data, context) => {
 
 // שליחת טלגרם מהלקוח — ה-token נשאר בצד השרת בלבד
 // kind: 'message' {text} | 'photo' {dataB64, caption} | 'document' {dataB64, filename, caption}
-exports.tgSend = functions.https.onCall(async (data, context) => {
+exports.tgSend = withCfg().https.onCall(async (data, context) => {
   if (!callerRole(context)) throw new functions.https.HttpsError('unauthenticated', 'יש להתחבר תחילה');
   const { token, chatId } = tgCfg();
   if (!token || !chatId) throw new functions.https.HttpsError('failed-precondition', 'הגדרות טלגרם חסרות בשרת');
@@ -1044,14 +1062,14 @@ exports.tgSend = functions.https.onCall(async (data, context) => {
 
 // 🤖 עוזר AI — proxy מאובטח ל-AnythingLLM (שרת Railway). מנהל בלבד (הוחזר 11/11/2026; לפני 22/10 — גם אחראי באישור).
 // כתובת/מפתח/slug מגיעים מ-`firebase functions:config:set anythingllm.*` — לא מקודדים בקובץ הזה
-exports.aiChat = functions.https.onCall(async (data, context) => {
+exports.aiChat = withCfg().https.onCall(async (data, context) => {
   const role = callerRole(context);
   if (!role) throw new functions.https.HttpsError('unauthenticated', 'יש להתחבר תחילה');
   if (role !== 'manager') throw new functions.https.HttpsError('permission-denied', 'עוזר AI זמין למנהל בלבד');
   const message = String(data && data.message || '').slice(0, 8000);
   if (!message) throw new functions.https.HttpsError('invalid-argument', 'הודעה ריקה');
   try {
-    const cfg = functions.config().anythingllm || {};
+    const cfg = cfgSection('anythingllm');
     const aiUrl = cfg.url || '';
     const aiKey = cfg.key || '';
     const aiSlug = cfg.slug || '';
@@ -1269,7 +1287,7 @@ exports.remindLateTask = functions.https.onCall(async (data, context) => {
 });
 
 // בדיקת משימות ארוכות כל 5 דקות
-exports.longTaskMonitor = functions.pubsub.schedule('every 5 minutes').onRun(async () => {
+exports.longTaskMonitor = withCfg().pubsub.schedule('every 5 minutes').onRun(async () => {
   try {
     const settingsSnap = await db.collection('appSettings').doc('telegramSettings').get();
     const thresh = settingsSnap.exists ? (settingsSnap.data().thresh || 60) : 60;
@@ -1420,7 +1438,7 @@ exports.wifiPing = functions.https.onCall(async (data, context) => {
 });
 
 // בדיקת WiFi כל 5 דקות
-exports.wifiMonitor = functions.pubsub.schedule('every 5 minutes').onRun(async () => {
+exports.wifiMonitor = withCfg().pubsub.schedule('every 5 minutes').onRun(async () => {
   try {
     // קרא הגדרות טלגרם
     const settingsSnap = await db.collection('appSettings').doc('telegramSettings').get();
@@ -1555,7 +1573,7 @@ async function runArchive() {
   }
   return { ok: true, archived: deleted, filename };
 }
-exports.archiveOldTasks = functions.pubsub.schedule('0 3 1 * *').timeZone('Asia/Jerusalem').onRun(async () => {
+exports.archiveOldTasks = withCfg().pubsub.schedule('0 3 1 * *').timeZone('Asia/Jerusalem').onRun(async () => {
   try {
     const r = await runArchive();
     console.log('archiveOldTasks:', JSON.stringify(r));
@@ -1565,7 +1583,7 @@ exports.archiveOldTasks = functions.pubsub.schedule('0 3 1 * *').timeZone('Asia/
   return null;
 });
 // טריגר ידני למנהל — ארכוב מיידי (גם לבדיקה)
-exports.archiveOldTasksNow = functions.https.onCall(async (data, context) => {
+exports.archiveOldTasksNow = withCfg().https.onCall(async (data, context) => {
   if (callerRole(context) !== 'manager') throw new functions.https.HttpsError('permission-denied', 'מנהל בלבד');
   try {
     return await runArchive();
@@ -1832,7 +1850,7 @@ async function runAttendanceCloser() {
   return { closed: closed.length, repaired, paused: pausedNames.length, fixedDur, fixedBatch, stationsCleared };
 }
 
-exports.attendanceCloser = functions.pubsub.schedule('30 23 * * *').timeZone('Asia/Jerusalem').onRun(async () => {
+exports.attendanceCloser = withCfg().pubsub.schedule('30 23 * * *').timeZone('Asia/Jerusalem').onRun(async () => {
   try {
     const r = await runAttendanceCloser();
     console.log('attendanceCloser:', JSON.stringify(r));
@@ -1842,7 +1860,7 @@ exports.attendanceCloser = functions.pubsub.schedule('30 23 * * *').timeZone('As
   return null;
 });
 // טריגר ידני מוגן במפתח (לתיקון מיידי של רשומות קיימות; אותה הגנה כמו migratePhase2)
-exports.attendanceCloserNow = functions.https.onRequest(async (req, res) => {
+exports.attendanceCloserNow = withCfg().https.onRequest(async (req, res) => {
   const key = cfgVal('app', 'migratekey', 'APP_MIGRATEKEY');
   if (!key || String(req.query.key || '') !== key) { res.status(403).send('forbidden'); return; }
   try {
@@ -2229,7 +2247,7 @@ exports.trackBumpOnProduct = functions.firestore.document('products/{id}').onWri
 
 // ⚡ 1GB: בדור הראשון המעבד גדל עם הזיכרון — עיבוד אלפי משימות על ברירת המחדל (256MB) לקח 11 שנ'
 // (נמדד 10/10/2026). רק לפונקציה הזו; נקראת לעיתים רחוקות, כך שהעלות זניחה
-exports.customerTrack = functions.runWith({ memory: '1GB' }).https.onRequest(async (req, res) => {
+exports.customerTrack = withCfg({ memory: '1GB' }).https.onRequest(async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') {
@@ -2318,7 +2336,7 @@ exports.customerTrack = functions.runWith({ memory: '1GB' }).https.onRequest(asy
 // של לקוח שלחץ "קבלו התראות" בדף המעקב. GET ⇒ {vapid, on} · POST {token} ⇒ רישום · POST {off:true} ⇒ ביטול.
 // אותו אימות כמו customerTrack (מייל מורשה + שער מכשירים); תצוגת המנהל לא נרשמת (הטוקן הוא של המנהל).
 // המייל מוסר / המכשיר נחסם ⇒ customerNotify לא שולח אליו (בודק מחדש מול custLinks ו-custDevices)
-exports.customerPush = functions.https.onRequest(async (req, res) => {
+exports.customerPush = withCfg().https.onRequest(async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') {
@@ -2534,7 +2552,7 @@ exports.sessionGuard = functions.firestore.document('workers/{id}').onWrite(asyn
 // 🔒 (29/12/2026) במוצר נשמרת רק טביעה של הטוקן (sgn.h) — המסמך נטען לכל טלפון. sgn.t = קישורים מלפני כן.
 const dnsHash = t => require('crypto').createHash('sha256').update(t).digest('hex').slice(0, 32);
 const DNS_TOK = /^[a-f0-9]{32}$/, DNS_SIG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-exports.dnSign = functions.https.onRequest(async (req, res) => {
+exports.dnSign = withCfg().https.onRequest(async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') {
@@ -2592,9 +2610,9 @@ exports.dnSign = functions.https.onRequest(async (req, res) => {
 // 🕵 יומן שינויים בנוכחות ובהיסטוריית משימות (19/12/2026) — ראה audit.js
 const { judgeAtt, judgeHist, judgeProd, makeAuditTrigger } = require('./audit');
 const auditTg = text => { const { token, chatId } = tgCfg(); return (token && chatId) ? sendTelegram(token, chatId, text).catch(() => {}) : Promise.resolve(); };
-exports.auditAtt = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'attHistory', judge: judgeAtt, label: 'נוכחות' });
-exports.auditHist = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'histTasks', judge: judgeHist, label: 'היסטוריית משימות' });
-exports.auditProd = makeAuditTrigger({ functions, db, tg: auditTg, escTg, col: 'products', judge: judgeProd, label: 'מוצר',
+exports.auditAtt = makeAuditTrigger({ functions: withCfg(), db, tg: auditTg, escTg, col: 'attHistory', judge: judgeAtt, label: 'נוכחות' });
+exports.auditHist = makeAuditTrigger({ functions: withCfg(), db, tg: auditTg, escTg, col: 'histTasks', judge: judgeHist, label: 'היסטוריית משימות' });
+exports.auditProd = makeAuditTrigger({ functions: withCfg(), db, tg: auditTg, escTg, col: 'products', judge: judgeProd, label: 'מוצר',
   // ✍ "נחתמה" במוצר בלי חתימה אמיתית בקישור (השרת כותב את שניהם באותה טרנזקציה)
   verify: async (id, r) => {
     if (r.kind !== 'sign-direct') return true;
@@ -2614,18 +2632,18 @@ exports.hypDoc = functions.runWith({ secrets: ['HYP_KEY'], timeoutSeconds: 90 })
 // 📨 (25/12/2026) חשבוניות הוצאה דרך בוט הטלגרם — ראה acct-inbox.js. acctTgHook = מה שטלגרם קורא לו; acctTg = האפליקציה (מנהל)
 const acctInbox = require('./acct-inbox');
 const ACCT_HOOK_URL = `https://us-central1-${process.env.GCLOUD_PROJECT || 'textileops-aef4a'}.cloudfunctions.net/acctTgHook`;
-exports.acctTgHook = functions.https.onRequest(async (req, res) => {
+exports.acctTgHook = withCfg().https.onRequest(async (req, res) => {
   const { token } = tgCfg();
   if (req.method !== 'POST' || !token || !acctInbox.same(req.get('X-Telegram-Bot-Api-Secret-Token'), acctInbox.secretOf(token))) { res.status(403).send(''); return; }
   try { await acctInbox.hook(req.body, { db, FieldValue, token }); res.status(200).send('ok'); }
   catch (e) { console.error('acctTgHook error:', e && e.message); res.status(500).send(''); } // טלגרם ישלח שוב; המזהה לפי ההודעה ⇒ בלי כפילות
 });
-exports.acctTg = functions.runWith({ memory: '512MB' }).https.onCall(async (data, context) => {
+exports.acctTg = withCfg({ memory: '512MB' }).https.onCall(async (data, context) => {
   if (callerRole(context) !== 'manager') throw new functions.https.HttpsError('permission-denied', 'למנהל בלבד');
   return acctInbox.run(data, { db, FieldValue, token: tgCfg().token, url: ACCT_HOOK_URL, mailUrl: ACCT_HOOK_URL.replace(/acctTgHook$/, 'acctMail') });
 });
 // 📧 (28/12/2026) חשבוניות מהמייל — נקרא רק מהסקריפט שבתיבת העסק, עם מפתח מהאפליקציה (acct-inbox.js mail)
-exports.acctMail = functions.runWith({ memory: '512MB', maxInstances: 2 }).https.onRequest(async (req, res) => {
+exports.acctMail = withCfg({ memory: '512MB', maxInstances: 2 }).https.onRequest(async (req, res) => {
   if (req.method !== 'POST') { res.status(403).json({ err: 'auth' }); return; }
   try { const r = await acctInbox.mail(req.body, { db, FieldValue, token: tgCfg().token }); res.status(r.err === 'auth' ? 403 : 200).json(r); }
   catch (e) { console.error('acctMail error:', e && e.message); res.status(500).json({ err: 'server' }); } // הסקריפט ינסה שוב
