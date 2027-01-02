@@ -480,7 +480,7 @@ function renderDNotes(){
   const cp=_canPricing();
   const trb=document.getElementById('dn-tr-btn');if(trb)trb.style.display=_trCan()?'':'none'; // 🚛 הובלות — מנהל/אחראי
   const ps=document.getElementById('dn-pay');if(ps)ps.style.display=cp?'':'none';
-  _pfEnsure();
+  _pfEnsure();obRender();
   const f=dnFiltered(),rows=f.rows,voids=dnVoidRows(f);
   const packs=rows.reduce((t,r)=>t+packsCount(r.s.packs),0);
   // ☑ ניקוי בחירה של תעודות שנמחקו בינתיים
