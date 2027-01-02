@@ -16,7 +16,7 @@ let S={
   alerts:[],
   settings:{thresh:60,absent:5,waEnabled:false,waInterval:60,waFrom:'07:00',waTo:'18:00',waLong:true,waAbsent:true,factoryIP:'188.225.231.120',shiftStart:'06:30',shiftEnd:'15:00',roundMinutes:5,endOfDayTime:'15:05',ipBypassMin:0,ipBypassStartMs:0,stationLock:false,stepOrderLock:false,stepOrderStrict:false,stepOrderStrictFrom:0,exclusiveDepts:DEFAULT_EXCLUSIVE_DEPTS.slice(),
     // 📄 פרטי העסק לתעודת משלוח — ניתנים לעריכה בלשונית ניהול; אלה ברירות המחדל
-    company:{name:'א.מ טקסטיל',addr:'באקה אלגרבייה',city:'',phone:'052-3381376',taxId:'066055450',email:''},
+    company:{name:'א.מ טקסטיל',addr:'באקה אלגרבייה',city:'',phone:'052-6381376',taxId:'066055450',email:''},
     // המספר הראשון שיונפק — ממשיך את הפנקס הידני
     dnStart:645,
     // 🧾 חשבונית עסקה — המספר הראשון שיונפק (ממשיך את הפנקס הידני) ואחוז המע"מ
