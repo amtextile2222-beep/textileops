@@ -3822,7 +3822,8 @@ function crAddSize(){
 const _crKg=(rs,cr,fin)=>{if(fin&&!rs.some((x,i)=>cr[i]?.fin&&+cr[i]?.kg>0&&x.tot))fin=0;let kg=0,u=0,m=0;rs.forEach((x,i)=>{const k=+cr[i]?.kg||0;if(k>0&&x.tot&&(!fin||cr[i].fin)){kg+=k;u+=x.tot;m+=x.used+x.bad;}});return kg>0&&u?{kg,u,m,fin:!!fin,kpu:(kg/u).toFixed(3),mpk:(m/kg).toFixed(2)}:null;};
 // 📏 גליל בלי מטר במדבקה (24/11/2026, הסבר המשתמש): מגלילים שנגמרו — מ' לק"ג = (נוצל+סוג ב)÷ק"ג (85.1÷26.2=3.248).
 // גליל פתוח עם משקל ⇒ אורך משוער = ק"ג × היחס, נשאר ≈ משוער − נוצל − סוג ב (גם לגליל שממשיך להזמנה אחרת)
-function _crRate(rs,cr,col){let m=0,kg=0;rs.forEach((x,i)=>{const o=cr[i]||{},k=+o.kg||0;if(o.fin&&k>0&&(x.tot||x.used)&&(!col||o.color===col)){m+=+o.m>0?+o.m:x.used+x.bad;kg+=k;}});return kg>0&&m>0?m/kg:0;}
+// 📏 (02/01/2027, בקשת המשתמש) גם גליל עם "נשאר בפועל" שנמדד מלמד: נוצל + סוג ב + מה שנמדד
+function _crRate(rs,cr,col){let m=0,kg=0;rs.forEach((x,i)=>{const o=cr[i]||{},k=+o.kg||0;if((o.fin||x.meas)&&k>0&&(x.tot||x.used)&&(!col||o.color===col)){m+=x.meas?x.used+x.bad+x.left:+o.m>0?+o.m:x.used+x.bad;kg+=k;}});return kg>0&&m>0?m/kg:0;}
 // 🎨 היחס לפי צבע (בד אחר = יחס אחר). אין עדיין גליל גמור בצבע הזה בהזמנה, אבל יש גליל "המשך" באותו צבע ⇒
 // היחס של אותו צבע בהזמנה שממנה הגיע (אותו בד). צבע חדש בלי המשך ⇒ מחכים לגליל הראשון שנגמר (24/11/2026, בקשת המשתמש)
 function _crR(c,col){let r=_crRate(c.rolls,_cr.rolls,col);if(r)return{r,src:''};
@@ -3832,7 +3833,7 @@ function _crR(c,col){let r=_crRate(c.rolls,_cr.rolls,col);if(r)return{r,src:''};
 function _crEst(o,x,R){if(o.fin||_crMeas(o)||+o.m>0||!(+o.kg>0)||!R)return null;const est=+o.kg*R;return{est,left:est-x.used-x.bad};}
 function _crKgLine(o,x,RR){const R=RR.r,e=_crEst(o,x,R);
   if(e)return`<br>📏 אורך משוער · طول تقديري <b>~${_crM(e.est)} מ'</b> <span style="color:var(--txt3)">(${R.toFixed(3)} מ' לק"ג${RR.src?' — לפי '+esc(RR.src):''})</span> · נשאר · باقي <b style="color:${e.left<0?'var(--red-txt)':'var(--green-txt)'}">~${_crM(e.left)} מ'</b>`;
-  if(!o.fin&&!(+o.m>0)&&!x.meas)return +o.kg>0?'<br><span style="color:var(--txt3)">📏 סמן "נגמר" בגליל שנפרס עד הסוף — ממנו יחושב האורך המשוער לפי משקל</span>':'';
+  if(!o.fin&&!(+o.m>0)&&!x.meas)return +o.kg>0?'<br><span style="color:var(--txt3)">📏 סמן "נגמר" או רשום "נשאר בפועל" בגליל שנפרס — ממנו יחושב האורך המשוער לפי משקל</span>':'';
   const k=_crKg([x],[o]);return k?`<br>⚖ ק"ג ליח' · كغ للقطعة <b>${k.kpu}</b> · מ' לק"ג · متر/كغ <b>${k.mpk}</b>`:'';}
 // 🧵 גליל שלא נגמר — לאן השארית (24/11/2026, בקשת המשתמש): rolls[].dst = 'ord' (ממשיך להזמנה אחרת, dstPid) /
 // 'ret' (מוחזר ללקוח) / 'stk' (נשאר במפעל — מלאי של הלקוח). dstM = השארית (מטר מהמדבקה או משוער לפי משקל) בשמירה.
