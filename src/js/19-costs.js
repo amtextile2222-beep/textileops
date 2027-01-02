@@ -1366,8 +1366,8 @@ async function calcCosts(){
   let fullLoaded=0, fullOh=0;
   // 🧾 רכיבי השעה העמוסה (מעבר לשכר הרגיל) — על אותן שעות שנכנסות ל-fullLoaded, לפירוט בלבד
   const _ld={transport:0,severance:0,holidays:0,gifts:0,trip:0,insurance:0};
-  let _ldRide=0;   // 🚌 החלק השעתי של הנוסעים — מוחלף למטה בעלות הרכבים בפועל
-  const _addLd=(wid,h,d)=>{const b=loadedHourBreakdown(wid,d);if(!b||!(h>0))return;for(const k in _ld)_ld[k]+=h*b[k];if(_rdIsRider(wid,d))_ldRide+=h*b.transport;};
+  let _ldRide=0;   // 🚌 החלק השעתי של ההסעה — מוחלף למטה בעלות הרכבים + דמי הנסיעה לפי ימים
+  const _addLd=(wid,h,d)=>{const b=loadedHourBreakdown(wid,d);if(!b||!(h>0))return;for(const k in _ld)_ld[k]+=h*b[k];if(_rdCfg(d))_ldRide+=h*b.transport;};
 
   // ─── ⇄ עלות חלוקת עבודה — לפי **מספר הסריקות בפועל**, לא לפי אחוז ──────────
   // החלטת המשתמש 18/09/2026: הכמות נקבעת ממספר הסריקות שהעובד ביצע עבור אחרים
@@ -1546,7 +1546,7 @@ async function calcCosts(){
   //    ⇒ מחליף את החלק השעתי גם ב"עלות מלאה"
   try{await _sevEnsure(from,to);const sr=_sevRange(from,to);
     if(sr.ok){LD_MO.forEach(k=>{fullLoaded+=sr.sum[k]-_ld[k];_ld[k]=sr.sum[k];});_ld.sevMonthly=1;}
-    const rc=S.costs.rides?.hist?.length?_rdCost(from,to):null;if(rc!=null){fullLoaded+=rc-_ldRide;_ld.transport+=rc-_ldRide;}}catch(e){console.warn('sev:',e);}
+    let rc=S.costs.rides?.hist?.length?_rdCost(from,to):null;if(rc!=null){rc+=_rdSolo(from,to);fullLoaded+=rc-_ldRide;_ld.transport+=rc-_ldRide;}}catch(e){console.warn('sev:',e);}
   const fEl=document.getElementById('cost-full');
   if(fEl){
     const full=fullLoaded+fullOh;

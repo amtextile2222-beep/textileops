@@ -35,6 +35,13 @@ function _rdCost(from,to){
     ds.forEach(d=>{if(d>=from&&d<=to)s+=_rdDay(d,by[d])?.c||0;});}
   return s;
 }
+// 🚶 דמי נסיעה של מי שמגיע לבד — "הסעה ₪/יום" × ימים שהגיע (לא לפי שעות), מהיום שבו הופעלו הנהגים
+function _rdSolo(from,to){
+  let s=0;for(let m=from.slice(0,7);m<=to.slice(0,7);m=_ymAdd(m,1))Object.entries(_rdD[m]||{}).forEach(([d,ids])=>{
+    const e=d>=from&&d<=to&&_rdCfg(d);if(!e)return;
+    new Set(ids).forEach(w=>{if(!e.who.includes(w)&&!(+(S.costs.workerUnitRates||{})[w]>0))s+=+wCostAt(w,d).transport||0;});});
+  return s;
+}
 function _rdIsRider(wid,d){return !!_rdCfg(d)?.who?.includes(wid);}
 // 🚌 הסעה לשעה של נוסע (תמחור/רווח): העלות בפועל ÷ שעות הנוסעים בחודשי התקורה; אין חודש כזה עדיין ⇒ כל הרשימה, יום של 8 שעות
 let _rdHc={};
