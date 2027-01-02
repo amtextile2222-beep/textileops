@@ -54,7 +54,7 @@ async function _payCarry(m){
         const sum=l=>(l||[]).reduce((s,x)=>s+(+x.a||0),0);
         const late=Object.values(pd.adv).some(l=>l.some(x=>String(x.d)>=m+'-01'));let nS=0,nOk=0;
         new Set([...Object.keys(sal),...Object.keys(pd.adv),...Object.keys(pd.add),...Object.keys(pc.by)]).forEach(k=>{
-          if(k.startsWith('m_'))return;   // שורות ידניות (נהגים) — לכל חודש מזהה חדש, אין למי להעביר
+          if(k.startsWith('m_')||k.startsWith('r_'))return;   // שורות ידניות (נהגים) — לכל חודש מזהה חדש, אין למי להעביר
           const a=Math.round((Math.round(sal[k]||0)+sum(pd.add[k])-sum(pd.adv[k])+(pc.by[k]?.a||0))*100)/100;
           if(sal[k]>0){nS++;if((pd.adv[k]||[]).length&&Math.abs(a)<PAY_RND)nOk++;}
           if(a)out.by[k]={a,auto:a,name:nm[k]||pc.by[k]?.name||''};});

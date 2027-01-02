@@ -99,7 +99,7 @@ function renderWorkerRates(){
             style="width:80px;font-size:13px;text-align:left;padding:5px 8px;border-color:var(--blue-txt)"
             onchange="if(!S.costs.workerTransport)S.costs.workerTransport={};S.costs.workerTransport['${w.id}']=parseFloat(this.value)||0"
             oninput="if(!S.costs.workerTransport)S.costs.workerTransport={};S.costs.workerTransport['${w.id}']=parseFloat(this.value)||0"/>
-          <div style="font-size:10px;color:var(--blue-txt)">🚌 הסעה ₪/יום</div>
+          <div style="font-size:10px;color:var(--blue-txt)">🚌 הסעה ₪/יום${_rdIsRider(w.id)?'<br>⟵ נוסע אצל נהג, לא נספר':''}</div>
           <input type="number" min="0" placeholder="0" value="${S.costs.workerInsurance?.[w.id]||''}"
             style="width:80px;font-size:13px;text-align:left;padding:5px 8px;border-color:var(--amber-txt)"
             onchange="if(!S.costs.workerInsurance)S.costs.workerInsurance={};S.costs.workerInsurance['${w.id}']=parseFloat(this.value)||0"
@@ -743,7 +743,7 @@ function loadedHourBreakdown(wid,d){
   const daily=+wc.daily||0;
   if(!daily)return null;
   const base=daily/8;
-  const transport=(+wc.transport||0)/8;   // 🚌 הסעה — לפי ימים שהגיע (נשאר שעתי)
+  const transport=_rdIsRider(wid,d)?_rdHour(d):(+wc.transport||0)/8;   // 🚌 הסעה — נוסע אצל נהג (57-rides) ⇒ לפי עלות הרכבים; אחרת דמי נסיעה, שעתי
   // 📑🎉🎁🛡 סכום חודשי קבוע (_ldMonthly) ÷ שעות בפועל (_sevK)
   const mo=_ldMonthly(wid,d,wc),k=_sevK(wid);
   const severance=mo.severance*k,holidays=mo.holidays*k,gifts=mo.gifts*k,trip=mo.trip*k,insurance=mo.insurance*k;
@@ -928,12 +928,12 @@ function _ensureOhHours(months){
   const s=miss.slice().sort(), from=s[0]+'-01', to=s[s.length-1]+'-31';
   _ohAttP=loadAttRange(from,to).then(recs=>{
     const mgr={};(S.workers||[]).forEach(w=>{if(w.role==='manager')mgr[w.id]=1;});
-    const h={},w={};miss.forEach(m=>{h[m]=0;w[m]={};});
+    const h={},w={},rd={};miss.forEach(m=>{h[m]=0;w[m]={};rd[m]={};});
     (recs||[]).forEach(r=>{const dt=String(r.date||''),m=dt.slice(0,7);if(!(m in h)||mgr[r.workerId])return;
-      const hr=(r.netMs||0)/3600000;h[m]+=hr;
+      const hr=(r.netMs||0)/3600000;h[m]+=hr;if(_rdHere(r))(rd[m][dt]||(rd[m][dt]=[])).push(r.workerId);
       // 📑 לפיצויים — לכל עובד: שעות + היום הראשון/האחרון שהגיע בחודש
       const dd=+dt.slice(8,10),o=w[m][r.workerId]||(w[m][r.workerId]={h:0,f:dd,l:dd});o.h+=hr;if(dd<o.f)o.f=dd;if(dd>o.l)o.l=dd;});
-    Object.assign(_ohAttH,h);Object.assign(_ohW,w);_sevV++;
+    Object.assign(_ohAttH,h);Object.assign(_ohW,w);Object.assign(_rdD,rd);_sevV++;
   }).catch(e=>console.error('_ensureOhHours:',e)).finally(()=>{
     _ohAttP=null;
     try{renderOverheadResult();renderLoadedHourTable();}catch(e){}
@@ -1366,7 +1366,8 @@ async function calcCosts(){
   let fullLoaded=0, fullOh=0;
   // 🧾 רכיבי השעה העמוסה (מעבר לשכר הרגיל) — על אותן שעות שנכנסות ל-fullLoaded, לפירוט בלבד
   const _ld={transport:0,severance:0,holidays:0,gifts:0,trip:0,insurance:0};
-  const _addLd=(wid,h,d)=>{const b=loadedHourBreakdown(wid,d);if(!b||!(h>0))return;for(const k in _ld)_ld[k]+=h*b[k];};
+  let _ldRide=0;   // 🚌 החלק השעתי של הנוסעים — מוחלף למטה בעלות הרכבים בפועל
+  const _addLd=(wid,h,d)=>{const b=loadedHourBreakdown(wid,d);if(!b||!(h>0))return;for(const k in _ld)_ld[k]+=h*b[k];if(_rdIsRider(wid,d))_ldRide+=h*b.transport;};
 
   // ─── ⇄ עלות חלוקת עבודה — לפי **מספר הסריקות בפועל**, לא לפי אחוז ──────────
   // החלטת המשתמש 18/09/2026: הכמות נקבעת ממספר הסריקות שהעובד ביצע עבור אחרים
@@ -1544,7 +1545,8 @@ async function calcCosts(){
   // 📑🎉🎁🛡 פיצויים/חגים/מתנות/טיול/ביטוח = חודשי קבוע לכל עובד מועסק (לא לפי השעות שנכנסו לחישוב)
   //    ⇒ מחליף את החלק השעתי גם ב"עלות מלאה"
   try{await _sevEnsure(from,to);const sr=_sevRange(from,to);
-    if(sr.ok){LD_MO.forEach(k=>{fullLoaded+=sr.sum[k]-_ld[k];_ld[k]=sr.sum[k];});_ld.sevMonthly=1;}}catch(e){console.warn('sev:',e);}
+    if(sr.ok){LD_MO.forEach(k=>{fullLoaded+=sr.sum[k]-_ld[k];_ld[k]=sr.sum[k];});_ld.sevMonthly=1;}
+    const rc=S.costs.rides?.hist?.length?_rdCost(from,to):null;if(rc!=null){fullLoaded+=rc-_ldRide;_ld.transport+=rc-_ldRide;}}catch(e){console.warn('sev:',e);}
   const fEl=document.getElementById('cost-full');
   if(fEl){
     const full=fullLoaded+fullOh;
@@ -1702,7 +1704,7 @@ function renderCostTab(){
     const extra=`
       <div class="sec" style="font-size:13px;margin-top:1.25rem">👷 עלויות עובד נלוות</div>
       <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">לפי שעות העבודה בטווח והגדרות "שעה עמוסה". נכללות ב"עלות מלאה" (שכר עמוס) — לא ב"עלות הוצאות".</div>
-      <div style="${grid}">${LDL.map(([k,l])=>card(l,fmt(ld[k]||0),!ld.sevMonthly?'':k==='severance'?'יומי × '+_sevDays()+' ÷ 12 לחודש':k==='holidays'?'יומי × '+(S.costs.holidayDays??4)+' ÷ 12 לחודש':k==='transport'?'לפי ימים שהגיע':'שנתי ÷ 12 לחודש')).join('')}${card('סה"כ נלוות',fmt(ldTot),'','--blue-txt')}</div>
+      <div style="${grid}">${LDL.map(([k,l])=>card(l,fmt(ld[k]||0),!ld.sevMonthly?'':k==='severance'?'יומי × '+_sevDays()+' ÷ 12 לחודש':k==='holidays'?'יומי × '+(S.costs.holidayDays??4)+' ÷ 12 לחודש':k==='transport'?(S.costs.rides?.hist?.length?'נהגים לפי ימי נסיעה + דמי נסיעה':'לפי ימים שהגיע'):'שנתי ÷ 12 לחודש')).join('')}${card('סה"כ נלוות',fmt(ldTot),'','--blue-txt')}</div>
       <div class="sec" style="font-size:13px">🏦 מסים ועמלות בנק</div>
       <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">הכנסות = תעודות משלוח: עבודה (מחיר יחידה + גזירה) + חומר אריזה — כמו בלשונית תעודות משלוח. ${X.bySettle?'חודש שלם ⇒ לפי <b>חודש ההתחשבנות</b> של החשבונית (תעודה בלי חשבונית — לפי תאריכה).':'טווח חלקי ⇒ לפי תאריך התעודה.'} האחוזים נקבעים בכרטיס "הוצאות קבועות".</div>
       <div style="${grid}">
@@ -1875,6 +1877,8 @@ function renderCostTab(){
     if(pm&&!car){el.innerHTML='<div style="color:var(--txt3);font-size:13px;padding:12px">⏳ מחשב יתרות מחודש קודם…</div>';_payCarry(pm).then(()=>{if(S.costTab==='payroll')renderCostTab();});return;}
     Object.entries(car?.by||{}).forEach(([k,c])=>{if(c.a&&!rows.some(r=>r.key===k))rows.push({id:k,key:k,name:S.workers.find(x=>x.id===k)?.name||c.name||k,days:0,hours:0,dailyRate:0,salary:0});});
     (pd?.manual||[]).forEach(x=>rows.push({key:'m_'+x.id,mid:x.id,name:x.name,note:x.note||'',manual:true,days:'',hours:null,dailyRate:0,salary:Math.round(+x.a||0)}));
+    // 🚌 נהגי הסעות (57-rides) — מחושב מהנוכחות
+    _rdRows(_costAtt||S.attHistory||[],from,to).forEach(x=>rows.push({key:'r_'+x.k,name:x.n,note:_rdNote(x),manual:true,ride:true,days:x.days,hours:null,dailyRate:0,salary:Math.round(x.sum)}));
     const dmM=m=>+m.slice(5,7)+'/'+m.slice(0,4);
     const advOf=k=>(pd?.adv?.[k]||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d)));
     // ➕ תוספות (הסעות, עבודה בבית...) — מתווספות לשכר; מפרעות — יורדות ממנו
@@ -1899,6 +1903,7 @@ function renderCostTab(){
           <div style="background:var(--green);color:#fff;padding:6px 14px;border-radius:10px;font-size:14px;font-weight:700">נשאר לתשלום: ₪${totalRemain.toLocaleString()}</div>
           <button class="btn" onclick="payAdvModal('')" style="font-size:12px">➕ תשלומים</button>
           <button class="btn" onclick="payManualModal('')" style="font-size:12px">➕ שורה ידנית</button>
+          <button class="btn" onclick="rideModal()" style="font-size:12px">🚌 נהגי הסעות</button>
           <button class="btn" onclick="printPayroll()" style="font-size:12px">🖨 הדפס</button>
           <button class="btn" onclick="payLabelsModal()" style="font-size:12px">🏷 מדבקות</button>
         </div>
@@ -1923,7 +1928,7 @@ function renderCostTab(){
       </tr></thead>
       <tbody>${rows.map((r,i)=>`<tr style="border-bottom:0.5px solid var(--b)${r.manual?';background:var(--bg2)':''}">
         <td style="padding:8px 8px;font-weight:600">${esc(r.name)}${r.manual&&r.note?`<div style="font-size:10px;color:var(--txt3);font-weight:400">${esc(r.note)}</div>`:''}</td>
-        <td style="padding:8px 8px;color:var(--txt3)">${r.manual?`✍ ידני <a href="#" class="np" onclick="payManualModal('${escj(r.mid)}');return false" style="font-size:11px">✏️</a>`:roleLabel2(r.id)}</td>
+        <td style="padding:8px 8px;color:var(--txt3)">${r.ride?`🚌 נהג <a href="#" class="np" onclick="rideModal();return false" style="font-size:11px">✏️</a>`:r.manual?`✍ ידני <a href="#" class="np" onclick="payManualModal('${escj(r.mid)}');return false" style="font-size:11px">✏️</a>`:roleLabel2(r.id)}</td>
         <td style="padding:8px 8px;text-align:center">${r.days}</td>
         <td style="padding:8px 8px;text-align:center">${r.hours==null?'':r.hours.toFixed(1)}</td>
         <td style="padding:8px 8px;color:var(--txt3)">${r.dailyRate?'₪'+r.dailyRate.toLocaleString():'—'}</td>
