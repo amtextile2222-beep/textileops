@@ -3818,8 +3818,14 @@ function crAddSize(){
   renderCutReport();
 }
 // ⚖ לפי משקל (24/11/2026, בקשת המשתמש — גלילים עם ק"ג בלי מטר): ק"ג ליח' ומ' לק"ג, רק מגלילים שיש בהם משקל ויחידות
-// fin = רק גלילים שסומנו "נגמר" (בגליל פתוח המשקל הוא של כל הגליל — מנפח את הממוצע); אין כאלה ⇒ כולם
-const _crKg=(rs,cr,fin)=>{if(fin&&!rs.some((x,i)=>cr[i]?.fin&&+cr[i]?.kg>0&&x.tot))fin=0;let kg=0,u=0,m=0;rs.forEach((x,i)=>{const k=+cr[i]?.kg||0;if(k>0&&x.tot&&(!fin||cr[i].fin)){kg+=k;u+=x.tot;m+=x.used+x.bad;}});return kg>0&&u?{kg,u,m,fin:!!fin,kpu:(kg/u).toFixed(3),mpk:(m/kg).toFixed(2)}:null;};
+// ⚖ (02/01/2027, בקשת המשתמש) רק המשקל של מה שנגזר: ק"ג × (נוצל+סוג ב) ÷ (נוצל+סוג ב+שארית). lf = השארית של כל גליל
+// (_crLefts: נמדדה / מהמדבקה / משוערת; null = לא ידועה). גליל עם שארית לא ידועה לא נספר — אלא אם כולם כאלה
+const _crKg=(rs,cr,lf)=>{const ok=rs.map((x,i)=>+cr[i]?.kg>0&&x.tot>0),kn=rs.map((x,i)=>ok[i]&&(cr[i].fin||lf?.[i]!=null)),any=kn.some(Boolean);let kg=0,kc=0,u=0,m=0;
+  rs.forEach((x,i)=>{if(!(any?kn[i]:ok[i]))return;const k=+cr[i].kg,us=x.used+x.bad,l=cr[i].fin?0:Math.max(0,+lf?.[i]||0);kg+=k;kc+=us+l>0?k*us/(us+l):k;u+=x.tot;m+=us;});
+  return kc>0&&u?{kg,u,m,part:any&&kn.filter(Boolean).length<ok.filter(Boolean).length,kpu:(kc/u).toFixed(3),mpk:(m/kc).toFixed(2)}:null;};
+const _crLefts=c=>_cr.rolls.map((o,i)=>_crLeftOf(o,c.rolls[i],_crR(c,o.color).r));
+// שארית כוללת לסיכום: כולל משוערת לפי משקל (est ⇒ "~")
+const _crLeftSum=c=>{const l=_crLefts(c);return{m:l.reduce((a,v)=>a+(v||0),0),est:l.some((v,i)=>v!=null&&_crEst(_cr.rolls[i],c.rolls[i],_crR(c,_cr.rolls[i].color).r))};};
 // 📏 גליל בלי מטר במדבקה (24/11/2026, הסבר המשתמש): מגלילים שנגמרו — מ' לק"ג = (נוצל+סוג ב)÷ק"ג (85.1÷26.2=3.248).
 // גליל פתוח עם משקל ⇒ אורך משוער = ק"ג × היחס, נשאר ≈ משוער − נוצל − סוג ב (גם לגליל שממשיך להזמנה אחרת)
 // 📏 (02/01/2027, בקשת המשתמש) גם גליל עם "נשאר בפועל" שנמדד מלמד: נוצל + סוג ב + מה שנמדד
@@ -3834,7 +3840,7 @@ function _crEst(o,x,R){if(o.fin||_crMeas(o)||+o.m>0||!(+o.kg>0)||!R)return null;
 function _crKgLine(o,x,RR){const R=RR.r,e=_crEst(o,x,R);
   if(e)return`<br>📏 אורך משוער · طول تقديري <b>~${_crM(e.est)} מ'</b> <span style="color:var(--txt3)">(${R.toFixed(3)} מ' לק"ג${RR.src?' — לפי '+esc(RR.src):''})</span> · נשאר · باقي <b style="color:${e.left<0?'var(--red-txt)':'var(--green-txt)'}">~${_crM(e.left)} מ'</b>`;
   if(!o.fin&&!(+o.m>0)&&!x.meas)return +o.kg>0?'<br><span style="color:var(--txt3)">📏 סמן "נגמר" או רשום "נשאר בפועל" בגליל שנפרס — ממנו יחושב האורך המשוער לפי משקל</span>':'';
-  const k=_crKg([x],[o]);return k?`<br>⚖ ק"ג ליח' · كغ للقطعة <b>${k.kpu}</b> · מ' לק"ג · متر/كغ <b>${k.mpk}</b>`:'';}
+  const k=_crKg([x],[o],[o.fin?0:+o.m>0||x.meas?x.left:null]);return k?`<br>⚖ ק"ג ליח' · كغ للقطعة <b>${k.kpu}</b> · מ' לק"ג · متر/كغ <b>${k.mpk}</b>`:'';}
 // 🧵 גליל שלא נגמר — לאן השארית (24/11/2026, בקשת המשתמש): rolls[].dst = 'ord' (ממשיך להזמנה אחרת, dstPid) /
 // 'ret' (מוחזר ללקוח) / 'stk' (נשאר במפעל — מלאי של הלקוח). dstM = השארית (מטר מהמדבקה או משוער לפי משקל) בשמירה.
 // 'ord' ⇒ בשמירה הגליל נוסף/מתעדכן בדוח של ההזמנה שנבחרה (_crPassRolls): {color,no,batch,m:השארית,from:{pid,rid,prod,ord}};
@@ -4060,7 +4066,7 @@ function crCalcView(){
   const cols=[...new Set(Object.keys(c.units).map(k=>k.split('|')[1]))];
   const sizes=[...new Set(Object.keys(c.units).map(k=>_crDg(k.split('|')[0])))].sort(),J=_crJ().length;
   const used=c.rolls.reduce((a,x)=>a+x.used,0),tot=Object.values(c.units).reduce((a,b)=>a+b,0);
-  const left=_cr.rolls.reduce((a,o,i)=>a+((o.m!==''&&+o.m>0)||c.rolls[i].meas?c.rolls[i].left:0),0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
+  const LS=_crLeftSum(c),left=LS.m,bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
   const pl=document.getElementById('cr-plan');
   if(pl){const cols=_crCols().filter(col=>_cr.sizes.some(s=>_crNeed(col,s)>0));
     pl.innerHTML=cols.map(col=>{const{rows,rem}=_crPlan(col,c);
@@ -4091,7 +4097,7 @@ function crCalcView(){
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">📊 סיכום · الملخص</div>
     <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><tr><th style="text-align:right;${th}">צבע</th>${sizes.map(s=>`<th style="${th}">${esc(_crSzH(s))}</th>`).join('')}<th style="${th}">סה"כ</th></tr>
     ${cols.flatMap(col=>_crOrds().map(O=>{let t=0;return`<tr style="border-top:1px solid var(--brd)"><td style="${th};white-space:nowrap">${J?`<b>${esc(O.n)}</b> · `:''}${_crColName(col)}</td>${sizes.map(s=>{const n=c.units[O.k+s+'|'+col]||0;t+=n;return`<td style="text-align:center;${th}">${n||'—'}</td>`;}).join('')}<td style="text-align:center;${th}"><b>${t}</b></td></tr>`;})).join('')}</table></div>
-    <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b>${_crM(left)} מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.fin?' (גלילים שנגמרו)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>${_crShareHtml(c)}</div>`:'';
+    <div style="font-size:13px;margin-top:6px">סה"כ <b>${tot}</b> יח' · נוצל <b>${_crM(used)} מ'</b> · <b>${_crM(used/tot)}</b> מ' ליחידה${left?` · שארית <b><bdi dir="ltr">${LS.est?'~':''}${_crM(left)}</bdi> מ'</b>`:''}${bad?` · סוג ב <b style="color:var(--amber-txt)">${_crM(bad)} מ'</b>`:''}${_crShortTxt(short,over,1)}${(k=>k?`<br>⚖ משקל${k.part?' (גלילים עם שארית ידועה)':''} <b>${_crM(k.kg)} ק"ג</b> · ק"ג ליח' <b>${k.kpu}</b> · מ' לק"ג <b>${k.mpk}</b>`:'')(_crKg(c.rolls,_cr.rolls,_crLefts(c)))}</div>${_crShareHtml(c)}</div>`:'';
 }
 // 🖨 הדפסת הדוח (27/10/2026) — מהחלון הפתוח, כולל שינויים שלא נשמרו. A4; באייפון PDF ⇒ שיתוף, כמו דף השלבים
 // 💬 (13/12/2026) share ⇒ אותו דף כ-PDF לוואטסאפ, לטלפון שב"פרטי לקוח"
@@ -4117,18 +4123,18 @@ function _crHtml(p,sub){
   const strips=(_cr.strips||[]).filter(t=>+t.w>0);
   const stripTxt=strips.length?`<div class="note">סרט מהבד: ${strips.map(t=>esc(t.name||'סרט')+(J&&t.o?' ('+esc(_crON(t.o==='a'?'':t.o))+')':'')+' — '+t.w+(+t.cl>0?' × '+(+t.cl):'')+' ס"מ, '+_crPerTxt(t,_cr.fw)).join(' · ')}${+_cr.fw>0&&strips.some(t=>+t.cl>0)?' · רוחב בד '+(+_cr.fw)+' ס"מ':''}</div>`:'';
   const rolls=_cr.rolls.map((o,i)=>({o,x:c.rolls[i],i})).filter(r=>r.x.tot||r.o.m!==''||r.o.no);
-  const RC=o=>_crR(c,o.color).r,hasFin=rolls.some(r=>r.x.fin||(r.x.meas&&Math.abs(r.x.short)>=0.005)),hasKg=rolls.some(r=>+r.o.kg>0&&r.x.tot);
+  const LF=_crLefts(c),RC=o=>_crR(c,o.color).r,hasFin=rolls.some(r=>r.x.fin||(r.x.meas&&Math.abs(r.x.short)>=0.005)),hasKg=rolls.some(r=>+r.o.kg>0&&r.x.tot);
   const rollTbl=rolls.length?`<h3>גלילים</h3><table><tr><th>#</th><th>צבע</th><th>מס' גליל</th><th>אצווה</th><th>מטר</th><th>ק"ג</th>${steps.map(m=>`<th>${_crM(+m.len)}</th>`).join('')}<th>נוצל</th><th>סוג ב</th><th>שארית</th>${hasFin?'<th>חסר מהמדבקה</th>':''}<th>יח'</th>${hasKg?`<th>ק"ג ליח'</th><th>מ' לק"ג</th>`:''}</tr>
     ${rolls.map(({o,x,i})=>`<tr><td>${i+1}</td><td>${cn(o.color)}</td><td>${esc(o.no||'')}</td><td>${esc(o.batch||'')}${o.from?'<div class="s">↪ המשך מ-'+esc(o.from.prod||'')+'</div>':''}</td><td>${o.m===''?'':_crM(+o.m)}</td><td>${o.kg===''||o.kg==null?'':esc(o.kg)}</td>
       ${steps.map(m=>`<td>${_crLayN(o,m.id)||''}</td>`).join('')}<td><b>${_crM(x.used)}</b>${x.strip?`<div class="s">סרט ${x.strip.toFixed(3)}</div>`:''}</td><td>${x.bad?_crM(x.bad):''}</td>
-      <td${(+o.m>0||x.meas?x.left:_crEst(o,x,RC(o))?.left)<0?' class="neg"':''}>${x.fin?'נגמר':x.meas?_crM(x.left)+'<div class="s">נמדד</div>':o.m!==''&&+o.m>0?_crM(x.left):(e=>e?'<bdi dir="ltr">~'+_crM(e.left)+'</bdi>':'')(_crEst(o,x,RC(o)))}${_crDstTxt(o)?'<div class="s">'+esc(_crDstTxt(o))+'</div>':''}</td>${hasFin?`<td${x.short>0?' class="neg"':''}>${(x.fin||x.meas)&&Math.abs(x.short)>=0.005?(x.short<0?'+':'')+_crM(Math.abs(x.short)):''}</td>`:''}<td><b>${x.tot}</b></td>${hasKg?(k=>k?`<td>${k.kpu}</td><td>${k.mpk}</td>`:'<td></td><td></td>')(o.fin||+o.m>0?_crKg([x],[o]):null):''}</tr>`).join('')}</table>${rolls.some(({o,x})=>_crEst(o,x,RC(o)))?`<div class="note">~ שארית משוערת לפי משקל — ${[...new Set(rolls.filter(({o,x})=>_crEst(o,x,RC(o))).map(({o})=>o.color))].map(col=>{const r=_crR(c,col);return cn(col)+': '+r.r.toFixed(3)+" מ' לק\"ג"+(r.src?' (לפי '+esc(r.src)+')':'');}).join(' · ')}</div>`:''}`:'';
+      <td${(+o.m>0||x.meas?x.left:_crEst(o,x,RC(o))?.left)<0?' class="neg"':''}>${x.fin?'נגמר':x.meas?_crM(x.left)+'<div class="s">נמדד</div>':o.m!==''&&+o.m>0?_crM(x.left):(e=>e?'<bdi dir="ltr">~'+_crM(e.left)+'</bdi>':'')(_crEst(o,x,RC(o)))}${_crDstTxt(o)?'<div class="s">'+esc(_crDstTxt(o))+'</div>':''}</td>${hasFin?`<td${x.short>0?' class="neg"':''}>${(x.fin||x.meas)&&Math.abs(x.short)>=0.005?(x.short<0?'+':'')+_crM(Math.abs(x.short)):''}</td>`:''}<td><b>${x.tot}</b></td>${hasKg?(k=>k?`<td>${k.kpu}</td><td>${k.mpk}</td>`:'<td></td><td></td>')(LF[i]!=null?_crKg([x],[o],[LF[i]]):null):''}</tr>`).join('')}</table>${rolls.some(({o,x})=>_crEst(o,x,RC(o)))?`<div class="note">~ שארית משוערת לפי משקל — ${[...new Set(rolls.filter(({o,x})=>_crEst(o,x,RC(o))).map(({o})=>o.color))].map(col=>{const r=_crR(c,col);return cn(col)+': '+r.r.toFixed(3)+" מ' לק\"ג"+(r.src?' (לפי '+esc(r.src)+')':'');}).join(' · ')}</div>`:''}`:'';
   let gt=0,gn=0;
   const sumTbl=cols.length?`<h3>סיכום לפי צבע ומידה (נגזר / צריך)</h3><table><tr>${J?'<th>הזמנה</th>':''}<th>צבע</th>${sizes.map(s=>`<th>${esc(_crSzH(s))}</th>`).join('')}<th>סה"כ</th></tr>
     ${cols.flatMap(col=>O.map(o=>{let t=0,tn=0;const tds=sizes.map(s=>{const n=c.units[o.k+s+'|'+col]||0,nd=_crNeed(col,o.k+s);t+=n;tn+=nd;
       return`<td${nd&&n<nd?' class="neg"':''}>${n}${nd?`<span class="s"> / ${nd}</span>`:''}</td>`;}).join('');gt+=t;gn+=tn;
       return`<tr>${J?`<td><b>${esc(o.n)}</b></td>`:''}<td>${cn(col)}</td>${tds}<td><b>${t}</b>${tn?`<span class="s"> / ${tn}</span>`:''}</td></tr>`;})).join('')}</table>`:'';
   const used=c.rolls.reduce((a,x)=>a+x.used,0),bad=c.rolls.reduce((a,x)=>a+x.bad,0),short=c.rolls.reduce((a,x)=>a+Math.max(0,x.short),0),over=c.rolls.reduce((a,x)=>a+Math.max(0,-x.short),0);
-  const left=_cr.rolls.reduce((a,o,i)=>a+((o.m!==''&&+o.m>0)||c.rolls[i].meas?c.rolls[i].left:0),0);
+  const LS=_crLeftSum(c),left=LS.m;
   const plan=cols.map(col=>({col,rows:_crPlan(col,c).rows})).filter(x=>x.rows.some(r=>r.n));
   const ex=Object.entries(_cr.extra).filter(([,m])=>+m>0).map(([col,m])=>({col,m:+m,r:_crExtra(col,+m)}));
   const exTbl=ex.length?`<h3>בד שנשאר — כמה עוד אפשר (לפי יחס ההזמנה)</h3><table><tr><th>צבע</th><th>מטר שנשאר</th><th>עוד יח'</th><th>לפי מידה</th><th>פריסה</th></tr>${ex.map(({col,m,r})=>`<tr><td>${cn(col)}</td><td>${_crM(m)}</td><td><b>${r?r.u:0}</b></td><td>${r?Object.entries(r.units).sort().map(([s,n])=>_crSL(s)+': '+n).join(' · '):'—'}</td><td>${r?r.rows.map(x=>_crM(+x.m.len)+' × '+x.n).join(' · ')+_crStripParts(r.rows).map(x=>`<div class="s">+ ${esc(x.t.name||'סרט')}: ${_crM(x.m)} מ' (${x.n} רצועות)</div>`).join(''):'—'}</td></tr>`).join('')}</table>`:'';
@@ -4140,7 +4146,7 @@ function _crHtml(p,sub){
     tr{page-break-inside:avoid}</style></head><body>
     <h2>${esc(title)}</h2><div class="sub">${J?O.map(o=>o.q?.name).filter(Boolean).map(esc).join(' + ')+' · ':p.name?esc(p.name)+' · ':''}${sub}${p.cutReport?.byName?' · נשמר ע"י '+esc(p.cutReport.byName):''}</div>
     ${stepTbl}${stripTxt}${rollTbl}${sumTbl}
-    <div class="tot">סה"כ ${Object.values(c.units).reduce((a,b)=>a+b,0)} יח'${gn?' מתוך '+gn:''} · נוצל ${_crM(used)} מ'${gt?' · '+_crM(used/gt)+" מ' ליחידה":''}${left?' · שארית '+_crM(left)+" מ'":''}${bad?' · סוג ב '+_crM(bad)+" מ'":''}${_crShortTxt(short,over)}${(k=>k?` · משקל${k.fin?' (גלילים שנגמרו)':''} ${_crM(k.kg)} ק"ג · ק"ג ליח' ${k.kpu} · מ' לק"ג ${k.mpk}`:'')(_crKg(c.rolls,_cr.rolls,1))}</div>
+    <div class="tot">סה"כ ${Object.values(c.units).reduce((a,b)=>a+b,0)} יח'${gn?' מתוך '+gn:''} · נוצל ${_crM(used)} מ'${gt?' · '+_crM(used/gt)+" מ' ליחידה":''}${left?' · שארית <bdi dir="ltr">'+(LS.est?'~':'')+_crM(left)+'</bdi>'+" מ'":''}${bad?' · סוג ב '+_crM(bad)+" מ'":''}${_crShortTxt(short,over)}${(k=>k?` · משקל${k.part?' (גלילים עם שארית ידועה)':''} ${_crM(k.kg)} ק"ג · ק"ג ליח' ${k.kpu} · מ' לק"ג ${k.mpk}`:'')(_crKg(c.rolls,_cr.rolls,_crLefts(c)))}</div>
     ${_crShareHtml(c,1)}${exTbl}
     ${plan.length?`<h3>נשאר לפרוס (פרסות)</h3><table><tr><th>צבע</th>${steps.map(m=>`<th>${_crM(+m.len)}</th>`).join('')}${strips.length?"<th>פריסה (מ')</th><th>סרט (מ')</th>":''}<th>בד נדרש (מ')</th></tr>${plan.map(x=>`<tr><td>${cn(x.col)}</td>${steps.map(m=>{const r=x.rows.find(y=>y.m.id===m.id);return`<td>${r&&r.n?'<b>'+r.n+'</b>':''}</td>`;}).join('')}${strips.length?`<td>${_crM(_crLayM(x.rows))}</td><td>${_crStripParts(x.rows).map(y=>`<b>${_crM(y.m)}</b><div class="s">${strips.length>1?esc(y.t.name||'סרט')+': ':''}${y.n} רצועות</div>`).join('')}</td>`:''}<td><b>${_crM(_crNeedM(x.rows))}</b></td></tr>`).join('')}</table>`:''}
     </body></html>`;
